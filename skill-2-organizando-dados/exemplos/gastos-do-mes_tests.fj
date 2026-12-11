@@ -1,0 +1,113 @@
+// gastos-do-mes_tests.fj — Testes nativos da Skill #2
+// Execute (de dentro da pasta skill-2-organizando-dados):
+//   fuji --test exemplos
+//
+// A Fuji 0.1 ainda não importa outro arquivo .fj,
+// por isso as funções estão repetidas aqui, iguais às de gastos-do-mes.fj.
+
+import fuji.validar
+
+type Gasto {
+    descricao: str
+    centavos: int
+    categoria: str
+}
+
+fn novo_gasto(descricao: str, centavos: int, categoria: str) -> Result<Gasto, str> {
+    let descricao_ok = fuji.validar.tamanho_minimo(descricao, 2)?
+    if centavos <= 0 {
+        return Err("O valor precisa ser maior que zero")
+    }
+    return Ok(Gasto(descricao_ok, centavos, categoria))
+}
+
+fn reais(centavos: int) -> str {
+    let inteiro = int(centavos / 100)
+    let resto = centavos % 100
+    if resto < 10 {
+        return "R$ " + str(inteiro) + ",0" + str(resto)
+    }
+    return "R$ " + str(inteiro) + "," + str(resto)
+}
+
+fn total(gastos: [Gasto]) -> int {
+    let soma = 0
+    for g in gastos {
+        soma = soma + g.centavos
+    }
+    return soma
+}
+
+fn total_da_categoria(gastos: [Gasto], categoria: str) -> int {
+    let soma = 0
+    for g in gastos {
+        if g.categoria == categoria {
+            soma = soma + g.centavos
+        }
+    }
+    return soma
+}
+
+fn maior_gasto(gastos: [Gasto]) -> Result<Gasto, str> {
+    if gastos.len() == 0 {
+        return Err("Nenhum gasto na lista")
+    }
+    let maior = gastos[0]
+    for g in gastos {
+        if g.centavos > maior.centavos {
+            maior = g
+        }
+    }
+    return Ok(maior)
+}
+
+fn exemplo() -> [Gasto] {
+    return [
+        Gasto("Aluguel", 90000, "casa"),
+        Gasto("Mercado", 32050, "comida"),
+        Gasto("Luz", 12790, "casa"),
+        Gasto("Padaria", 1875, "comida"),
+    ]
+}
+
+test "reais formata centavos" {
+    esperar(reais(32050)).ser("R$ 320,50")
+}
+
+test "reais coloca zero antes de centavo pequeno" {
+    esperar(reais(105)).ser("R$ 1,05")
+}
+
+test "total soma todos os gastos" {
+    esperar(total(exemplo())).ser(136715)
+}
+
+test "total de lista vazia e zero" {
+    esperar(total([])).ser(0)
+}
+
+test "total da categoria soma so a categoria" {
+    esperar(total_da_categoria(exemplo(), "comida")).ser(33925)
+}
+
+test "categoria que nao existe da zero" {
+    esperar(total_da_categoria(exemplo(), "lazer")).ser(0)
+}
+
+test "maior gasto e o aluguel" {
+    let g = maior_gasto(exemplo())
+    esperar(type(g)).ser("FujiOk")
+    esperar(str(g)).ser("Ok(Gasto { descricao: 'Aluguel', centavos: 90000, categoria: 'casa' })")
+}
+
+test "lista vazia nao tem maior gasto" {
+    esperar(str(maior_gasto([]))).ser("Err('Nenhum gasto na lista')")
+}
+
+test "gasto com valor zero e recusado" {
+    esperar(str(novo_gasto("Farmácia", 0, "saúde"))).ser("Err('O valor precisa ser maior que zero')")
+}
+
+test "gasto com descricao curta e recusado" {
+    esperar(type(novo_gasto("X", 4500, "saúde"))).ser("FujiErr")
+}
