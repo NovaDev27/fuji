@@ -271,6 +271,7 @@ class Parser:
 
     def _parse_type_decl(self, name: str, tok: Token) -> A.TypeDeclaration:
         self._expect(TokenType.LBRACE)
+        self._skip_newlines()
         fields = []
         while not self._check(TokenType.RBRACE):
             ft   = self._cur()
@@ -278,6 +279,8 @@ class Parser:
             self._expect(TokenType.COLON)
             ann  = self._parse_type_annotation()
             fields.append(A.FieldDef(name=fn_, type_ann=ann, line=ft.line, col=ft.col))
+            self._match(TokenType.COMMA)   # vírgula entre campos é opcional
+            self._skip_newlines()
         self._expect(TokenType.RBRACE)
         return A.TypeDeclaration(name=name, fields=fields, line=tok.line, col=tok.col)
 
@@ -786,11 +789,14 @@ class Parser:
         # Lista: [1, 2, 3]
         if tok.type == TokenType.LBRACKET:
             self._advance()
+            self._skip_newlines()
             elems = []
             while not self._check(TokenType.RBRACKET):
                 elems.append(self._parse_expr())
+                self._skip_newlines()
                 if not self._match(TokenType.COMMA):
                     break
+                self._skip_newlines()   # permite vírgula final antes de "]" na linha de baixo
             self._expect(TokenType.RBRACKET)
             return A.ListLiteral(elements=elems, line=tok.line, col=tok.col)
 

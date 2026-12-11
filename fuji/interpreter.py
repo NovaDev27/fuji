@@ -968,7 +968,7 @@ class Interpreter:
             f"\n╔══ ERRO INTERNO FUJI ════════════════════\n"
             f"║  Ocorreu um erro inesperado no interpretador.\n"
             f"║  {type(e).__name__}: {e}\n"
-            f"║  Dica: reporte este caso em https://github.com/anomalyco/fuji/issues\n"
+            f"║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues\n"
             f"╚═══════════════════════════════════════════"
         )
 

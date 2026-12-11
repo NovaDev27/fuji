@@ -140,7 +140,7 @@ def repl():
         except Exception as e:
             print(f"\n\u2554\u2550\u2550 ERRO INTERNO FUJI \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
             print(f"\u2551  {type(e).__name__}: {e}")
-            print(f"\u2551  Dica: reporte este caso em https://github.com/anomalyco/fuji/issues")
+            print(f"\u2551  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues")
             print(f"\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
             buf = []
 
@@ -205,7 +205,7 @@ def main():
         except Exception as e:
             print(f"\n╔══ ERRO INTERNO FUJI ════════════════════════════════════════════════════")
             print(f"║  {type(e).__name__}: {e}")
-            print(f"║  Dica: reporte este caso em https://github.com/anomalyco/fuji/issues")
+            print(f"║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues")
             print(f"╚════════════════════════════════════════════════════════════════════════")
 
 

@@ -64,6 +64,7 @@ def run_tests(directory: str | Path | None = None) -> bool:
         except (LexerError, ParseError) as e:
             print(f"  ERRO DE PARSE em {path.name}:")
             print(e)
+            total_falhas += 1   # arquivo que nem parseia conta como falha
             continue
 
         casos = _count_tests(program)
@@ -81,6 +82,7 @@ def run_tests(directory: str | Path | None = None) -> bool:
             interp.run(program)
         except Exception as e:
             print(f"  ERRO: {e}", file=sys.stderr)
+            total_falhas += 1   # erro que derruba a suíte também conta
 
         sys.stdout.write(out.getvalue())
 

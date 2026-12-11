@@ -18,7 +18,7 @@ passa a funcionar no terminal.
 ### Linux / macOS (terminal Unix)
 
 ```bash
-git clone https://github.com/seu-usuario/fuji.git
+git clone https://github.com/NovaDev27/fuji.git
 cd fuji
 python3 -m venv .venv
 . .venv/bin/activate
@@ -30,7 +30,7 @@ fuji tests/examples/hello.fj    # → Olá, Fuji!
 
 ```bash
 brew install python@3.13
-git clone https://github.com/seu-usuario/fuji.git
+git clone https://github.com/NovaDev27/fuji.git
 cd fuji
 python3 -m venv .venv
 . .venv/bin/activate
@@ -44,7 +44,7 @@ fuji tests/examples/hello.fj    # → Olá, Fuji!
 ### Windows (PowerShell)
 
 ```powershell
-git clone https://github.com/seu-usuario/fuji.git
+git clone https://github.com/NovaDev27/fuji.git
 cd fuji
 python -m venv .venv
 .venv\Scripts\activate
