@@ -1,0 +1,183 @@
+// backend_crud.fj — CRUD completo com SQLite via bridge fuji.db (Result<T,E>)
+//
+// Demonstra:
+//   - Conexao e criacao de tabela com fuji.db
+//   - Quatro operacoes basicas: criar (C), ler (R), atualizar (U), deletar (D)
+//   - Uso do operador '?' para propagacao automatica de erros
+//   - Queries parametrizadas (protecao contra SQL injection)
+//   - Tratamento de erros com Result<T,E> (Ok/Err)
+//
+// Uso: python main.py tests/examples/backend_crud.fj
+
+import fuji.db
+
+// ─── Constantes ─────────────────────────────────────────────────────────────
+let DB_PATH = "test_produtos.db"
+
+// ─── Funcoes CRUD com propagacao de erro via '?' ──────────────────────────
+
+// Conecta ao banco e cria tabela se nao existir
+fn inicializar(caminho: str) -> Result<any, str> {
+    let r_conn = fuji.db.sqlite_connect(caminho)?
+    fuji.db.sqlite_execute(r_conn, "CREATE TABLE IF NOT EXISTS produtos (id INTEGER PRIMARY KEY AUTOINCREMENT, nome TEXT NOT NULL, preco REAL NOT NULL, quantidade INTEGER NOT NULL DEFAULT 0)")?
+    return Ok(r_conn)
+}
+
+// C — Inserir um novo produto
+fn criar_produto(conn: any, nome: str, preco: float, qtd: int) -> Result<any, str> {
+    let r = fuji.db.sqlite_execute(conn,
+        "INSERT INTO produtos (nome, preco, quantidade) VALUES (?, ?, ?)",
+        tup(nome, preco, qtd)
+    )?
+    fuji.db.sqlite_commit(conn)?
+    let id = r.lastrowid
+    println("  [C] Produto inserido: id=" + str(id) + ", nome='" + nome + "'")
+    return Ok(dict(
+        tup("id", id),
+        tup("nome", nome),
+        tup("preco", preco),
+        tup("qtd", qtd)
+    ))
+}
+
+// R — Listar todos os produtos
+fn listar_produtos(conn: any) -> Result<list, str> {
+    let r = fuji.db.sqlite_execute(conn, "SELECT id, nome, preco, quantidade FROM produtos ORDER BY id")?
+    let rows = fuji.db.sqlite_fetchall(r)?
+    return Ok(rows)
+}
+
+// R — Buscar um produto por ID
+fn buscar_produto(conn: any, id: int) -> Result<any, str> {
+    let r = fuji.db.sqlite_execute(conn,
+        "SELECT id, nome, preco, quantidade FROM produtos WHERE id = ?",
+        tup(id)
+    )?
+    let row = fuji.db.sqlite_fetchone(r)?
+    if row == null {
+        return Err("Produto com id=" + str(id) + " nao encontrado")
+    }
+    return Ok(row)
+}
+
+// U — Atualizar um produto
+fn atualizar_produto(conn: any, id: int, nome: str, preco: float, qtd: int) -> Result<str, str> {
+    let r = fuji.db.sqlite_execute(conn,
+        "UPDATE produtos SET nome = ?, preco = ?, quantidade = ? WHERE id = ?",
+        tup(nome, preco, qtd, id)
+    )?
+    if r.rowcount == 0 {
+        return Err("Nenhum produto atualizado — id=" + str(id) + " nao existe")
+    }
+    fuji.db.sqlite_commit(conn)?
+    println("  [U] Produto id=" + str(id) + " atualizado para nome='" + nome + "', preco=" + str(preco) + ", qtd=" + str(qtd))
+    return Ok("Produto id=" + str(id) + " atualizado com sucesso")
+}
+
+// D — Deletar um produto
+fn deletar_produto(conn: any, id: int) -> Result<str, str> {
+    let r = fuji.db.sqlite_execute(conn,
+        "DELETE FROM produtos WHERE id = ?", tup(id)
+    )?
+    if r.rowcount == 0 {
+        return Err("Nenhum produto deletado — id=" + str(id) + " nao existe")
+    }
+    fuji.db.sqlite_commit(conn)?
+    println("  [D] Produto id=" + str(id) + " deletado")
+    return Ok("Produto id=" + str(id) + " deletado com sucesso")
+}
+
+// ─── Programa principal ────────────────────────────────────────────────────
+
+println("=== CRUD de Produtos (fuji.db + Result<T,E>) ===")
+println("")
+
+// 1. Inicializar banco
+let r_init = inicializar(DB_PATH)
+let conn = r_init.value
+println("[Init] Banco '" + DB_PATH + "' pronto")
+
+// 2. CREATE — Inserir produtos
+println("")
+println("--- CREATE ---")
+let p1 = criar_produto(conn, "Notebook Ultra", 4299.90, 15)
+let p2 = criar_produto(conn, "Mouse Sem Fio", 89.90, 200)
+let p3 = criar_produto(conn, "Teclado Mecanico", 249.00, 80)
+let p4 = criar_produto(conn, "Monitor 27\"", 1599.00, 30)
+
+// 3. READ — Listar todos
+println("")
+println("--- READ (listar todos) ---")
+let r_lista = listar_produtos(conn)
+if type(r_lista) == "FujiErr" {
+    println("  ERRO: " + str(r_lista.value))
+} else {
+    for row in r_lista.value {
+        println("  " + str(row))
+    }
+}
+
+// 4. READ — Buscar por ID
+println("")
+println("--- READ (buscar id=2) ---")
+let r_busca = buscar_produto(conn, 2)
+println("  " + str(r_busca))
+
+// 5. READ — Buscar ID inexistente (erro esperado)
+println("")
+println("--- READ (buscar id=999 — erro esperado) ---")
+let r_busca_err = buscar_produto(conn, 999)
+println("  " + str(r_busca_err))
+
+// 6. UPDATE — Atualizar produto
+println("")
+println("--- UPDATE ---")
+let r_upd = atualizar_produto(conn, 1, "Notebook Ultra 16GB", 4799.90, 12)
+
+// Listar apos update
+println("")
+println("--- READ apos update ---")
+let r_lista2 = listar_produtos(conn)
+if type(r_lista2) == "FujiErr" {
+    println("  ERRO: " + str(r_lista2.value))
+} else {
+    for row in r_lista2.value {
+        println("  " + str(row))
+    }
+}
+
+// 7. DELETE — Deletar produto
+println("")
+println("--- DELETE ---")
+let r_del = deletar_produto(conn, 4)
+
+// Listar apos delete
+println("")
+println("--- READ apos delete ---")
+let r_lista3 = listar_produtos(conn)
+if type(r_lista3) == "FujiErr" {
+    println("  ERRO: " + str(r_lista3.value))
+} else {
+    for row in r_lista3.value {
+        println("  " + str(row))
+    }
+}
+
+// 8. DELETE — ID inexistente (erro esperado)
+println("")
+println("--- DELETE id=999 (erro esperado) ---")
+let r_del_err = deletar_produto(conn, 999)
+println("  " + str(r_del_err))
+
+// 9. Erro de SQL proposital
+println("")
+println("--- Erro de SQL proposital ---")
+let r_err = fuji.db.sqlite_execute(conn, "SELECT * FROM tabela_inexistente")
+println("  " + str(r_err))
+
+// 10. Fechar conexao
+println("")
+fuji.db.sqlite_close(conn)
+println("--- Conexao fechada ---")
+println("")
+println("OK - backend_crud.fj concluido!")

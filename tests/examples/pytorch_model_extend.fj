@@ -1,0 +1,107 @@
+// pytorch_model_extend.fj — Rede neural com type extends (herança de classe Python)
+// Uso:          python main.py tests/examples/pytorch_model_extend.fj
+// Requer:       pip install torch
+// Demonstra:
+//   - type ... extends para herdar de nn.Module
+//   - let no corpo vira self.x em __init__
+//   - fn com self como primeiro parametro vira metodo
+//   - forward, treinamento, predicao
+
+import py.torch as torch
+import py.torch.nn as nn
+import py.torch.nn.functional as F
+import py.torch.optim as optim
+
+// ─── 1. Definir modelo com herança de nn.Module ─────────────────────────────
+println("=== 1. Definir modelo: type MLP extends nn.Module ===")
+
+type MLP extends py.torch.nn.Module {
+    let fc1 = nn.Linear(2, 16)
+    let fc2 = nn.Linear(16, 8)
+    let fc3 = nn.Linear(8, 1)
+
+    fn forward(self, x: any) -> any {
+        let h = F.relu(self.fc1(x))
+        let h = F.relu(self.fc2(h))
+        return self.fc3(h)
+    }
+}
+
+println("Modelo definido com sucesso!")
+
+// ─── 2. Instanciar modelo ──────────────────────────────────────────────────
+println("")
+println("=== 2. Instanciar modelo ===")
+torch.manual_seed(42)
+let model = MLP()
+println("Model: " + str(model))
+
+// Listar parametros
+println("Parametros:")
+for p in model.parameters() {
+    println("  shape: " + str(p.shape))
+}
+
+// ─── 3. Dados sinteticos ──────────────────────────────────────────────────
+println("")
+println("=== 3. Dados sinteticos ===")
+let X = torch.randn(50, 2)
+let col0 = X.__getitem__(tup(slice(null), 0)).unsqueeze(1)
+let col1 = X.__getitem__(tup(slice(null), 1)).unsqueeze(1)
+let y = col0.__mul__(2.0).__sub__(col1).__add__(torch.randn(50, 1).__mul__(0.1))
+println("X shape: " + str(X.shape))
+println("y shape: " + str(y.shape))
+
+// ─── 4. Forward pass ──────────────────────────────────────────────────────
+println("")
+println("=== 4. Forward pass ===")
+let out = model.forward(X)
+println("Output shape: " + str(out.shape))
+println("Output[:3]: " + str(out.__getitem__(slice(null, 3))))
+
+// ─── 5. Treinamento ────────────────────────────────────────────────────────
+println("")
+println("=== 5. Treinamento (100 epochs) ===")
+let loss_fn = nn.MSELoss()
+let optimizer = optim.Adam(model.parameters(), lr = 0.01)
+
+for epoch in range(100) {
+    let pred = model(X)
+    let loss = loss_fn(pred, y)
+    optimizer.zero_grad()
+    loss.backward()
+    optimizer.step()
+    if (epoch + 1) % 20 == 0 {
+        println("Epoch " + str(epoch + 1) + " loss: " + str(loss.item()))
+    }
+}
+
+let loss_final = loss_fn(model(X), y)
+println("Loss final: " + str(loss_final.item()))
+
+// ─── 6. Predicao ───────────────────────────────────────────────────────────
+println("")
+println("=== 6. Predicao ===")
+let X_new = torch.tensor(tup(tup(1.0, 2.0), tup(-0.5, 0.5)))
+let y_pred = model(X_new)
+println("Predicoes:")
+println(str(y_pred))
+
+// ─── 7. Estado do modelo (state_dict) ─────────────────────────────────────
+println("")
+println("=== 7. state_dict ===")
+let sd = model.state_dict()
+println("Keys: " + str(sd.keys()))
+println("fc1.weight shape: " + str(sd.__getitem__("fc1.weight").shape))
+
+// ─── 8. Acesso a atributos do nn.Module herdado ────────────────────────────
+println("")
+println("=== 8. Atributos herdados ===")
+println("training: " + str(model.training))
+model.eval()
+println("training (pos eval): " + str(model.training))
+model.train()
+println("training (pos train): " + str(model.training))
+
+println("")
+println("OK - pytorch_model_extend.fj concluido!")

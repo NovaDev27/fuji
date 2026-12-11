@@ -1,0 +1,88 @@
+// sklearn_classification.fj — Classificação com scikit-learn via bridge Python
+// Uso: python main.py tests/examples/sklearn_classification.fj
+// Requer: pip install scikit-learn
+
+// ─── 1. Importar módulos ───────────────────────────────────────────────────
+import py.sklearn.datasets as datasets
+import py.sklearn.model_selection as ms
+import py.sklearn.linear_model as lm
+import py.sklearn.tree as tree
+import py.sklearn.metrics as metrics
+import py.numpy as np
+
+println("=== 1. Carregar dataset ===")
+let iris = datasets.load_iris()
+println("amostras: " + str(iris.data.shape.__getitem__(0)))
+println("features: " + str(iris.data.shape.__getitem__(1)))
+println("classes:  " + str(iris.target_names))
+
+// ─── 2. Split treino/teste ────────────────────────────────────────────────
+// train_test_split retorna tupla; acessamos por índice
+println("")
+println("=== 2. Split treino/teste ===")
+let split = ms.train_test_split(iris.data, iris.target)
+let X_train = split.__getitem__(0)
+let X_test  = split.__getitem__(1)
+let y_train = split.__getitem__(2)
+let y_test  = split.__getitem__(3)
+println("treino: " + str(X_train.shape.__getitem__(0)) + " amostras")
+println("teste:  " + str(X_test.shape.__getitem__(0)) + " amostras")
+
+// ─── 3. Regressão Logística ────────────────────────────────────────────────
+println("")
+println("=== 3. Regressao Logistica ===")
+let logreg = lm.LogisticRegression()
+logreg.fit(X_train, y_train)
+
+let y_pred_lr = logreg.predict(X_test)
+let acc_lr = metrics.accuracy_score(y_test, y_pred_lr)
+println("Acurácia: " + str(acc_lr))
+println("Coeficientes: " + str(logreg.coef_.shape))
+
+// ─── 4. Árvore de Decisão ──────────────────────────────────────────────────
+println("")
+println("=== 4. Arvore de Decisao ===")
+let arvore = tree.DecisionTreeClassifier()
+arvore.fit(X_train, y_train)
+
+let y_pred_dt = arvore.predict(X_test)
+let acc_dt = metrics.accuracy_score(y_test, y_pred_dt)
+println("Acurácia: " + str(acc_dt))
+println("Profundidade: " + str(arvore.get_depth()))
+println("Num folhas: " + str(arvore.get_n_leaves()))
+
+// ─── 5. Comparação ─────────────────────────────────────────────────────────
+println("")
+println("=== 5. Comparacao ===")
+println("LogisticRegression: " + str(acc_lr))
+println("DecisionTree:       " + str(acc_dt))
+
+// ─── 6. Matriz de confusão ────────────────────────────────────────────────
+println("")
+println("=== 6. Matriz de confusao (LR) ===")
+let cm = metrics.confusion_matrix(y_test, y_pred_lr)
+println(str(cm))
+
+// ─── 7. Probabilidades ─────────────────────────────────────────────────────
+println("")
+println("=== 7. Probabilidades (primeiras 5 amostras) ===")
+let probs = logreg.predict_proba(X_test)
+let top5 = probs.__getitem__(slice(0, 5))
+println(str(top5))
+
+// ─── 8. Pipeline (encadeamento) ────────────────────────────────────────────
+println("")
+println("=== 8. Pipeline ===")
+fn treina_e_avalia(modelo: any, Xtr: any, ytr: any, Xte: any, yte: any) {
+    modelo.fit(Xtr, ytr)
+    let pred = modelo.predict(Xte)
+    return metrics.accuracy_score(yte, pred)
+}
+
+let acc_lr2 = treina_e_avalia(lm.LogisticRegression(), X_train, y_train, X_test, y_test)
+let acc_dt2 = treina_e_avalia(tree.DecisionTreeClassifier(), X_train, y_train, X_test, y_test)
+println("acc LR (via fn): " + str(acc_lr2))
+println("acc DT (via fn): " + str(acc_dt2))
+
+println("")
+println("OK - sklearn_classification.fj concluido!")

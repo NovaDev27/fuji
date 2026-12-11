@@ -1,0 +1,40 @@
+// data_stats.fj — Simulação de ciência de dados: estatísticas descritivas
+// Uso: python main.py tests/examples/data_stats.fj
+
+import fuji.math
+
+fn media(numeros: any) -> float {
+    let soma = 0.0
+    let count = 0
+    for n in numeros {
+        soma = soma + n
+        count = count + 1
+    }
+    if count == 0 {
+        return 0.0
+    }
+    return soma / float(count)
+}
+
+fn main() {
+    let dados = [10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0]
+
+    let med = media(dados)
+    print("Média: " + str(med))
+
+    let min_val = fuji.math.min(10, 90)
+    let max_val = fuji.math.max(10, 90)
+    print("Mínimo do intervalo: " + str(min_val))
+    print("Máximo do intervalo: " + str(max_val))
+
+    let raiz = fuji.math.sqrt(med)
+    print("Raiz quadrada da média: " + str(raiz))
+
+    let arredondado = fuji.math.round(med)
+    print("Média arredondada: " + str(arredondado))
+
+    print("PI: " + str(fuji.math.PI))
+    print("E: " + str(fuji.math.E))
+}
+
+main()

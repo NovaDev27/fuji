@@ -1,0 +1,47 @@
+// game_score.fj — Simulação de jogo: contador de pontos com níveis e match
+// Uso: python main.py tests/examples/game_score.fj
+
+fn calcular_nivel(pontos: int) -> str {
+    if pontos >= 100 {
+        return "ouro"
+    }
+    if pontos >= 50 {
+        return "prata"
+    }
+    if pontos >= 10 {
+        return "bronze"
+    }
+    return "iniciante"
+}
+
+fn main() {
+    let pontos = 0
+    let rodada = 1
+
+    while rodada <= 5 {
+        print("--- Rodada " + str(rodada) + " ---")
+
+        let ganho = rodada * 10
+        pontos = pontos + ganho
+        print("Ganhou " + str(ganho) + " pontos | Total: " + str(pontos))
+
+        let nivel = calcular_nivel(pontos)
+        print("Nível: " + nivel)
+
+        match pontos {
+            30 -> print("  ! Desbloqueou atalho secreto!")
+            100 -> print("  ! Meta principal atingida — 100 pontos!")
+            150 -> print("  ! Pontuação máxima — vitória!")
+            _ -> print("  Continuando...")
+        }
+
+        rodada = rodada + 1
+    }
+
+    print("")
+    print("=== FIM DE JOGO ===")
+    print("Pontuação final: " + str(pontos))
+    print("Nível final: " + calcular_nivel(pontos))
+}
+
+main()

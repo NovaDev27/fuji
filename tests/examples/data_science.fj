@@ -1,0 +1,108 @@
+// data_science.fj — Exemplo completo de análise de dados com pandas + numpy
+// Uso: python main.py tests/examples/data_science.fj
+// Requer: pip install numpy pandas
+
+// ─── 1. Importar bibliotecas Python ─────────────────────────────────────────
+import py.numpy as np
+import py.pandas as pd
+
+println("=== 1. Criacao de dados com numpy ===")
+
+// Array numpy
+let dados_vendas = np.array([1200, 3400, 2500, 4100, 1800, 3900])
+println("vendas: " + str(dados_vendas))
+println("media:  " + str(dados_vendas.mean()))
+println("total:  " + str(dados_vendas.sum()))
+println("desvio: " + str(dados_vendas.std()))
+
+// Array 2D
+let matriz = np.array([
+    [1, 2, 3],
+    [4, 5, 6],
+    [7, 8, 9]
+])
+println("matriz:\n" + str(matriz))
+println("shape: " + str(matriz.shape))
+
+// Acesso a elementos
+println("matriz[0,0] = " + str(matriz.__getitem__(tup(0, 0))))
+println("matriz[2,1] = " + str(matriz.__getitem__(tup(2, 1))))
+
+// Fatiamento via slice
+let slice_mat = matriz.__getitem__(slice(0, 2))
+println("matriz[0:2]:\n" + str(slice_mat))
+
+// where
+let acima_media = np.where(dados_vendas > dados_vendas.mean(), dados_vendas, 0)
+println("acima da media: " + str(acima_media))
+
+println("")
+println("=== 2. DataFrame a partir de dados Fuji ===")
+
+// Criar DataFrame com dict() helper (Fuji nao tem {})
+let df = pd.DataFrame(dict(
+    tup("cidade",  tup("SP", "RJ", "BH", "SP", "RJ", "BH", "SP", "RJ")),
+    tup("produto", tup("A", "A", "B", "B", "A", "B", "A", "B")),
+    tup("qtd",     tup(100, 150, 80, 200, 120, 90, 180, 160)),
+    tup("preco",   tup(10, 15, 25, 8, 12, 22, 11, 14))
+))
+println("DataFrame:\n" + str(df))
+
+// Coluna calculada (funciona via overload Python)
+df["total"] = df.qtd * df.preco
+println("com coluna total:\n" + str(df))
+
+println("")
+println("=== 3. Filtragem ===")
+
+// Filtro simples
+let mask_sp = df.cidade == "SP"
+let df_sp = df.__getitem__(mask_sp)
+println("Apenas SP:\n" + str(df_sp))
+
+// Filtro composto (.__and__ no lugar de &)
+let mask_alto = df.total > 1500
+let mask_sp_alto = mask_sp.__and__(mask_alto)
+let df_sp_alto = df.__getitem__(mask_sp_alto)
+println("SP com total > 1500:\n" + str(df_sp_alto))
+
+println("")
+println("=== 4. Agregacao ===")
+
+// groupby com colunas selecionadas
+let gb_cidade = df.groupby("cidade")[["qtd", "preco", "total"]].sum()
+println("soma por cidade:\n" + str(gb_cidade))
+
+let gb_produto = df.groupby("produto")[["qtd", "total"]].mean()
+println("media por produto:\n" + str(gb_produto))
+
+// describe
+println("describe geral:\n" + str(df.describe()))
+
+// value_counts
+println("vendas por cidade:\n" + str(df.cidade.value_counts()))
+
+println("")
+println("=== 5. Iloc e Loc ===")
+
+// iloc — indexacao por posicao
+println("df.iloc[0, 0] = " + str(df.iloc.__getitem__(tup(0, 0))))
+println("primeiras 3 linhas:\n" + str(df.iloc.__getitem__(slice(0, 3))))
+println("ultimas 2 linhas:\n" + str(df.iloc.__getitem__(slice(-2, null))))
+
+// loc com indice rotulado
+let df_idx = pd.DataFrame.from_dict(dict(
+    tup("vendas", tup(100, 200, 150)),
+    tup("custo",  tup(70, 130, 110))
+))
+df_idx.index = tup("Jan", "Fev", "Mar")
+println("df_idx:\n" + str(df_idx))
+println("loc['Jan']:\n" + str(df_idx.loc.__getitem__("Jan")))
+
+println("")
+println("=== 6. Funcoes numpy em colunas ===")
+println("log das vendas:\n" + str(np.log(df.total)))
+println("sqrt das vendas:\n" + str(np.sqrt(df.total)))
+
+println("")
+println("OK - data_science.fj concluido!")

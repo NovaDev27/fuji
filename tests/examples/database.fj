@@ -1,0 +1,40 @@
+// database.fj — Bridge Python para SQLite (Direta via py.sqlite3 e via fuji.db)
+// Uso: python main.py tests/examples/database.fj
+
+// ─── 1. Acesso direto via bridge py.sqlite3 ───────────────────────────────
+import py.sqlite3
+
+println("=== Bridge py.sqlite3 ===")
+let conn1 = py.sqlite3.connect(":memory:")
+let cur1 = conn1.cursor()
+cur1.execute("CREATE TABLE users (id int, name text)")
+cur1.execute("INSERT INTO users VALUES (1, 'Alice')")
+cur1.execute("INSERT INTO users VALUES (2, 'Bob')")
+let rows1 = cur1.execute("SELECT * FROM users").fetchall()
+for row in rows1 {
+    println("  user: " + str(row))
+}
+conn1.close()
+
+// ─── 2. Via fuji.db (Result<T,E>) ──────────────────────────────────────────
+import fuji.db
+
+println("=== fuji.db (Ok/Err) ===")
+let r_conn = fuji.db.sqlite_connect(":memory:")
+let conn2 = r_conn.value
+fuji.db.sqlite_execute(conn2, "CREATE TABLE users (id int, name str)")
+fuji.db.sqlite_execute(conn2, "INSERT INTO users VALUES (1, 'Alice')")
+fuji.db.sqlite_execute(conn2, "INSERT INTO users VALUES (2, 'Bob')")
+let r_sel = fuji.db.sqlite_execute(conn2, "SELECT * FROM users")
+let r_rows = fuji.db.sqlite_fetchall(r_sel.value)
+let rows2 = r_rows.value
+for row in rows2 {
+    println("  user: " + str(row))
+}
+fuji.db.sqlite_close(conn2)
+
+// ─── 3. Erro tratado como Err, sem traceback ──────────────────────────────
+let r_err = fuji.db.sqlite_execute(conn2, "SELECT * FROM tabela_x")
+println("erro esperado: " + str(r_err))
+
+println("OK - database.fj")

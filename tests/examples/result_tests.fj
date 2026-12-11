@@ -1,0 +1,28 @@
+// result_tests.fj — Testes de Result, Ok, Err e propagação
+
+fn dividir(a: int, b: int) -> Result<int, str> {
+    if b == 0 {
+        return Err("divisão por zero")
+    }
+    return Ok(a / b)
+}
+
+test "Ok retorna valor" {
+    let r = dividir(10, 2)
+    esperar(r == Ok(5.0)).ser(true)
+}
+
+test "Err retorna erro" {
+    let r = dividir(10, 0)
+    esperar(r == Err("divisão por zero")).ser(true)
+}
+
+fn dividir_seguro(a: int, b: int) -> int? {
+    let r = dividir(a, b)?
+    return r
+}
+
+test "propagação com ? em sucesso" {
+    let r = dividir_seguro(9, 3)
+    esperar(r == 3).ser(true)
+}

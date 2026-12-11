@@ -1,0 +1,151 @@
+// api_concorrencia.fj — API de itens com SQLite para teste de concorrencia
+//
+// Cada requisicao HTTP abre e fecha sua propria conexao com o banco.
+// Isso permite que multiplas threads Flask escrevam simultaneamente
+// e exponha as limitacoes reais de concorrencia do SQLite.
+//
+// Uso: python main.py tests/examples/api_concorrencia.fj
+// Requer: pip install flask
+//
+// Teste: python tests/test_concorrencia_api.py
+
+import py.flask
+import py.json
+import fuji.db
+import fuji.validar
+
+let DB_PATH = "test_concorrencia.db"
+
+// ─── Inicializacao da tabela (uma unica vez) ───────────────────────────────
+let conn_init = fuji.db.sqlite_connect(DB_PATH, false)
+if type(conn_init) == "FujiErr" {
+    println("ERRO ao conectar: " + str(conn_init.value))
+    return
+}
+let conn_init_val = conn_init.value
+fuji.db.sqlite_execute(conn_init_val,
+    "CREATE TABLE IF NOT EXISTS itens (" +
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, " +
+    "nome TEXT NOT NULL, " +
+    "criado_em TEXT NOT NULL DEFAULT (datetime('now')))")?
+fuji.db.sqlite_commit(conn_init_val)?
+fuji.db.sqlite_close(conn_init_val)
+println("Tabela 'itens' pronta em " + DB_PATH)
+
+let app = py.flask.Flask("api_concorrencia")
+
+// ─── POST /itens — Criar item (conexao propria) ────────────────────────────
+@app.route("/itens", methods = tup("POST"))
+fn criar_item() {
+    let data = py.flask.request.get_json()
+
+    if data == null {
+        return tup(
+            py.flask.jsonify(dict(tup("erro", "JSON obrigatorio no corpo"))),
+            400
+        )
+    }
+
+    let nome = data.get("nome")
+    if nome == null {
+        return tup(
+            py.flask.jsonify(dict(tup("erro", "Campo 'nome' obrigatorio"))),
+            400
+        )
+    }
+
+    let r_nome = fuji.validar.tamanho_minimo(nome, 1)
+    if type(r_nome) == "FujiErr" {
+        return tup(
+            py.flask.jsonify(dict(tup("erro", r_nome.value))),
+            400
+        )
+    }
+
+    // Conexao propria para esta requisicao
+    let r_conn = fuji.db.sqlite_connect(DB_PATH, false)
+    if type(r_conn) == "FujiErr" {
+        return tup(
+            py.flask.jsonify(dict(
+                tup("erro", "Nao foi possivel conectar ao banco"),
+                tup("detalhe", r_conn.value)
+            )),
+            503
+        )
+    }
+    let conn = r_conn.value
+
+    let r_ins = fuji.db.sqlite_execute(conn,
+        "INSERT INTO itens (nome) VALUES (?)", tup(nome))
+    if type(r_ins) == "FujiErr" {
+        fuji.db.sqlite_close(conn)
+        return tup(
+            py.flask.jsonify(dict(
+                tup("erro", str(r_ins.value)),
+                tup("dica", "SQLite pode estar ocupado — tente novamente")
+            )),
+            503
+        )
+    }
+
+    let id = r_ins.value.lastrowid
+    fuji.db.sqlite_commit(conn)?
+    fuji.db.sqlite_close(conn)
+
+    return tup(
+        py.flask.jsonify(dict(
+            tup("id", id),
+            tup("nome", nome)
+        )),
+        201
+    )
+}
+
+// ─── GET /itens — Listar todos ─────────────────────────────────────────────
+@app.route("/itens", methods = tup("GET"))
+fn listar_itens() {
+    let r_conn = fuji.db.sqlite_connect(DB_PATH, false)
+    if type(r_conn) == "FujiErr" {
+        return tup(py.flask.jsonify(dict(tup("erro", r_conn.value))), 503)
+    }
+    let conn = r_conn.value
+
+    let r_exec = fuji.db.sqlite_execute(conn, "SELECT id, nome, criado_em FROM itens ORDER BY id")
+    if type(r_exec) == "FujiErr" {
+        fuji.db.sqlite_close(conn)
+        return tup(py.flask.jsonify(dict(tup("erro", r_exec.value))), 500)
+    }
+
+    let rows = fuji.db.sqlite_fetchall(r_exec.value)?
+    fuji.db.sqlite_close(conn)
+    return py.flask.jsonify(rows)
+}
+
+// ─── GET /itens/contagem — Total de itens ─────────────────────────────────
+@app.route("/itens/contagem", methods = tup("GET"))
+fn contar_itens() {
+    let r_conn = fuji.db.sqlite_connect(DB_PATH, false)
+    if type(r_conn) == "FujiErr" {
+        return tup(py.flask.jsonify(dict(tup("erro", r_conn.value))), 503)
+    }
+    let conn = r_conn.value
+
+    let r_exec = fuji.db.sqlite_execute(conn, "SELECT COUNT(*) FROM itens")
+    if type(r_exec) == "FujiErr" {
+        fuji.db.sqlite_close(conn)
+        return tup(py.flask.jsonify(dict(tup("erro", r_exec.value))), 500)
+    }
+
+    let row = fuji.db.sqlite_fetchone(r_exec.value)?
+    fuji.db.sqlite_close(conn)
+
+    let total = row.__getitem__(0)
+    return py.flask.jsonify(dict(tup("total", total)))
+}
+
+// ─── Iniciar servidor ──────────────────────────────────────────────────────
+println("API concorrencia rodando em http://127.0.0.1:5001")
+println("  POST   /itens          { nome: str }")
+println("  GET    /itens")
+println("  GET    /itens/contagem")
+app.run(port = 5001)

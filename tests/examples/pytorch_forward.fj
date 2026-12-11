@@ -1,0 +1,63 @@
+// pytorch_forward.fj — Teste de model(x) vs model.forward(x) e acesso a parametros
+// Uso:          python main.py tests/examples/pytorch_forward.fj
+// Requer:       pip install torch
+
+import py.torch as torch
+import py.torch.nn as nn
+
+torch.manual_seed(42)
+
+// ─── 1. Model via Sequential ──────────────────────────────────────────────
+println("=== 1. Criar modelo ===")
+let model = nn.Sequential(
+    nn.Linear(4, 3),
+    nn.Tanh(),
+    nn.Linear(3, 2)
+)
+println("Model: " + str(model))
+
+let x = torch.randn(2, 4)
+println("Input: " + str(x))
+
+// ─── 2. Chamar modelo diretamente: model(x) ──────────────────────────────
+println("")
+println("=== 2. model(x) — call direto ===")
+let y1 = model(x)
+println("model(x) shape: " + str(y1.shape))
+println("model(x): " + str(y1))
+
+// ─── 3. model.forward(x) — explicito ──────────────────────────────────────
+println("")
+println("=== 3. model.forward(x) ===")
+let y2 = model.forward(x)
+println("forward(x) shape: " + str(y2.shape))
+println("forward(x): " + str(y2))
+
+// ─── 4. Acessar parametros ────────────────────────────────────────────────
+println("")
+println("=== 4. Parametros do modelo ===")
+// parameters() retorna um generator; list() precisa funcionar
+for param in model.parameters() {
+    println("Param shape: " + str(param.shape))
+}
+
+// ─── 5. Acessar camadas individuais ───────────────────────────────────────
+println("")
+println("=== 5. Camadas individuais ===")
+let l0 = model.__getitem__(0)
+println("Layer 0: " + str(l0))
+println("  weight shape: " + str(l0.weight.shape))
+println("  bias shape:   " + str(l0.bias.shape))
+
+let l2 = model.__getitem__(2)
+println("Layer 2: " + str(l2))
+println("  weight shape: " + str(l2.weight.shape))
+
+// ─── 6. Estado do modelo via state_dict ──────────────────────────────────
+println("")
+println("=== 6. state_dict ===")
+let sd = model.state_dict()
+println("state_dict keys: " + str(sd.keys()))
+
+println("")
+println("OK - pytorch_forward.fj concluido!")

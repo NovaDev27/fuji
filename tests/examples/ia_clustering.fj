@@ -1,0 +1,155 @@
+// ia_clustering.fj — Clustering com KMeans (scikit-learn) via bridge
+// Uso:          python main.py tests/examples/ia_clustering.fj
+// Requer:       pip install scikit-learn numpy
+// Demonstra:
+//   - KMeans com dados sinteticos (3 clusters)
+//   - Centroides e rotulos do modelo treinado
+//   - Predicao de cluster para novos pontos
+//   - Inercia (variancia intra-cluster)
+//   - Modelo treinado compartilhado entre funcoes
+//   - Validacao com Result<T,E> (formato de dados, divisao por zero, clusters)
+
+import py.sklearn.cluster as cluster
+import py.sklearn.preprocessing as pp
+import py.numpy as np
+import fuji.ml
+
+// ─── 1. Dados sinteticos: 3 clusters Gaussianos ──────────────────────────
+println("=== 1. Gerar 3 clusters sinteticos ===")
+np.random.seed(42)
+
+// Cluster A: centro em (0, 0)
+let ca = np.random.randn(50, 2)
+let ca = ca.__mul__(0.5)
+
+// Cluster B: centro em (5, 5)
+let cb = np.random.randn(50, 2)
+let cb = cb.__add__(5.0)
+let cb = cb.__mul__(0.5)
+
+// Cluster C: centro em (-3, 4)
+let cc = np.random.randn(50, 2)
+let cc = cc.__add__(tup(-3.0, 4.0))
+let cc = cc.__mul__(0.5)
+
+// Concatena: np.vstack((ca, cb, cc))
+let X = np.vstack(tup(ca, cb, cc))
+println("Total de amostras: " + str(X.shape.__getitem__(0)))
+
+// Valida dados sem NaN
+let _ = fuji.ml.check_no_nan(X, "X")?
+
+// ─── 2. Normalizar dados ─────────────────────────────────────────────────
+println("")
+println("=== 2. Normalizar (StandardScaler) ===")
+let scaler = pp.StandardScaler()
+
+// Valida: verifica se alguma feature e constante (evita divisao por zero)
+let _ = fuji.ml.check_scaler(scaler, X)?
+
+let X_scaled = scaler.fit_transform(X)
+println("Media apos scaling (deve ser ~0): " + str(X_scaled.mean(axis = 0).__getitem__(0)))
+
+// ─── 3. Treinar KMeans ──────────────────────────────────────────────────
+println("")
+println("=== 3. KMeans (k=3) ===")
+let k = 3
+let _ = fuji.ml.check_n_clusters(k, X_scaled.shape.__getitem__(0))?
+let kmeans = cluster.KMeans(n_clusters = k, random_state = 42, n_init = 10)
+kmeans.fit(X_scaled)
+let _ = fuji.ml.check_fitted(kmeans)?
+
+// ─── 4. Atributos do modelo treinado ─────────────────────────────────────
+println("")
+println("=== 4. Centroides e rotulos ===")
+let centros = kmeans.cluster_centers_
+println("Centroides shape: " + str(centros.shape))
+println("Centroide 0: " + str(centros.__getitem__(0)))
+println("Centroide 1: " + str(centros.__getitem__(1)))
+println("Centroide 2: " + str(centros.__getitem__(2)))
+
+let rotulos = kmeans.labels_
+println("Rotulos shape: " + str(rotulos.shape))
+
+// ─── 5. Contagem por cluster ─────────────────────────────────────────────
+println("")
+println("=== 5. Distribuicao por cluster ===")
+let c0 = 0
+let c1 = 0
+let c2 = 0
+for i in range(rotulos.shape.__getitem__(0)) {
+    let r = rotulos.__getitem__(i)
+    if r == 0 { c0 = c0 + 1 }
+    if r == 1 { c1 = c1 + 1 }
+    if r == 2 { c2 = c2 + 1 }
+}
+println("Cluster 0: " + str(c0) + " amostras")
+println("Cluster 1: " + str(c1) + " amostras")
+println("Cluster 2: " + str(c2) + " amostras")
+
+// ─── 6. Inercia (qualidade do agrupamento) ──────────────────────────────
+println("")
+println("=== 6. Inercia ===")
+let inertia = kmeans.inertia_
+println("Inercia: " + str(inertia))
+
+// ─── 7. Predicao de novos pontos ─────────────────────────────────────────
+println("")
+println("=== 7. Predizer cluster de novos pontos ===")
+let novos = np.array(tup(
+    tup(0.0, 0.0),
+    tup(5.0, 5.0),
+    tup(-3.0, 4.0),
+))
+// Normalizar com o mesmo scaler
+let novos_scaled = scaler.transform(novos)
+let pred_clusters = kmeans.predict(novos_scaled)
+println("Ponto (0,0)  -> cluster: " + str(pred_clusters.__getitem__(0)))
+println("Ponto (5,5)  -> cluster: " + str(pred_clusters.__getitem__(1)))
+println("Ponto (-3,4) -> cluster: " + str(pred_clusters.__getitem__(2)))
+
+// ─── 8. Modelo como argumento de funcao (com validacao interna) ─────────
+println("")
+println("=== 8. Modelo passado para funcao ===")
+fn contar_clusters(m: any, X_novo: any) -> int {
+    let _ = fuji.ml.check_fitted(m)?
+    let p = m.predict(X_novo)
+    let unicos = np.unique(p)
+    return unicos.shape.__getitem__(0)
+}
+
+let n_clusters_encontrados = contar_clusters(kmeans, novos_scaled)
+println("Numero de clusters distintos nos novos pontos: " + str(n_clusters_encontrados))
+
+// ─── 9. KMeans com k diferente ───────────────────────────────────────────
+println("")
+println("=== 9. KMeans com k=2 ===")
+let _ = fuji.ml.check_n_clusters(2, X_scaled.shape.__getitem__(0))?
+let kmeans2 = cluster.KMeans(n_clusters = 2, random_state = 42, n_init = 10)
+kmeans2.fit(X_scaled)
+println("Inercia (k=2): " + str(kmeans2.inertia_))
+println("Centroides: " + str(kmeans2.cluster_centers_.shape))
+
+// ─── 10. Demonstracao: erro de modelo nao treinado ──────────────────────
+println("")
+println("=== 10. Validacao: modelo nao treinado retorna Err ===")
+let kmeans_bruto = cluster.KMeans(n_clusters = 3, random_state = 42, n_init = 10)
+let r1 = fuji.ml.check_fitted(kmeans_bruto)
+println("  check_fitted(sem fit): " + str(r1))
+
+// ─── 11. Demonstracao: erro de k > n_amostras ───────────────────────────
+println("")
+println("=== 11. Validacao: k > n_amostras retorna Err ===")
+let r2 = fuji.ml.check_n_clusters(999, 50)
+println("  check_n_clusters(999, 50): " + str(r2))
+
+// ─── 12. Demonstracao: erro de feature constante ────────────────────────
+println("")
+println("=== 12. Validacao: feature constante causa divisao por zero ===")
+let X_const = np.array(tup(tup(5.0), tup(5.0), tup(5.0)))
+let scaler2 = pp.StandardScaler()
+let r3 = fuji.ml.check_scaler(scaler2, X_const)
+println("  check_scaler(feature constante): " + str(r3))
+
+println("")
+println("OK - ia_clustering.fj concluido!")

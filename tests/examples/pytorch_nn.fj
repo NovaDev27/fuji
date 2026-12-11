@@ -1,0 +1,92 @@
+// pytorch_nn.fj — Rede neural simples com PyTorch via bridge (sem herança)
+// Uso:          python main.py tests/examples/pytorch_nn.fj
+// Requer:       pip install torch
+// Demonstra:
+//   - nn.Sequential para definir modelo (sem subclass de Module)
+//   - forward pass com functional API
+//   - Loss e gradiente (backward)
+//   - Otimizador SGD
+//   - Loop de treinamento simples
+
+import py.torch as torch
+import py.torch.nn as nn
+import py.torch.nn.functional as F
+import py.torch.optim as optim
+
+// ─── 1. Dados sinteticos: y = 2*x1 - 3*x2 + ruido ──────────────────────────
+println("=== 1. Dados sinteticos ===")
+torch.manual_seed(42)
+let X = torch.randn(100, 2)
+let w_true = torch.tensor(tup(2.0, -3.0))
+let y = X.matmul(w_true).__add__(torch.randn(100).__mul__(0.1))
+y = y.unsqueeze(1)
+println("X shape: " + str(X.shape))
+println("y shape: " + str(y.shape))
+
+// ─── 2. Definir modelo com Sequential (sem herança!) ───────────────────────
+println("")
+println("=== 2. Modelo: Sequential Linear -> ReLU -> Linear ===")
+let model = nn.Sequential(
+    nn.Linear(2, 8),
+    nn.ReLU(),
+    nn.Linear(8, 1)
+)
+println("Modelo criado: " + str(model))
+
+// ─── 3. Forward pass ──────────────────────────────────────────────────────
+println("")
+println("=== 3. Forward pass ===")
+let out = model.forward(X)
+println("Output shape: " + str(out.shape))
+println("Output[:3]: " + str(out.__getitem__(slice(null, 3))))
+
+// ─── 4. Loss (MSELoss) ────────────────────────────────────────────────────
+println("")
+println("=== 4. Loss ===")
+let loss_fn = nn.MSELoss()
+let loss = loss_fn(out, y)
+println("Loss inicial: " + str(loss.item()))
+
+// ─── 5. Otimizador e backward ─────────────────────────────────────────────
+println("")
+println("=== 5. Backward pass ===")
+let optimizer = optim.SGD(model.parameters(), lr = 0.01)
+
+// Zero grad
+optimizer.zero_grad()
+
+// Backward
+loss.backward()
+
+// Verificar gradientes
+let g = model.__getitem__(0).weight.grad
+println("Gradiente (pesos 1a camada): " + str(g.__getitem__(slice(null, 2))))
+
+// ─── 6. Step (atualizar pesos) ────────────────────────────────────────────
+println("")
+println("=== 6. Step (atualizar pesos) ===")
+optimizer.step()
+
+let out2 = model.forward(X)
+let loss2 = loss_fn(out2, y)
+println("Loss apos 1 step: " + str(loss2.item()))
+
+// ─── 7. Loop de treinamento (10 epochs) ────────────────────────────────────
+println("")
+println("=== 7. Loop de treinamento (10 epochs) ===")
+for epoch in range(10) {
+    let pred = model.forward(X)
+    let l = loss_fn(pred, y)
+    optimizer.zero_grad()
+    l.backward()
+    optimizer.step()
+    if (epoch + 1) % 5 == 0 {
+        println("Epoch " + str(epoch + 1) + " loss: " + str(l.item()))
+    }
+}
+
+let loss_final = loss_fn(model.forward(X), y)
+println("Loss final: " + str(loss_final.item()))
+
+println("")
+println("OK - pytorch_nn.fj concluido!")

@@ -1,0 +1,29 @@
+// arithmetic_tests.fj — Testes de operações aritméticas básicas
+
+test "adição" {
+    esperar(2 + 3).ser(5)
+    esperar(-1 + 1).ser(0)
+    esperar(0 + 0).ser(0)
+}
+
+test "subtração" {
+    esperar(10 - 4).ser(6)
+    esperar(0 - 5).ser(-5)
+}
+
+test "multiplicação" {
+    esperar(3 * 4).ser(12)
+    esperar(-2 * 3).ser(-6)
+    esperar(0 * 999).ser(0)
+}
+
+test "divisão" {
+    esperar(10 / 4).ser(2.5)
+    esperar(9 / 3).ser(3)
+}
+
+test "módulo" {
+    esperar(10 % 3).ser(1)
+    esperar(7 % 2).ser(1)
+    esperar(8 % 4).ser(0)
+}

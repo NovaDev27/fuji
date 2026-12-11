@@ -1,0 +1,24 @@
+// string_tests.fj — Testes de operações com strings
+
+test "métodos básicos de string" {
+    let s = "  Olá, Fuji!  "
+    esperar(s.len()).ser(14)
+    esperar(s.trim().len()).ser(10)
+    esperar(s.upper().trim()).ser("OLÁ, FUJI!")
+    esperar(s.lower().trim()).ser("olá, fuji!")
+}
+
+test "contains, starts_with, ends_with" {
+    let s = "Fuji Language"
+    esperar(s.contains("Fuji")).ser(true)
+    esperar(s.starts_with("Fuji")).ser(true)
+    esperar(s.ends_with("age")).ser(true)
+    esperar(s.contains("Python")).ser(false)
+}
+
+test "split" {
+    let partes = "a,b,c".split(",")
+    esperar(partes.len()).ser(3)
+    esperar(partes.first()).ser("a")
+    esperar(partes.last()).ser("c")
+}

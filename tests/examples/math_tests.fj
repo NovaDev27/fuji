@@ -1,0 +1,39 @@
+// math_tests.fj — Testes do módulo fuji.math
+
+import fuji.math
+
+test "abs retorna valor absoluto" {
+    esperar(fuji.math.abs(-5)).ser(5)
+    esperar(fuji.math.abs(0)).ser(0)
+    esperar(fuji.math.abs(3)).ser(3)
+}
+
+test "min e max" {
+    esperar(fuji.math.min(3, 7)).ser(3)
+    esperar(fuji.math.max(3, 7)).ser(7)
+    esperar(fuji.math.min(-1, 5)).ser(-1)
+}
+
+test "pow calcula potência" {
+    esperar(fuji.math.pow(2, 10)).ser(1024)
+    esperar(fuji.math.pow(5, 0)).ser(1)
+    esperar(fuji.math.pow(3, 2)).ser(9)
+}
+
+test "sqrt calcula raiz quadrada" {
+    esperar(fuji.math.sqrt(9.0)).ser(3.0)
+    esperar(fuji.math.sqrt(0.0)).ser(0.0)
+    esperar(fuji.math.sqrt(16.0)).ser(4.0)
+}
+
+test "floor, ceil e round" {
+    esperar(fuji.math.floor(3.7)).ser(3)
+    esperar(fuji.math.ceil(3.2)).ser(4)
+    esperar(fuji.math.round(3.5)).ser(4)
+    esperar(fuji.math.round(2.4)).ser(2)
+}
+
+test "constantes PI e E" {
+    esperar(fuji.math.PI > 3.14).ser(true)
+    esperar(fuji.math.E > 2.7).ser(true)
+}

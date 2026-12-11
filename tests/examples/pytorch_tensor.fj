@@ -1,0 +1,39 @@
+// pytorch_tensor.fj — Tensor e operacoes basicas com PyTorch via bridge
+// Uso:          python main.py tests/examples/pytorch_tensor.fj
+// Requer:       pip install torch
+// Demonstra:
+//   - Criacao de tensores
+//   - Operacoes aritmeticas
+//   - Funcoes de ativacao (functional API)
+//   - GPU check (dispositivo)
+
+import py.torch as torch
+
+println("=== 1. Criacao de tensores ===")
+let t = torch.tensor(tup(1.0, 2.0, 3.0))
+println("tensor: " + str(t))
+let shape = str(t.shape)
+println("shape: " + shape)
+
+println("")
+println("=== 2. Operacoes aritmeticas ===")
+let t2 = t.__mul__(2.0)
+println("t * 2: " + str(t2))
+let t3 = t.__add__(t2)
+println("t + t2: " + str(t3))
+
+println("")
+println("=== 3. Tensor 2D ===")
+let mat = torch.tensor(tup(tup(1.0, 2.0), tup(3.0, 4.0)))
+println("matriz: " + str(mat))
+println("shape: " + str(mat.shape))
+
+println("")
+println("=== 4. GPU disponivel? ===")
+let cuda = torch.cuda.is_available()
+println("cuda available: " + str(cuda))
+let mps = torch.backends.mps.is_available()
+println("mps available: " + str(mps))
+
+println("")
+println("OK - pytorch_tensor.fj concluido!")

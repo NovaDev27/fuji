@@ -1,0 +1,30 @@
+// web_backend.fj — Exemplo de backend web via bridge Python
+//
+// Demonstra o uso da bridge Python para criar um servidor Flask
+// com uma rota HTTP simples. O servidor responde "Ola, Fuji!" em /.
+//
+// Uso: fuji tests/examples/web_backend.fj
+//       (ou python main.py tests/examples/web_backend.fj)
+//
+// Acesse: http://127.0.0.1:5000
+
+import py.flask
+
+let app = py.flask.Flask("web_backend")
+
+fn home() {
+    return "<h1>Ola, Fuji!</h1>"
+}
+
+fn about() {
+    return "<h1>Sobre a Fuji</h1><p>Linguagem universal com bridge Python.</p>"
+}
+
+app.route("/")(home)
+app.route("/sobre")(about)
+
+println("Servidor Fuji rodando em http://127.0.0.1:5000")
+println("  /      -> Ola, Fuji!")
+println("  /sobre -> Sobre a Fuji")
+println("Pressione CTRL+C para parar.")
+app.run()

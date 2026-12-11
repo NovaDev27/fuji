@@ -1,0 +1,113 @@
+// api_backend.fj — API REST com validacao de entrada (fuji.validar)
+//
+// Demonstra:
+//   - Decorators (@app.route) para registrar rotas HTTP
+//   - Leitura de JSON do corpo da requisicao (request.get_json)
+//   - Respostas em JSON (jsonify)
+//   - Parametros de URL (<id>)
+//   - Metodos HTTP (GET, POST)
+//   - Validacao com fuji.validar (email, tamanho_minimo)
+//   - Erros 400 com mensagens claras para dados malformados
+//
+// Uso: python main.py tests/examples/api_backend.fj
+// Requer: pip install flask
+//
+// Teste com curl:
+//   curl http://127.0.0.1:5000/tasks
+//   curl -X POST -H "Content-Type: application/json" \
+//        -d '{"title":"Estudar Fuji"}' http://127.0.0.1:5000/tasks
+//   curl -X POST -H "Content-Type: application/json" \
+//        -d '{"title":"Teste","email":"invalido"}' http://127.0.0.1:5000/tasks
+//   curl http://127.0.0.1:5000/tasks/1
+
+import py.flask
+import py.json
+import fuji.validar
+
+// ─── Dados em memoria ──────────────────────────────────────────────────────
+let tasks = [
+    dict(tup("id", 1), tup("title", "Aprender Fuji"), tup("done", false)),
+    dict(tup("id", 2), tup("title", "Criar API REST"), tup("done", false)),
+]
+let next_id = 3
+
+let app = py.flask.Flask("api_backend")
+
+// ─── GET /tasks — Listar todas ────────────────────────────────────────────
+@app.route("/tasks", methods = tup("GET"))
+fn list_tasks() {
+    return py.flask.jsonify(tasks)
+}
+
+// ─── POST /tasks — Criar tarefa (com validacao) ───────────────────────────
+@app.route("/tasks", methods = tup("POST"))
+fn create_task() {
+    let data = py.flask.request.get_json()
+
+    // 1. Corpo deve ser JSON valido
+    if data == null {
+        return tup(
+            py.flask.jsonify(dict(tup("erro", "Corpo da requisicao deve ser JSON"))),
+            400
+        )
+    }
+
+    // 2. title obrigatorio
+    let title_raw = data.get("title")
+    if title_raw == null {
+        return tup(
+            py.flask.jsonify(dict(tup("erro", "Campo 'title' obrigatorio"))),
+            400
+        )
+    }
+
+    // 3. title nao pode ser vazio
+    let r_title = fuji.validar.tamanho_minimo(title_raw, 1)
+    if type(r_title) == "FujiErr" {
+        return tup(
+            py.flask.jsonify(dict(tup("erro", r_title.value))),
+            400
+        )
+    }
+
+    // 4. email opcional — valida apenas se fornecido
+    let email_raw = data.get("email")
+    if email_raw != null {
+        let r_email = fuji.validar.email(email_raw)
+        if type(r_email) == "FujiErr" {
+            return tup(
+                py.flask.jsonify(dict(tup("erro", r_email.value))),
+                400
+            )
+        }
+    }
+
+    // 5. Dados validos — criar tarefa
+    let new_task = dict(
+        tup("id", next_id),
+        tup("title", title_raw),
+        tup("done", false),
+        tup("email", email_raw)
+    )
+    tasks.push(new_task)
+    next_id = next_id + 1
+    return tup(py.flask.jsonify(new_task), 201)
+}
+
+// ─── GET /tasks/<id> — Buscar por ID ──────────────────────────────────────
+@app.route("/tasks/<id>")
+fn get_task(id: str) {
+    for task in tasks {
+        if py.json.dumps(task.__getitem__("id")) == id {
+            return py.flask.jsonify(task)
+        }
+    }
+    return tup(py.flask.jsonify(dict(tup("erro", "Tarefa nao encontrada"))), 404)
+}
+
+// ─── Iniciar servidor ─────────────────────────────────────────────────────
+println("API rodando em http://127.0.0.1:5000")
+println("  GET    /tasks")
+println("  POST   /tasks  { title: str (obrigatorio), email: str (opcional) }")
+println("  GET    /tasks/<id>")
+app.run()

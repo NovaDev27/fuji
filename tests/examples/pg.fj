@@ -1,0 +1,24 @@
+// pg.fj — Bridge PostgreSQL via fuji.db
+// Uso: python main.py tests/examples/pg.fj
+// Requer: pip install psycopg2-binary
+
+import fuji.db
+
+println("=== fuji.db PostgreSQL ===")
+
+// Testa import via bridge direta também
+import py.psycopg2
+println("psycopg2 version: " + str(py.psycopg2.__version__))
+
+// Tenta conectar (falha se não houver servidor PG, mas sem traceback)
+let r = fuji.db.pg_connect("host=localhost dbname=teste")
+println("pg_connect: " + str(r))
+
+// Em ambiente com PostgreSQL rodando:
+//   let conn = r.value
+//   fuji.db.pg_execute(conn, "CREATE TABLE ...")
+//   let r_sel = fuji.db.pg_execute(conn, "SELECT * FROM ...")
+//   let r_rows = fuji.db.pg_fetchall(r_sel.value)
+//   fuji.db.pg_close(conn)
+
+println("OK - pg.fj")

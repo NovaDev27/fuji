@@ -1,0 +1,30 @@
+// null_safety.fj — Null safety em Fuji
+// Demonstra: ?, ?., ??, Result, null
+
+type Usuario {
+    nome:   str
+    email:  str
+    cidade: str?
+}
+
+fn buscar_usuario(id: int) -> Usuario? {
+    if id == 1 {
+        return Usuario("Fuji Dev", "dev@fuji.dev", "São Paulo")
+    }
+    return null
+}
+
+fn saudacao(id: int) -> str {
+    let usuario = buscar_usuario(id)
+
+    // Acesso seguro com ?.
+    let cidade  = usuario?.cidade ?? "Cidade desconhecida"
+
+    // Guard com ?? return
+    let user    = usuario ?? return "Usuário não encontrado"
+
+    return "Olá, " + user.nome + "! Cidade: " + cidade
+}
+
+print(saudacao(1))   // Olá, Fuji Dev! Cidade: São Paulo
+print(saudacao(99))  // Usuário não encontrado

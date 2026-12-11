@@ -1,0 +1,10 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# Gerados ao rodar exemplos e benchmark
+*.db
+profile.stats

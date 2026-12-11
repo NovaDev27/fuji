@@ -1,0 +1,860 @@
+"""
+fuji/parser.py — Parser da linguagem Fuji
+Fase 2: converte lista de tokens em AST.
+"""
+
+from typing import Any
+from .token import Token, TokenType
+from . import ast as A
+
+
+class ParseError(Exception):
+    def __init__(self, msg: str, line: int, col: int):
+        super().__init__(
+            f"\n╔══ ERRO FUJI — Parser ═════════════════════\n"
+            f"║  {msg}\n"
+            f"║  Linha {line}, Coluna {col}\n"
+            f"╚═══════════════════════════════════════════"
+        )
+
+
+class Parser:
+    def __init__(self, tokens: list[Token]):
+        self.tokens = tokens
+        self.pos    = 0
+
+    # ── Utilitários ──────────────────────────────────────────────────────────
+
+    def _skip_newlines(self):
+        while self._check(TokenType.NEWLINE):
+            self._advance()
+
+    def _cur(self) -> Token:
+        return self.tokens[self.pos]
+
+    def _peek(self, offset: int = 1) -> Token:
+        idx = self.pos + offset
+        if idx >= len(self.tokens):
+            return self.tokens[-1]
+        return self.tokens[idx]
+
+    def _advance(self) -> Token:
+        tok = self._cur()
+        if self.pos < len(self.tokens) - 1:
+            self.pos += 1
+        return tok
+
+    def _check(self, ttype: TokenType, value: str | None = None) -> bool:
+        tok = self._cur()
+        if tok.type != ttype:
+            return False
+        if value is not None and tok.value != value:
+            return False
+        return True
+
+    def _match(self, ttype: TokenType, value: str | None = None) -> bool:
+        if self._check(ttype, value):
+            self._advance()
+            return True
+        return False
+
+    def _expect(self, ttype: TokenType, value: str | None = None) -> Token:
+        tok = self._cur()
+        if tok.type != ttype or (value is not None and tok.value != value):
+            expected = value if value else ttype.name
+            raise ParseError(
+                f"Esperava '{expected}', mas encontrei '{tok.value}'.\n"
+                f"║  Dica: verifique se não faltou um '{expected}' antes desta linha.",
+                tok.line, tok.col
+            )
+        return self._advance()
+
+    def _kw(self, kw: str) -> bool:
+        return self._check(TokenType.KEYWORD, kw)
+
+    def _expect_kw(self, kw: str) -> Token:
+        return self._expect(TokenType.KEYWORD, kw)
+
+    # ── Programa ──────────────────────────────────────────────────────────────
+
+    def parse(self) -> A.Program:
+        stmts = []
+        while not self._check(TokenType.EOF):
+            stmt = self._parse_statement()
+            if stmt is not None:
+                stmts.append(stmt)
+        return A.Program(body=stmts)
+
+    # ── Statements ───────────────────────────────────────────────────────────
+
+    def _parse_statement(self) -> A.Statement:
+        self._skip_newlines()
+        if self._check(TokenType.EOF):
+            return None
+        tok = self._cur()
+
+        # Decorators: @expr antes de fn
+        if tok.type == TokenType.AT:
+            decorators = self._parse_decorators()
+            tok2 = self._cur()
+            if tok2.type == TokenType.KEYWORD and tok2.value == "fn":
+                fn_decl = self._parse_fn()
+                fn_decl.decorators = decorators
+                return fn_decl
+            for d in decorators:
+                pass
+            return self._parse_decorator_fallback(decorators)
+
+        # async fn
+        if tok.type == TokenType.KEYWORD and tok.value == "async":
+            if self._peek().type == TokenType.KEYWORD and self._peek().value == "fn":
+                self._advance()  # consome async
+                fn_decl = self._parse_fn()
+                fn_decl.is_async = True
+                return fn_decl
+
+        # pub fn / pub type / pub let
+        if tok.type == TokenType.KEYWORD and tok.value == "pub":
+            next_tok = self._peek()
+            if next_tok.type == TokenType.KEYWORD and next_tok.value in ("fn", "type", "let"):
+                self._advance()  # consome pub
+                if next_tok.value == "fn":
+                    decl = self._parse_fn()
+                    decl.is_pub = True
+                    return decl
+                if next_tok.value == "type":
+                    decl = self._parse_type()
+                    if isinstance(decl, A.TypeDeclaration):
+                        decl.is_pub = True
+                    elif isinstance(decl, A.TypeExtendsStatement):
+                        decl.is_pub = True
+                    return decl
+
+        if tok.type == TokenType.KEYWORD:
+            if tok.value == "let":    return self._parse_let()
+            if tok.value == "fn":     return self._parse_fn()
+            if tok.value == "type":   return self._parse_type()
+            if tok.value == "if":     return self._parse_if()
+            if tok.value == "for":    return self._parse_for()
+            if tok.value == "while":  return self._parse_while()
+            if tok.value == "loop":   return self._parse_loop()
+            if tok.value == "break":  return self._parse_break()
+            if tok.value == "continue": return self._parse_continue()
+            if tok.value == "return": return self._parse_return()
+            if tok.value == "match":  return self._parse_match()
+            if tok.value == "import": return self._parse_import()
+            if tok.value == "test":   return self._parse_test()
+            if tok.value == "interface": return self._parse_interface()
+            if tok.value == "impl":      return self._parse_impl()
+            if tok.value == "with":      return self._parse_with()
+            if tok.value == "try":       return self._parse_try_catch()
+
+        return A.ExprStatement(expr=self._parse_expr(), line=tok.line, col=tok.col)
+
+    def _parse_decorators(self) -> list:
+        decors = []
+        while self._check(TokenType.AT):
+            self._advance()  # consome @
+            # a expressão após @ pode ser app.route("/hello")
+            expr = self._parse_expr()
+            decors.append(expr)
+        return decors
+
+    def _parse_decorator_fallback(self, decorators: list) -> A.ExprStatement:
+        # Se @ não for seguido de fn, reconstitui como expressão
+        # Exemplo: @decorator isolado (não suportado por enquanto)
+        raise ParseError(
+            f"Decorator '@' deve ser seguido de uma declaração 'fn'.",
+            decorators[0].line, decorators[0].col
+        )
+
+    def _parse_let(self) -> A.LetStatement:
+        tok = self._expect_kw("let")
+        mutable = True
+        if self._kw("imut"):
+            self._advance(); mutable = False
+        name    = self._expect(TokenType.IDENT).value
+        ann     = self._parse_type_annotation_opt()
+        self._expect(TokenType.ASSIGN)
+        value   = self._parse_expr()
+        return A.LetStatement(name=name, type_ann=ann, value=value,
+                               mutable=mutable, line=tok.line, col=tok.col)
+
+    def _parse_fn(self) -> A.FnDeclaration:
+        tok      = self._expect_kw("fn")
+        name     = self._expect(TokenType.IDENT).value
+        type_params = self._parse_type_params()
+        self._expect(TokenType.LPAREN)
+        params   = self._parse_params()
+        self._expect(TokenType.RPAREN)
+        ret_type = None
+        if self._check(TokenType.ARROW):
+            self._advance()
+            ret_type = self._parse_type_annotation()
+        body = self._parse_block()
+        return A.FnDeclaration(name=name, params=params, return_type=ret_type,
+                                type_params=type_params, body=body,
+                                line=tok.line, col=tok.col)
+
+    def _parse_type_params(self) -> list[str]:
+        if self._match(TokenType.LT):
+            params = []
+            while not self._check(TokenType.GT):
+                params.append(self._expect(TokenType.IDENT).value)
+                if not self._match(TokenType.COMMA):
+                    break
+            self._expect(TokenType.GT)
+            return params
+        return []
+
+    def _parse_params(self) -> list[A.Param]:
+        params = []
+        while not self._check(TokenType.RPAREN):
+            pt   = self._cur()
+            name = self._expect(TokenType.IDENT).value
+            ann  = self._parse_type_annotation_opt()
+            default = None
+            if self._match(TokenType.ASSIGN):
+                default = self._parse_expr()
+            params.append(A.Param(name=name, type_ann=ann, default=default,
+                                   line=pt.line, col=pt.col))
+            if not self._match(TokenType.COMMA):
+                break
+        return params
+
+    def _parse_type(self) -> A.TypeDeclaration | A.TypeExtendsStatement:
+        tok  = self._expect_kw("type")
+        name = self._expect(TokenType.IDENT).value
+        # type X extends py.path.Y { ... }
+        if self._kw("extends"):
+            return self._parse_type_extends(name, tok)
+        return self._parse_type_decl(name, tok)
+
+    def _parse_type_extends(self, name: str, tok: Token) -> A.TypeExtendsStatement:
+        self._advance()  # consome extends
+        # Parse dotted path: py.torch.nn.Module
+        path = [self._expect(TokenType.IDENT).value]
+        while self._check(TokenType.DOT):
+            self._advance()
+            path.append(self._expect(TokenType.IDENT).value)
+        self._expect(TokenType.LBRACE)
+        body = []
+        while not self._check(TokenType.RBRACE):
+            self._skip_newlines()
+            if self._check(TokenType.RBRACE):
+                break
+            if self._kw("let"):
+                body.append(self._parse_let_in_extends())
+            elif self._kw("fn"):
+                body.append(self._parse_fn())
+            else:
+                tok2 = self._cur()
+                raise ParseError(
+                    f"Dentro de 'type ... extends' são permitidos apenas 'let' e 'fn'.\n"
+                    f"║  Encontrado: '{tok2.value}'.",
+                    tok2.line, tok2.col
+                )
+        self._expect(TokenType.RBRACE)
+        return A.TypeExtendsStatement(
+            name=name, base_path=path, body=body,
+            line=tok.line, col=tok.col
+        )
+
+    def _parse_let_in_extends(self) -> A.LetStatement:
+        # let x = expr (sem type_ann) — usado no corpo de type extends
+        tok = self._expect_kw("let")
+        name = self._expect(TokenType.IDENT).value
+        self._expect(TokenType.ASSIGN)
+        value = self._parse_expr()
+        return A.LetStatement(name=name, value=value, mutable=True,
+                              line=tok.line, col=tok.col)
+
+    def _parse_type_decl(self, name: str, tok: Token) -> A.TypeDeclaration:
+        self._expect(TokenType.LBRACE)
+        fields = []
+        while not self._check(TokenType.RBRACE):
+            ft   = self._cur()
+            fn_  = self._expect(TokenType.IDENT).value
+            self._expect(TokenType.COLON)
+            ann  = self._parse_type_annotation()
+            fields.append(A.FieldDef(name=fn_, type_ann=ann, line=ft.line, col=ft.col))
+        self._expect(TokenType.RBRACE)
+        return A.TypeDeclaration(name=name, fields=fields, line=tok.line, col=tok.col)
+
+    def _parse_if(self) -> A.IfStatement:
+        tok  = self._expect_kw("if")
+        cond = self._parse_expr()
+        then = self._parse_block()
+        self._skip_newlines()
+        else_branch = None
+        if self._kw("else"):
+            self._advance()
+            if self._kw("if"):
+                else_branch = self._parse_if()
+            else:
+                else_branch = self._parse_block()
+        return A.IfStatement(condition=cond, then_branch=then,
+                              else_branch=else_branch, line=tok.line, col=tok.col)
+
+    def _parse_for(self) -> A.ForStatement:
+        tok  = self._expect_kw("for")
+        var  = self._expect(TokenType.IDENT).value
+        self._expect_kw("in")
+        it   = self._parse_expr()
+        body = self._parse_block()
+        return A.ForStatement(variable=var, iterable=it, body=body,
+                               line=tok.line, col=tok.col)
+
+    def _parse_while(self) -> A.WhileStatement:
+        tok  = self._expect_kw("while")
+        cond = self._parse_expr()
+        body = self._parse_block()
+        return A.WhileStatement(condition=cond, body=body, line=tok.line, col=tok.col)
+
+    def _parse_loop(self) -> A.LoopStatement:
+        tok = self._expect_kw("loop")
+        body = self._parse_block()
+        return A.LoopStatement(body=body, line=tok.line, col=tok.col)
+
+    def _parse_break(self) -> A.BreakStatement:
+        tok = self._expect_kw("break")
+        label = None
+        # Optional label (ex: break "label")
+        if self._check(TokenType.STRING):
+            label = self._advance().value
+        return A.BreakStatement(label=label, line=tok.line, col=tok.col)
+
+    def _parse_continue(self) -> A.ContinueStatement:
+        tok = self._expect_kw("continue")
+        label = None
+        # Optional label (ex: continue "label")
+        if self._check(TokenType.STRING):
+            label = self._advance().value
+        return A.ContinueStatement(label=label, line=tok.line, col=tok.col)
+
+    def _parse_return(self) -> A.ReturnStatement:
+        tok   = self._expect_kw("return")
+        value = None
+        if not self._check(TokenType.RBRACE) and not self._check(TokenType.EOF):
+            value = self._parse_expr()
+        return A.ReturnStatement(value=value, line=tok.line, col=tok.col)
+
+    def _parse_match(self) -> A.MatchStatement:
+        tok     = self._expect_kw("match")
+        subject = self._parse_expr()
+        self._expect(TokenType.LBRACE)
+        arms    = []
+        while not self._check(TokenType.RBRACE):
+            self._skip_newlines()
+            pt   = self._cur()
+
+            # Optional leading | (Rust-style or-pattern)
+            if self._match(TokenType.PIPE):
+                pass
+
+            # Parse patterns (may include | between patterns)
+            patterns = [self._parse_match_pattern()]
+            while self._match(TokenType.PIPE):
+                patterns.append(self._parse_match_pattern())
+
+            pat = patterns if len(patterns) > 1 else patterns[0]
+
+            # Guard: pattern if expr
+            guard = None
+            if self._kw("if"):
+                self._advance()
+                guard = self._parse_expr()
+
+            self._expect(TokenType.ARROW)
+            if self._check(TokenType.LBRACE):
+                body: A.Expression | A.Block = self._parse_block()
+            else:
+                body = self._parse_expr()
+            arms.append(A.MatchArm(pattern=pat, guard=guard, body=body,
+                                    line=pt.line, col=pt.col))
+        self._expect(TokenType.RBRACE)
+        return A.MatchStatement(subject=subject, arms=arms, line=tok.line, col=tok.col)
+
+    def _parse_match_pattern(self) -> Any:
+        tok = self._cur()
+
+        # Wildcard
+        if self._kw("_"):
+            self._advance()
+            return A.Identifier(name="_", line=tok.line, col=tok.col)
+
+        # List destructuring: [a, b, c]
+        if tok.type == TokenType.LBRACKET:
+            return self._parse_list_pattern()
+
+        # Tuple / parens: (a, b) or (a) or ()
+        if tok.type == TokenType.LPAREN:
+            return self._parse_tuple_pattern()
+
+        # Standalone identifier → capture variable
+        # (not followed by postfix operators like ( . ?. [)
+        if tok.type == TokenType.IDENT:
+            peek = self._peek()
+            if peek.type not in (TokenType.LPAREN, TokenType.DOT,
+                                 TokenType.SAFE_DOT, TokenType.LBRACKET):
+                self._advance()
+                return A.CapturePattern(name=tok.value, line=tok.line, col=tok.col)
+
+        # Fallback: literal, Ok(..), call expr, etc.
+        return self._parse_expr()
+
+    def _parse_list_pattern(self) -> A.ListPattern:
+        tok = self._advance()  # consume [
+        elems = []
+        rest = None
+        while not self._check(TokenType.RBRACKET):
+            if self._check(TokenType.DOTDOT):
+                self._advance()
+                rest = self._expect(TokenType.IDENT).value
+                break
+            elems.append(self._parse_match_pattern())
+            if not self._match(TokenType.COMMA):
+                break
+        self._expect(TokenType.RBRACKET)
+        return A.ListPattern(elements=elems, rest=rest, line=tok.line, col=tok.col)
+
+    def _parse_tuple_pattern(self) -> Any:
+        tok = self._advance()  # consume (
+        if self._match(TokenType.RPAREN):
+            return A.TuplePattern(elements=[], line=tok.line, col=tok.col)
+        first = self._parse_match_pattern()
+        if self._match(TokenType.COMMA):
+            elems = [first]
+            while not self._check(TokenType.RPAREN):
+                elems.append(self._parse_match_pattern())
+                if not self._match(TokenType.COMMA):
+                    break
+            self._expect(TokenType.RPAREN)
+            return A.TuplePattern(elements=elems, line=tok.line, col=tok.col)
+        self._expect(TokenType.RPAREN)
+        return first  # parenthesised single pattern
+
+    def _parse_import(self) -> A.ImportStatement:
+        tok  = self._expect_kw("import")
+        path = [self._expect(TokenType.IDENT).value]
+        while self._check(TokenType.DOT):
+            self._advance()
+            if self._check(TokenType.STAR):
+                path.append("*"); self._advance(); break
+            path.append(self._expect(TokenType.IDENT).value)
+        alias = None
+        if self._kw("as"):
+            self._advance()
+            alias = self._expect(TokenType.IDENT).value
+        return A.ImportStatement(path=path, alias=alias, line=tok.line, col=tok.col)
+
+    def _parse_test(self) -> A.TestBlock:
+        tok  = self._expect_kw("test")
+        name = self._expect(TokenType.STRING).value
+        body = self._parse_block()
+        return A.TestBlock(name=name, body=body, line=tok.line, col=tok.col)
+
+    # ── Interface ────────────────────────────────────────────────────────────
+
+    def _parse_interface(self) -> A.InterfaceDeclaration:
+        tok  = self._expect_kw("interface")
+        name = self._expect(TokenType.IDENT).value
+        self._expect(TokenType.LBRACE)
+        methods = []
+        while not self._check(TokenType.RBRACE):
+            self._skip_newlines()
+            if self._check(TokenType.RBRACE):
+                break
+            methods.append(self._parse_interface_method())
+        self._expect(TokenType.RBRACE)
+        return A.InterfaceDeclaration(name=name, methods=methods,
+                                       line=tok.line, col=tok.col)
+
+    def _parse_interface_method(self) -> A.InterfaceMethod:
+        tok    = self._cur()
+        name   = self._expect(TokenType.IDENT).value
+        self._expect(TokenType.LPAREN)
+        params = self._parse_params()
+        self._expect(TokenType.RPAREN)
+        ret_type = None
+        if self._check(TokenType.ARROW):
+            self._advance()
+            ret_type = self._parse_type_annotation()
+        return A.InterfaceMethod(name=name, params=params, return_type=ret_type,
+                                  line=tok.line, col=tok.col)
+
+    # ── Impl ─────────────────────────────────────────────────────────────────
+
+    def _parse_impl(self) -> A.ImplDeclaration:
+        tok   = self._expect_kw("impl")
+        iface = self._expect(TokenType.IDENT).value
+        self._expect_kw("para")
+        type_name = self._expect(TokenType.IDENT).value
+        self._expect(TokenType.LBRACE)
+        methods = []
+        while not self._check(TokenType.RBRACE):
+            self._skip_newlines()
+            if self._check(TokenType.RBRACE):
+                break
+            methods.append(self._parse_fn())
+        self._expect(TokenType.RBRACE)
+        return A.ImplDeclaration(interface_name=iface, type_name=type_name,
+                                  methods=methods, line=tok.line, col=tok.col)
+
+    def _parse_with(self) -> A.WithStatement:
+        tok = self._expect_kw("with")
+        expr = self._parse_expr()
+        self._skip_newlines()
+        var = None
+        if self._kw("as"):
+            self._advance()
+            var = self._expect(TokenType.IDENT).value
+        body = self._parse_block()
+        return A.WithStatement(expr=expr, variable=var, body=body,
+                                line=tok.line, col=tok.col)
+
+    def _parse_try_catch(self) -> A.TryCatchStatement:
+        tok = self._expect_kw("try")
+        try_body = self._parse_block()
+        self._skip_newlines()
+        self._expect_kw("catch")
+        self._skip_newlines()
+        var = self._expect(TokenType.IDENT).value
+        catch_body = self._parse_block()
+        return A.TryCatchStatement(try_body=try_body, catch_var=var,
+                                    catch_body=catch_body,
+                                    line=tok.line, col=tok.col)
+
+    # ── Block ────────────────────────────────────────────────────────────────
+
+    def _parse_block(self) -> A.Block:
+        tok   = self._expect(TokenType.LBRACE)
+        stmts = []
+        while not self._check(TokenType.RBRACE) and not self._check(TokenType.EOF):
+            self._skip_newlines()
+            if self._check(TokenType.RBRACE) or self._check(TokenType.EOF):
+                break
+            stmt = self._parse_statement()
+            if stmt is not None:
+                stmts.append(stmt)
+        self._expect(TokenType.RBRACE)
+        return A.Block(stmts=stmts, line=tok.line, col=tok.col)
+
+    # ── Type annotations ─────────────────────────────────────────────────────
+
+    def _parse_type_annotation(self) -> A.TypeAnnotation:
+        tok  = self._cur()
+        # Lista: [int]
+        if self._match(TokenType.LBRACKET):
+            inner    = self._parse_type_annotation()
+            self._expect(TokenType.RBRACKET)
+            nullable = bool(self._match(TokenType.QUESTION))
+            return A.TypeAnnotation(name="List", nullable=nullable,
+                                     params=[inner], line=tok.line, col=tok.col)
+        # Dict: {K: V}
+        if self._match(TokenType.LBRACE):
+            key_type  = self._parse_type_annotation()
+            self._expect(TokenType.COLON)
+            val_type  = self._parse_type_annotation()
+            self._expect(TokenType.RBRACE)
+            nullable  = bool(self._match(TokenType.QUESTION))
+            return A.TypeAnnotation(name="Dict", nullable=nullable,
+                                     params=[key_type, val_type], line=tok.line, col=tok.col)
+        # Result<T, E>
+        if self._kw("Result"):
+            self._advance()
+            params = []
+            if self._match(TokenType.LT):
+                params.append(self._parse_type_annotation())
+                self._expect(TokenType.COMMA)
+                params.append(self._parse_type_annotation())
+                self._expect(TokenType.GT)
+            nullable = bool(self._match(TokenType.QUESTION))
+            return A.TypeAnnotation(name="Result", nullable=nullable,
+                                     params=params, line=tok.line, col=tok.col)
+        name     = self._expect(TokenType.IDENT).value
+        nullable = bool(self._match(TokenType.QUESTION))
+        return A.TypeAnnotation(name=name, nullable=nullable,
+                                 line=tok.line, col=tok.col)
+
+    def _parse_type_annotation_opt(self) -> A.TypeAnnotation | None:
+        if self._check(TokenType.COLON):
+            self._advance()
+            return self._parse_type_annotation()
+        return None
+
+    # ── Expressions (Pratt parser) ────────────────────────────────────────────
+
+    def _parse_expr(self, min_prec: int = 0) -> A.Expression:
+        self._skip_newlines()
+        left = self._parse_unary()
+
+        while True:
+            tok = self._cur()
+
+            # Atribuição: x = expr
+            if tok.type == TokenType.ASSIGN and min_prec == 0:
+                self._advance()
+                right = self._parse_expr(0)
+                left  = A.AssignExpression(target=left, value=right,
+                                            line=tok.line, col=tok.col)
+                continue
+
+            # Null coalescing
+            if tok.type == TokenType.COALESCE:
+                if min_prec > 1: break
+                self._advance()
+                right = self._parse_expr(2)
+                left  = A.NullCoalesce(left=left, right=right,
+                                        line=tok.line, col=tok.col)
+                continue
+
+            # Binary ops
+            prec = self._binary_prec(tok)
+            if prec < min_prec or prec == -1:
+                break
+            op = self._advance().value
+            right = self._parse_expr(prec + 1)
+            left  = A.BinaryOp(left=left, op=op, right=right,
+                                line=tok.line, col=tok.col)
+
+        return left
+
+    def _binary_prec(self, tok: Token) -> int:
+        if tok.type in (TokenType.OR,):                 return 1
+        if tok.type in (TokenType.AND,):                return 2
+        if tok.type in (TokenType.EQ, TokenType.NEQ):   return 3
+        if tok.type in (TokenType.LT, TokenType.GT,
+                        TokenType.LTE, TokenType.GTE):  return 4
+        if tok.type in (TokenType.PLUS, TokenType.MINUS):return 5
+        if tok.type in (TokenType.STAR, TokenType.SLASH,
+                        TokenType.PERCENT):              return 6
+        # keyword ops
+        if tok.type == TokenType.KEYWORD and tok.value in ("and", "or", "in"):
+            return 2 if tok.value != "in" else 4
+        return -1
+
+    def _parse_unary(self) -> A.Expression:
+        self._skip_newlines()
+        tok = self._cur()
+        if tok.type == TokenType.MINUS:
+            self._advance()
+            return A.UnaryOp(op="-", operand=self._parse_unary(),
+                              line=tok.line, col=tok.col)
+        if self._kw("not"):
+            self._advance()
+            return A.UnaryOp(op="not", operand=self._parse_unary(),
+                              line=tok.line, col=tok.col)
+        if self._kw("await"):
+            self._advance()
+            return A.AwaitExpression(expr=self._parse_unary(),
+                                      line=tok.line, col=tok.col)
+        return self._parse_postfix()
+
+    def _parse_postfix(self) -> A.Expression:
+        expr = self._parse_primary()
+
+        while True:
+            self._skip_newlines()
+            tok = self._cur()
+
+            # Chamada de função
+            if tok.type == TokenType.LPAREN:
+                self._advance()
+                args = []
+                kwargs = []
+                while not self._check(TokenType.RPAREN):
+                    self._skip_newlines()
+                    if self._check(TokenType.RPAREN):
+                        break
+                    # Keyword argument: name = expr
+                    if self._check(TokenType.IDENT) and self._peek().type == TokenType.ASSIGN:
+                        kw_tok = self._advance()  # nome
+                        self._advance()           # =
+                        kw_val = self._parse_expr()
+                        kwargs.append(A.CallArg(name=kw_tok.value, value=kw_val,
+                                                line=kw_tok.line, col=kw_tok.col))
+                    else:
+                        args.append(self._parse_expr())
+                    if not self._match(TokenType.COMMA):
+                        break
+                self._expect(TokenType.RPAREN)
+                expr = A.CallExpression(callee=expr, args=args, kwargs=kwargs,
+                                         line=tok.line, col=tok.col)
+                continue
+
+            # Acesso a membro: . ou ?.
+            if tok.type == TokenType.DOT:
+                self._advance()
+                member = self._expect(TokenType.IDENT).value
+                expr   = A.MemberAccess(obj=expr, member=member, safe=False,
+                                         line=tok.line, col=tok.col)
+                continue
+
+            if tok.type == TokenType.SAFE_DOT:
+                self._advance()
+                member = self._expect(TokenType.IDENT).value
+                expr   = A.MemberAccess(obj=expr, member=member, safe=True,
+                                         line=tok.line, col=tok.col)
+                continue
+
+            # Index/Slice: expr[i]  expr[i:j]  expr[i:j:k]  expr[:]  expr[::k]
+            if tok.type == TokenType.LBRACKET:
+                self._advance()
+                if self._match(TokenType.COLON):
+                    start = None
+                    stop = self._parse_expr() if not (self._check(TokenType.COLON) or self._check(TokenType.RBRACKET)) else None
+                    step = None
+                    if self._match(TokenType.COLON):
+                        step = self._parse_expr() if not self._check(TokenType.RBRACKET) else None
+                    self._expect(TokenType.RBRACKET)
+                    expr = A.SliceExpression(obj=expr, start=start, stop=stop, step=step,
+                                              line=tok.line, col=tok.col)
+                else:
+                    first = self._parse_expr()
+                    if self._match(TokenType.COLON):
+                        start = first
+                        stop = self._parse_expr() if not (self._check(TokenType.COLON) or self._check(TokenType.RBRACKET)) else None
+                        step = None
+                        if self._match(TokenType.COLON):
+                            step = self._parse_expr() if not self._check(TokenType.RBRACKET) else None
+                        self._expect(TokenType.RBRACKET)
+                        expr = A.SliceExpression(obj=expr, start=start, stop=stop, step=step,
+                                                  line=tok.line, col=tok.col)
+                    else:
+                        self._expect(TokenType.RBRACKET)
+                        expr = A.IndexExpression(obj=expr, index=first,
+                                                  line=tok.line, col=tok.col)
+                continue
+
+            # Propagação de Result: expr?
+            if tok.type == TokenType.QUESTION:
+                self._advance()
+                expr = A.ResultPropagate(expr=expr, line=tok.line, col=tok.col)
+                continue
+
+            break
+
+        return expr
+
+    def _parse_primary(self) -> A.Expression:
+        self._skip_newlines()
+        tok = self._cur()
+
+        if tok.type == TokenType.INT:
+            self._advance()
+            return A.IntLiteral(value=int(tok.value, 0), line=tok.line, col=tok.col)
+
+        if tok.type == TokenType.FLOAT:
+            self._advance()
+            return A.FloatLiteral(value=float(tok.value), line=tok.line, col=tok.col)
+
+        if tok.type == TokenType.STRING:
+            self._advance()
+            return A.StringLiteral(value=tok.value, line=tok.line, col=tok.col)
+
+        if tok.type == TokenType.BOOL:
+            self._advance()
+            return A.BoolLiteral(value=tok.value == "true", line=tok.line, col=tok.col)
+
+        if tok.type == TokenType.NULL:
+            self._advance()
+            return A.NullLiteral(line=tok.line, col=tok.col)
+
+        if tok.type == TokenType.IDENT:
+            self._advance()
+            return A.Identifier(name=tok.value, line=tok.line, col=tok.col)
+
+        # Wildcard em match: _
+        if tok.type == TokenType.KEYWORD and tok.value == "_":
+            self._advance()
+            return A.Identifier(name="_", line=tok.line, col=tok.col)
+
+        # Palavras-chave que tambem funcionam como identificadores
+        if tok.type == TokenType.KEYWORD and tok.value in ("Ok", "Err", "esperar", "type"):
+            self._advance()
+            return A.Identifier(name=tok.value, line=tok.line, col=tok.col)
+
+        # Guard pattern: "x ?? return valor" — return como expressão
+        if tok.type == TokenType.KEYWORD and tok.value == "return":
+            self._advance()
+            value = None
+            if not self._check(TokenType.RBRACE) and not self._check(TokenType.EOF):
+                value = self._parse_expr()
+            return A.ReturnStatement(value=value, line=tok.line, col=tok.col)
+
+        # Lista: [1, 2, 3]
+        if tok.type == TokenType.LBRACKET:
+            self._advance()
+            elems = []
+            while not self._check(TokenType.RBRACKET):
+                elems.append(self._parse_expr())
+                if not self._match(TokenType.COMMA):
+                    break
+            self._expect(TokenType.RBRACKET)
+            return A.ListLiteral(elements=elems, line=tok.line, col=tok.col)
+
+        # Tupla: (expr,) ou (expr, expr, ...)  |  Agrupamento: (expr)
+        if tok.type == TokenType.LPAREN:
+            self._advance()
+            if self._match(TokenType.RPAREN):
+                return A.TupleLiteral(elements=[], line=tok.line, col=tok.col)
+            first = self._parse_expr()
+            if self._match(TokenType.COMMA):
+                elems = [first]
+                while not self._check(TokenType.RPAREN):
+                    elems.append(self._parse_expr())
+                    if not self._match(TokenType.COMMA):
+                        break
+                self._expect(TokenType.RPAREN)
+                return A.TupleLiteral(elements=elems, line=tok.line, col=tok.col)
+            self._expect(TokenType.RPAREN)
+            return first
+
+        # Dicionário literal: { "a": 1, "b": 2 }
+        if tok.type == TokenType.LBRACE:
+            return self._parse_dict_literal()
+
+        # Lambda: |params| expr
+        if tok.type == TokenType.PIPE:
+            return self._parse_lambda()
+
+    def _parse_dict_literal(self) -> A.DictLiteral:
+        tok = self._advance()  # consome {
+        pairs = []
+        while not self._check(TokenType.RBRACE):
+            key = self._parse_expr()
+            if not self._check(TokenType.COLON):
+                raise ParseError(
+                    f"Dentro de dicionário literal, esperava ':' após a chave.\n"
+                    f"║  Dica: use a sintaxe {{ chave: valor }} para dicionários.",
+                    key.line, key.col
+                )
+            self._advance()  # consome :
+            val = self._parse_expr()
+            pairs.append((key, val))
+            if not self._match(TokenType.COMMA):
+                break
+        self._expect(TokenType.RBRACE)
+        return A.DictLiteral(pairs=pairs, line=tok.line, col=tok.col)
+
+    def _parse_lambda(self) -> A.LambdaExpression:
+        tok = self._advance()  # consome |
+        params = []
+        while not self._check(TokenType.PIPE):
+            pt = self._cur()
+            name = self._expect(TokenType.IDENT).value
+            type_ann = None
+            if self._match(TokenType.COLON):
+                type_ann = self._parse_type_annotation()
+            params.append(A.Param(name=name, type_ann=type_ann,
+                                   line=pt.line, col=pt.col))
+            if not self._match(TokenType.COMMA):
+                break
+        self._expect(TokenType.PIPE)
+        if self._check(TokenType.LBRACE):
+            body = self._parse_block()
+        else:
+            body = self._parse_expr()
+        return A.LambdaExpression(params=params, body=body,
+                                   line=tok.line, col=tok.col)

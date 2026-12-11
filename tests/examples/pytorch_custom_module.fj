@@ -1,0 +1,24 @@
+// pytorch_custom_module.fj — Tentativa de usar nn.Module com herança (BLOQUEADO)
+// Este teste documenta o que NAO funciona: subclass de nn.Module
+// Uso:          python main.py tests/examples/pytorch_custom_module.fj
+// Requer:       pip install torch
+
+import py.torch.nn as nn
+
+// ❌ BLOQUEANTE: Fuji nao tem heranca de classes Python
+// Em Python seria:
+//   class MeuModel(nn.Module):
+//       def __init__(self):
+//           super().__init__()
+//           self.fc1 = nn.Linear(10, 5)
+//
+//       def forward(self, x):
+//           return self.fc1(x)
+//
+// A linha abaixo causa erro de parse ou runtime:
+// (descomente para ver o erro)
+
+// let model = nn.Module.__subclass__... // nao existe
+
+println("OK - pytorch_custom_module.fj concluido!")
+println("(Nada para testar — herança de classes Python nao implementada)")

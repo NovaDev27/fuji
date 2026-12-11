@@ -1,0 +1,53 @@
+// backend_pedidos.fj — Simulação de backend: filtrar e somar pedidos
+// Uso: python main.py tests/examples/backend_pedidos.fj
+
+type Pedido {
+    id: int
+    valor: float
+    status: str
+}
+
+fn filtrar_por_status(pedidos: any, status_busca: str) -> any {
+    let resultado = []
+    for p in pedidos {
+        if p.status == status_busca {
+            resultado.push(p)
+        }
+    }
+    return resultado
+}
+
+fn somar_valores(pedidos: any) -> float {
+    let total = 0.0
+    for p in pedidos {
+        total = total + p.valor
+    }
+    return total
+}
+
+fn main() {
+    let pedidos = [
+        Pedido(1, 150.0, "pago"),
+        Pedido(2, 89.90, "pendente"),
+        Pedido(3, 200.0, "pago"),
+        Pedido(4, 50.0, "cancelado"),
+        Pedido(5, 320.0, "pago"),
+        Pedido(6, 75.0, "pendente"),
+        Pedido(7, 410.0, "pago"),
+    ]
+
+    let pagos = filtrar_por_status(pedidos, "pago")
+    print("Pedidos pagos: " + str(pagos.len()))
+    let total_pagos = somar_valores(pagos)
+    print("Total recebido: R$ " + str(total_pagos))
+
+    let pendentes = filtrar_por_status(pedidos, "pendente")
+    print("Pedidos pendentes: " + str(pendentes.len()))
+    let total_pendente = somar_valores(pendentes)
+    print("Total a receber: R$ " + str(total_pendente))
+
+    let total_geral = somar_valores(pedidos)
+    print("Total geral: R$ " + str(total_geral))
+}
+
+main()

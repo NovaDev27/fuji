@@ -1,0 +1,21 @@
+[build-system]
+requires      = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name        = "fuji-lang"
+version     = "0.1.0"
+description = "Fuji — The Universal Programming Language"
+readme      = "README.md"
+license     = { text = "Apache-2.0" }
+requires-python = ">=3.12"
+
+[project.scripts]
+fuji = "fuji.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts   = "-v --tb=short"
+
+[tool.coverage.run]
+source = ["fuji"]
