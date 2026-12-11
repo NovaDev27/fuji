@@ -1,0 +1,8 @@
+// ola-mundo.fj — Primeiro programa em Fuji
+// Execute: fuji exemplos/ola-mundo.fj
+
+fn main() {
+    print("Olá, Fuji!")
+}
+
+main()

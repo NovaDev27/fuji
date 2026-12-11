@@ -1,0 +1,20 @@
+// validar-cadastro.fj — Validação de cadastro em Fuji
+// Execute: fuji exemplos/validar-cadastro.fj
+// Usa só o que já funciona: fn, import fuji.validar, Result com '?', print.
+// Não usa type, backend, ML ou banco de dados.
+
+import fuji.validar
+
+fn cadastrar(nome: str, email: str) -> Result<str, str> {
+    let nome_ok = fuji.validar.tamanho_minimo(nome, 3)?
+    let email_ok = fuji.validar.email(email)?
+    return Ok("Cadastro ok: " + nome_ok + " <" + email_ok + ">")
+}
+
+fn main() {
+    print(str(cadastrar("Ana", "ana@exemplo.com")))
+    print(str(cadastrar("Al", "ana@exemplo.com")))
+    print(str(cadastrar("Ana", "email-invalido")))
+}
+
+main()
