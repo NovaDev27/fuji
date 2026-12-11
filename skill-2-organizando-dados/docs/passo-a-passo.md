@@ -247,29 +247,27 @@ test "conta os gastos de casa" {
 
 ## Se der erro
 
-Quando acha um erro, a Fuji mostra uma moldura com a linha, a coluna e uma dica. Mas tem erro que a Fuji 0.1 **não** avisa.
+Quando acha um erro, a Fuji mostra uma moldura com uma explicação e uma dica. Os erros mais comuns nesta skill:
 
 **Esqueceu uma vírgula entre os itens da lista.**
 - A Fuji avisa: `Esperava 'RBRACKET', mas encontrei 'Gasto'`.
 - A linha da moldura é a de **baixo** do erro. A vírgula que falta está no fim da linha de cima.
 
-**Usou `=` no lugar de `==` dentro do `if`.** A Fuji 0.1 não avisa direito:
-- com uma variável (`if x = 2`), ela **troca o valor** de `x` e entra no `if` sem reclamar;
-- com um campo (`if g.categoria = "casa"`), aparece `ERRO INTERNO FUJI`.
+**Usou `=` no lugar de `==` dentro do `if`.**
+- A Fuji avisa: `Na condição do 'if' tem um '=' só, que guarda um valor.`
+- Para comparar, use sempre dois sinais de igual.
 
-Para comparar, use sempre dois sinais de igual.
+**Escreveu o valor com vírgula, como `Gasto("Luz", 127,90, "casa")`.**
+- A Fuji avisa: `'Gasto' espera 3 valores (descricao, centavos, categoria), mas recebeu 4.`
+- A vírgula separou o número em dois valores. O valor vai em centavos e sem vírgula: `12790`.
 
-**Errou os valores ao criar um gasto.** A Fuji 0.1 **não confere** os valores que você passa para o `Gasto(...)`: nem a quantidade, nem o tipo, nem a ordem. Tudo isto é aceito **sem erro nenhum**:
-- `Gasto("Luz", 127,90, "casa")`: o valor foi escrito com vírgula. A Fuji entende 4 valores, então `centavos` vira 127 e `categoria` vira 90.
-- `Gasto(12790, "Luz", "casa")`: a ordem está trocada. A descrição vira 12790 e o valor vira "Luz".
-- `Gasto("Luz", 12790)`: falta a categoria, e ela vira `null`.
+**Trocou a ordem dos valores, como `Gasto(12790, "Luz", "casa")`.**
+- A Fuji avisa: `O campo 'descricao' de 'Gasto' espera str, mas recebeu int (12790).`
+- Para não depender da ordem, você pode escrever o nome de cada campo: `Gasto(descricao="Luz", centavos=12790, categoria="casa")`.
 
-Confira sempre a ordem dos campos: descrição, centavos e categoria. O valor vai em centavos e sem vírgula: `12790`.
-
-**Esqueceu os zeros dos centavos.** R$ 900,00 é `90000`, e não `900`.
-- Quem escreve `Gasto("Aluguel", 900, "casa")` cria um aluguel de **R$ 9,00**, e nenhum erro aparece.
+**Esqueceu os zeros dos centavos.** Esse a Fuji **não tem como** avisar, porque `900` também é um número inteiro válido.
+- R$ 900,00 é `90000`, e não `900`. Quem escreve `Gasto("Aluguel", 900, "casa")` cria um aluguel de **R$ 9,00**.
 - Uma conta rápida ajuda: o valor em reais vezes 100.
+- É para pegar erro silencioso como esse que existem os testes.
 
-Os testes existem justamente para pegar esses erros silenciosos.
-
-**Tentou mudar um campo, como `g.centavos = 100`.** Na Fuji 0.1 isso dá `ERRO INTERNO FUJI`. Por enquanto, crie um gasto novo com o valor certo.
+**Mudar um campo funciona.** `g.centavos = 100` troca o valor daquele gasto. Se o campo não existir, ou se o tipo estiver errado (como `g.centavos = "cem"`), a Fuji avisa com o nome do campo.

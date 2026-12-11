@@ -61,11 +61,7 @@ O valor é guardado em centavos (`int`), e não em reais com vírgula (`float`).
 ## O que ainda não faz
 - O arquivo de testes repete as funções, porque a Fuji 0.1 ainda não importa outro arquivo `.fj`.
 - O valor aparece sem ponto de milhar: `R$ 1493,45`, e não `R$ 1.493,45`.
-- A Fuji 0.1 não avisa alguns erros:
-  - `=` no lugar de `==` dentro do `if`;
-  - `Gasto(...)` com valores na quantidade, no tipo ou na ordem errados.
-
-  O fim de `docs/passo-a-passo.md` mostra cada um.
+- A Fuji não tem como avisar quando faltam os zeros dos centavos: `900` é R$ 9,00, e não R$ 900,00. O fim de `docs/passo-a-passo.md` mostra esse e os outros erros comuns.
 - A categoria é texto exato: `"casa"` é diferente de `"Casa"`, e o acento conta.
 - A Fuji é 0.1.0, para aprender e prototipar. Não é para produção.
 

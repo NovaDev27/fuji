@@ -94,14 +94,15 @@ class FujiType:
     __slots__ = ("name", "fields")
     def __init__(self, name: str, fields: dict):
         self.name   = name
-        self.fields = fields
+        self.fields = fields   # nome do campo -> TypeAnnotation (ou None)
     def __repr__(self): return f"<type {self.name}>"
 
 class FujiInstance:
-    __slots__ = ("type_name", "attrs")
-    def __init__(self, type_name: str, attrs: dict):
+    __slots__ = ("type_name", "attrs", "fuji_type")
+    def __init__(self, type_name: str, attrs: dict, fuji_type: "FujiType | None" = None):
         self.type_name = type_name
         self.attrs     = attrs
+        self.fuji_type = fuji_type
     def __repr__(self):
         parts = ", ".join(f"{k}: {v!r}" for k, v in self.attrs.items())
         return f"{self.type_name} {{ {parts} }}"
@@ -190,6 +191,7 @@ class Interpreter:
         self._exec_cache: dict = {}
         self._eval_cache: dict = {}
         self._check_types = check_types
+        self._fuji_type_names: set[str] = set()
 
     def _setup_builtins(self):
         env = self.globals
@@ -283,7 +285,8 @@ class Interpreter:
         env.set(node.name, value)
 
     def _exec_TypeDeclaration(self, node: TypeDeclaration, env: Environment):
-        fields = {f.name: f.type_ann.name for f in node.fields}
+        fields = {f.name: f.type_ann for f in node.fields}
+        self._fuji_type_names.add(node.name)
         env.set(node.name, FujiType(node.name, fields))
 
     def _exec_TypeExtendsStatement(self, node: TypeExtendsStatement, env: Environment):
@@ -699,7 +702,7 @@ class Interpreter:
             return result
 
         if isinstance(callee, FujiType):
-            return self._call_constructor(callee, args)
+            return self._call_constructor(callee, args, kwargs)
 
         raise RuntimeError(
                 f"\n╔══ ERRO FUJI — Runtime ════════════════════\n"
@@ -739,11 +742,129 @@ class Interpreter:
         except Exception as e:
             raise self._internal_error(e)
 
-    def _call_constructor(self, t: FujiType, args: list) -> FujiInstance:
-        attrs = {}
-        for i, (fname, ftype) in enumerate(t.fields.items()):
-            attrs[fname] = args[i] if i < len(args) else NULL
-        return FujiInstance(t.name, attrs)
+    # ── Construtor de type: confere quantidade, nomes e tipos ────────────────
+
+    @staticmethod
+    def _type_error(*linhas: str) -> RuntimeError:
+        corpo = "".join(f"║  {l}\n" for l in linhas)
+        return RuntimeError(
+            f"\n╔══ ERRO FUJI — Runtime ════════════════════\n"
+            f"{corpo}"
+            f"╚═══════════════════════════════════════════"
+        )
+
+    def _describe_ann(self, ann) -> str:
+        if ann is None:
+            return "any"
+        if ann.name == "List":
+            inner = self._describe_ann(ann.params[0]) if ann.params else "any"
+            base = f"[{inner}]"
+        elif ann.name == "Dict" and len(ann.params) == 2:
+            base = "{" + self._describe_ann(ann.params[0]) + ": " + self._describe_ann(ann.params[1]) + "}"
+        else:
+            base = ann.name
+        return base + ("?" if ann.nullable else "")
+
+    def _describe_value(self, v) -> str:
+        if isinstance(v, FujiNull) or v is None: return "null"
+        if isinstance(v, bool):                   return "bool"
+        if isinstance(v, int):                    return "int"
+        if isinstance(v, float):                  return "float"
+        if isinstance(v, str):                    return "str"
+        if isinstance(v, list):                   return "lista"
+        if isinstance(v, dict):                   return "dict"
+        if isinstance(v, FujiInstance):           return v.type_name
+        if isinstance(v, (FujiOk, FujiErr)):      return "Result"
+        return type(v).__name__
+
+    def _show_value(self, v) -> str:
+        texto = repr(v) if isinstance(v, str) else self._to_str(v)
+        return texto if len(texto) <= 40 else texto[:37] + "..."
+
+    def _value_matches(self, v, ann) -> bool:
+        if ann is None or ann.name == "any":
+            return True
+        if isinstance(v, FujiNull) or v is None:
+            return ann.nullable
+        name = ann.name
+        if name == "int":   return isinstance(v, int) and not isinstance(v, bool)
+        if name == "float": return isinstance(v, (int, float)) and not isinstance(v, bool)
+        if name == "str":   return isinstance(v, str)
+        if name == "bool":  return isinstance(v, bool)
+        if name == "List":
+            if not isinstance(v, list):
+                return False
+            inner = ann.params[0] if ann.params else None
+            return all(self._value_matches(x, inner) for x in v)
+        if name == "Dict":
+            if not isinstance(v, dict):
+                return False
+            if len(ann.params) != 2:
+                return True
+            k_ann, v_ann = ann.params
+            return all(self._value_matches(k, k_ann) and self._value_matches(x, v_ann)
+                       for k, x in v.items())
+        if name == "Result":
+            return isinstance(v, (FujiOk, FujiErr))
+        if name in self._fuji_type_names:
+            return isinstance(v, FujiInstance) and v.type_name == name
+        # Tipo que a Fuji ainda não confere (Tuple, classes Python, etc.): aceita.
+        return True
+
+    def _check_field(self, t: FujiType, fname: str, value, dica: str | None = None) -> None:
+        ann = t.fields.get(fname)
+        if self._value_matches(value, ann):
+            return
+        if dica is None:
+            dica = f"Dica: confira a ordem dos valores: {', '.join(t.fields)}."
+        raise self._type_error(
+            f"O campo '{fname}' de '{t.name}' espera {self._describe_ann(ann)}, "
+            f"mas recebeu {self._describe_value(value)} ({self._show_value(value)}).",
+            dica,
+        )
+
+    def _call_constructor(self, t: FujiType, args: list, kwargs: dict | None = None) -> FujiInstance:
+        kwargs = kwargs or {}
+        nomes  = list(t.fields)
+        lista  = ", ".join(nomes)
+        exemplo = ", ".join(f"{n}=..." for n in nomes)
+
+        if len(args) > len(nomes):
+            raise self._type_error(
+                f"'{t.name}' espera {len(nomes)} valores ({lista}), mas recebeu {len(args)}.",
+                "Dica: confira se não separou um número com vírgula (127,90 vira dois valores).",
+            )
+
+        attrs = dict(zip(nomes, args))
+        for kname, kvalue in kwargs.items():
+            if kname not in t.fields:
+                raise self._type_error(
+                    f"'{t.name}' não tem o campo '{kname}'.",
+                    f"Dica: os campos de '{t.name}' são: {lista}.",
+                )
+            if kname in attrs:
+                raise self._type_error(
+                    f"O campo '{kname}' de '{t.name}' recebeu valor duas vezes.",
+                    "Dica: passe cada campo uma vez só, pela posição ou pelo nome.",
+                )
+            attrs[kname] = kvalue
+
+        faltando = [n for n in nomes
+                    if n not in attrs and not (t.fields[n] is not None and t.fields[n].nullable)]
+        if faltando:
+            recebidos = len(args) + len(kwargs)
+            raise self._type_error(
+                f"'{t.name}' espera {len(nomes)} valores ({lista}), mas recebeu {recebidos}.",
+                f"Faltou: {', '.join(faltando)}.",
+                f"Dica: passe os valores na ordem dos campos, ou com nomes: {t.name}({exemplo}).",
+            )
+
+        final = {}
+        for n in nomes:
+            valor = attrs.get(n, NULL)
+            self._check_field(t, n, valor)
+            final[n] = valor
+        return FujiInstance(t.name, final, t)
 
     def _eval_MemberAccess(self, n: MemberAccess, env: Environment):
         obj = self._eval(n.obj, env)
@@ -835,7 +956,19 @@ class Interpreter:
             env.assign(n.target.name, value)
         elif isinstance(n.target, MemberAccess):
             obj = self._eval(n.target.obj, env)
-            if obj is not None:
+            if isinstance(obj, FujiInstance):
+                campo = n.target.member
+                if campo not in obj.attrs:
+                    raise self._type_error(
+                        f"'{obj.type_name}' não tem o campo '{campo}'.",
+                        f"Dica: os campos de '{obj.type_name}' são: {', '.join(obj.attrs)}.",
+                    )
+                if obj.fuji_type is not None:
+                    tipo = self._describe_ann(obj.fuji_type.fields.get(campo))
+                    self._check_field(obj.fuji_type, campo, value,
+                                      f"Dica: o campo '{campo}' só guarda {tipo}.")
+                obj.attrs[campo] = value
+            elif obj is not None:
                 py_setattr(obj, n.target.member, value)
         elif isinstance(n.target, IndexExpression):
             obj   = self._eval(n.target.obj, env)

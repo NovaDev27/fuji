@@ -287,6 +287,7 @@ class Parser:
     def _parse_if(self) -> A.IfStatement:
         tok  = self._expect_kw("if")
         cond = self._parse_expr()
+        self._check_condition(cond, "if")
         then = self._parse_block()
         self._skip_newlines()
         else_branch = None
@@ -308,9 +309,19 @@ class Parser:
         return A.ForStatement(variable=var, iterable=it, body=body,
                                line=tok.line, col=tok.col)
 
+    def _check_condition(self, cond, palavra: str) -> None:
+        """Um '=' sozinho na condição quase sempre é '==' escrito errado."""
+        if isinstance(cond, A.AssignExpression):
+            raise ParseError(
+                f"Na condição do '{palavra}' tem um '=' só, que guarda um valor.\n"
+                f"║  Para comparar, use dois: '=='. Exemplo: {palavra} x == 2 {{ ... }}",
+                cond.line, cond.col
+            )
+
     def _parse_while(self) -> A.WhileStatement:
         tok  = self._expect_kw("while")
         cond = self._parse_expr()
+        self._check_condition(cond, "while")
         body = self._parse_block()
         return A.WhileStatement(condition=cond, body=body, line=tok.line, col=tok.col)
 
