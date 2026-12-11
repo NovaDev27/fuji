@@ -30,3 +30,6 @@ jobs:
 
       - name: Run example programs
         run: python main.py --test
+
+      - name: Run Skill 1 tests
+        run: python main.py --test skill-1-primeiro-programa/exemplos
