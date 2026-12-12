@@ -1,0 +1,82 @@
+// comando-assinado.fj — Trilha Criptografia
+// Uma central manda comandos pro robô pelo rádio. Qualquer um pode
+// escutar e transmitir nesse rádio, então o robô só obedece comando
+// ASSINADO com a chave que só ele e a central têm (HMAC-SHA256), e com um
+// contador maior que o último que ele aceitou (assim um comando antigo,
+// gravado e retransmitido, não funciona de novo).
+//
+// Execute: fuji trilhas/criptografia/exemplos/comando-assinado.fj
+
+import fuji.criptografia as cripto
+import fuji.robo as robo
+
+// Na vida real a chave é gerada uma vez (cripto.gerar_chave()) e gravada
+// na central e no robô. Aqui ela é fixa pra saída do exemplo não mudar.
+let CHAVE = "3f9c2a7d4b1e8f60a5c3d9e2b7f41806c2e9a3d5f7b1c4e8a6d2f9b3e5c7a1d4"
+
+// ── Central ────────────────────────────────────────────────────────────────
+fn mensagem(contador: int, comando: str) {
+    let corpo = str(contador) + "|" + comando
+    return corpo + "|" + cripto.assinar(corpo, CHAVE)
+}
+
+// ── Robô ───────────────────────────────────────────────────────────────────
+let arena = robo.arena(3 m, 2 m)
+let r = robo.robo(arena, 0.5 m, 1 m, 0 grau)
+let ultimo_contador = 0
+
+fn conferir(msg: str, ultimo: int) {
+    let partes = msg.split("|")
+    if len(partes) != 3 {
+        return Err("formato inválido")
+    }
+    let corpo = partes[0] + "|" + partes[1]
+    if not cripto.conferir_assinatura(corpo, partes[2], CHAVE) {
+        return Err("assinatura não confere: alguém mexeu na mensagem ou não tem a chave")
+    }
+    let contador = int(partes[0])
+    if contador <= ultimo {
+        return Err("contador " + str(contador) + " já foi usado: é uma mensagem repetida")
+    }
+    return Ok(contador)
+}
+
+fn obedecer(comando: str) {
+    if comando == "frente" {
+        r.rodas(0.3 m/s, 0.3 m/s)
+    } else {
+        if comando == "girar" {
+            r.rodas(-0.1 m/s, 0.1 m/s)
+        } else {
+            r.parar()
+        }
+    }
+    r.passo(1 s)
+}
+
+fn receber(msg: str) {
+    let resultado = conferir(msg, ultimo_contador)
+    if type(resultado) == "Ok" {
+        ultimo_contador = resultado.value
+        let comando = msg.split("|")[1]
+        obedecer(comando)
+        print("aceito:   " + comando + "  -> robô em x = " + str(r.x))
+    } else {
+        print("recusado: " + resultado.value)
+    }
+}
+
+let m1 = mensagem(1, "frente")
+let m2 = mensagem(2, "frente")
+receber(m1)
+receber(m2)
+
+// Um intruso troca "frente" por "girar" sem ter a chave:
+let adulterada = m2.replace("2|frente", "3|girar")
+receber(adulterada)
+
+// Outro intruso gravou m1 e transmite de novo:
+receber(m1)
+
+// A central manda o próximo comando de verdade:
+receber(mensagem(3, "parar"))

@@ -1,8 +1,4 @@
-# Trilha Engenharia: carros, robôs e máquinas
-
-> **Antes desta trilha:** faça a [Skill #1](../../skill-1-primeiro-programa/SKILL.md)
-> e a [Skill #2](../../skill-2-organizando-dados/SKILL.md). Os exemplos usam
-> funções, `for`, `if` e testes, que elas ensinam.
+# Trilha Engenharia: carros, drones e máquinas
 
 Programar coisa física tem uma armadilha que derruba até a NASA: **unidade
 errada**. Na Fuji, toda medida carrega a unidade junto, e a linguagem confere

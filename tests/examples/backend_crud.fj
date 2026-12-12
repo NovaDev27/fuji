@@ -109,7 +109,7 @@ let p4 = criar_produto(conn, "Monitor 27\"", 1599.00, 30)
 println("")
 println("--- READ (listar todos) ---")
 let r_lista = listar_produtos(conn)
-if type(r_lista) == "FujiErr" {
+if type(r_lista) == "Err" {
     println("  ERRO: " + str(r_lista.value))
 } else {
     for row in r_lista.value {
@@ -138,7 +138,7 @@ let r_upd = atualizar_produto(conn, 1, "Notebook Ultra 16GB", 4799.90, 12)
 println("")
 println("--- READ apos update ---")
 let r_lista2 = listar_produtos(conn)
-if type(r_lista2) == "FujiErr" {
+if type(r_lista2) == "Err" {
     println("  ERRO: " + str(r_lista2.value))
 } else {
     for row in r_lista2.value {
@@ -155,7 +155,7 @@ let r_del = deletar_produto(conn, 4)
 println("")
 println("--- READ apos delete ---")
 let r_lista3 = listar_produtos(conn)
-if type(r_lista3) == "FujiErr" {
+if type(r_lista3) == "Err" {
     println("  ERRO: " + str(r_lista3.value))
 } else {
     for row in r_lista3.value {

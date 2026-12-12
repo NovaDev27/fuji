@@ -1,0 +1,62 @@
+// criptografia_tests.fj — testes da Trilha Criptografia
+// Rode: fuji --test trilhas/criptografia/exemplos
+
+import fuji.criptografia as cripto
+
+let CHAVE = "chave-de-teste-com-mais-de-16-caracteres"
+
+test "hash de abc bate com o valor oficial do SHA-256" {
+    esperar(cripto.hash("abc")).ser("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+}
+
+test "hash muda com uma letra" {
+    esperar(cripto.hash("robô") == cripto.hash("robo")).ser(false)
+}
+
+test "hash tem 64 caracteres" {
+    esperar(len(cripto.hash("qualquer coisa"))).ser(64)
+}
+
+test "assinatura confere com a mesma chave" {
+    let sig = cripto.assinar("frente", CHAVE)
+    esperar(cripto.conferir_assinatura("frente", sig, CHAVE)).ser(true)
+}
+
+test "assinatura não confere se a mensagem mudar" {
+    let sig = cripto.assinar("frente", CHAVE)
+    esperar(cripto.conferir_assinatura("girar", sig, CHAVE)).ser(false)
+}
+
+test "assinatura não confere com outra chave" {
+    let sig = cripto.assinar("frente", CHAVE)
+    esperar(cripto.conferir_assinatura("frente", sig, "outra-chave-bem-comprida-aqui")).ser(false)
+}
+
+test "chave gerada tem 64 caracteres e não se repete" {
+    let a = cripto.gerar_chave()
+    esperar(len(a)).ser(64)
+    esperar(a == cripto.gerar_chave()).ser(false)
+}
+
+test "senha guardada confere com a senha certa" {
+    let g = cripto.guardar_senha("bateria-cheia")
+    esperar(cripto.conferir_senha("bateria-cheia", g)).ser(true)
+    esperar(cripto.conferir_senha("bateria-vazia", g)).ser(false)
+}
+
+test "a mesma senha guardada duas vezes sai diferente (sal)" {
+    esperar(cripto.guardar_senha("x1") == cripto.guardar_senha("x1")).ser(false)
+}
+
+test "raiz de merkle muda se um item mudar" {
+    esperar(cripto.raiz_merkle(["a", "b", "c"]) == cripto.raiz_merkle(["a", "b", "x"])).ser(false)
+}
+
+test "raiz de merkle diferencia item repetido no fim" {
+    esperar(cripto.raiz_merkle(["a", "b", "c"]) == cripto.raiz_merkle(["a", "b", "c", "c"])).ser(false)
+}
+
+test "iguais compara texto" {
+    esperar(cripto.iguais("abc", "abc")).ser(true)
+    esperar(cripto.iguais("abc", "abd")).ser(false)
+}

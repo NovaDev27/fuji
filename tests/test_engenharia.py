@@ -1,6 +1,6 @@
-"""tests/test_engenharia_cripto.py — Módulos dos dois objetivos novos
+"""tests/test_engenharia.py — Módulos da trilha de engenharia
 
-fuji.unidades e fuji.controle (engenharia) e fuji.cripto (cripto).
+fuji.unidades e fuji.controle.
 Aqui ficam sobretudo os casos de ERRO, que o `fuji --test` ainda não
 consegue testar, e alguns cálculos conferidos à mão.
 """
@@ -20,7 +20,6 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CAB = """
 import fuji.unidades
 import fuji.controle
-import fuji.cripto
 fn medida(valor: float, unidade: str) {
     return fuji.unidades.medida(valor, unidade)
 }
@@ -102,12 +101,16 @@ def test_igualdade_com_null_e_false():
     ('7 % medida(5, "m")', "resto da divisão"),
     ('float(medida(1, "m"))', "float()"),
     ('int(medida(1, "m"))', "int()"),
-    ('range(medida(3, "m"))', "int()"),
 ])
 def test_operacoes_que_nao_existem(expr, trecho):
     msg = erro(f"let x = {expr}")
     assert "ERRO FUJI — Unidades" in msg
     assert trecho in msg
+
+
+def test_range_com_medida_explica():
+    msg = erro('let x = range(medida(3, "m"))')
+    assert "range() recebe números inteiros" in msg and "Medida" in msg
 
 
 def test_round_e_abs_mantem_unidade():
@@ -300,101 +303,10 @@ def test_interpolar_reta_em_pe():
     assert "x0 e x1" in msg
 
 
-# ── cripto ──────────────────────────────────────────────────────────────────
-
-def test_sha256_vazio():
-    assert run('print(fuji.cripto.sha256(""))') == (
-        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-    )
-
-
-def test_sha256_de_numero_da_erro_com_dica():
-    msg = erro('let h = fuji.cripto.sha256(42)')
-    assert "str(42)" in msg
-
-
-def test_minerar_zeros_demais():
-    msg = erro('let m = fuji.cripto.minerar("x", 9)')
-    assert "difícil demais" in msg
-
-
-def test_minerar_e_deterministico():
-    a = run('print(fuji.cripto.minerar("abc", 2).nonce)')
-    b = run('print(fuji.cripto.minerar("abc", 2).nonce)')
-    assert a == b
-
-
-def test_merkle_impar_repete_o_ultimo():
-    import hashlib
-    h = lambda s: hashlib.sha256(s.encode()).hexdigest()
-    a, b, c = h("a"), h("b"), h("c")
-    esperado = h(h(a + b) + h(c + c))
-    assert run('print(fuji.cripto.merkle(["a", "b", "c"]))') == esperado
-
-
-def test_merkle_impar_e_ambigua_como_no_bitcoin():
-    """Limite conhecido e documentado: a raiz sozinha não prova a quantidade."""
-    a = run('print(fuji.cripto.merkle(["a", "b", "c"]))')
-    b = run('print(fuji.cripto.merkle(["a", "b", "c", "c"]))')
-    assert a == b
-    from fuji.stdlib import cripto
-    assert "LIMITE CONHECIDO" in cripto.merkle.__doc__
-    readme = open(os.path.join(RAIZ, "trilhas", "cripto", "README.md"), encoding="utf-8").read()
-    assert '["a","b","c","c"]' in readme
-
-
-def test_merkle_lista_vazia():
-    msg = erro('let r = fuji.cripto.merkle([])')
-    assert "pelo menos 1" in msg
-
-
-@pytest.mark.parametrize("texto,saida", [
-    ('"0.00065"', "Ok(65000)"),
-    ('"0,00065"', "Ok(65000)"),
-    ('"1.5"', "Ok(150000000)"),
-    ('".5"', "Ok(50000000)"),
-    ('"0.00000001"', "Ok(1)"),
-    ('"-1"', "Err('Valor em BTC não pode ser negativo')"),
-    ('"abc"', "Err(\"'abc' não é um valor em BTC válido\")"),
-    ('"21000000"', "Ok(2100000000000000)"),
-    ('"21000000.00000001"', "Err(\"'21000000.00000001' é mais BTC do que vai existir (o limite é 21 milhões)\")"),
-    ('"99999999"', "Err(\"'99999999' é mais BTC do que vai existir (o limite é 21 milhões)\")"),
-    ('0.1', "Err('Passe o valor em BTC como texto, ex.: \"0.00065\" (evita erro de arredondamento)')"),
-])
-def test_btc_para_sats(texto, saida):
-    assert run(f"print(fuji.cripto.btc_para_sats({texto}))") == saida
-
-
-def test_sats_para_btc_negativo_e_erro():
-    msg = erro("let x = fuji.cripto.sats_para_btc(-65000)")
-    assert "não podem ser negativos" in msg
-
-
-def test_sats_para_btc_acima_do_teto_e_erro():
-    msg = erro("let x = fuji.cripto.sats_para_btc(2100000000000001)")
-    assert "21 milhões" in msg
-
-
-def test_sats_para_btc_no_teto():
-    assert run("print(fuji.cripto.sats_para_btc(2100000000000000))") == "21000000.00000000"
-
-
 def test_docs_nao_prometem_o_que_nao_existe():
     obj = open(os.path.join(RAIZ, "docs", "objetivos.md"), encoding="utf-8").read()
     assert "ainda não tem" in obj.lower()          # Raspberry/Arduino ainda é futuro
-    assert "chave gerada" not in obj                # carteira com chave saiu do caminho
     assert "temperatura" in obj.lower()             # ausência conhecida registrada
-
-
-def test_modulo_cripto_nao_tem_rede_nem_ordem():
-    """Regra de projeto: nada de internet, chave privada ou ordem."""
-    caminho = os.path.join(RAIZ, "fuji", "stdlib", "cripto.py")
-    codigo = open(caminho, encoding="utf-8").read()
-    for proibido in ("import urllib", "import requests", "import http", "import socket"):
-        assert proibido not in codigo
-    from fuji.stdlib import cripto
-    for nome in cripto.MODULE:
-        assert not any(p in nome for p in ("ordem", "comprar", "vender", "enviar", "chave"))
 
 
 # ── exemplos das trilhas rodam do começo ao fim ─────────────────────────────
@@ -414,9 +326,3 @@ def test_exemplo_piloto_automatico_chega_perto_de_80():
     assert ultima.startswith("60 s")
     kmh = float(ultima.split()[2])
     assert 79.5 < kmh < 80.5
-
-
-def test_exemplo_mini_blockchain_pega_a_fraude():
-    saida = _rodar_arquivo("trilhas/cripto/exemplos/mini-blockchain.fj")
-    assert "Corrente confere? Ok(3)" in saida
-    assert "Depois da fraude: Err('Bloco 1 foi alterado: o hash não bate')" in saida

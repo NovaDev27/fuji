@@ -170,7 +170,7 @@ def test_depois_de_bater_nao_anda_mais():
                 "r.rodas(0.5 m/s, 0.5 m/s)\nr.passo(1 s)\nprint(r.x == x1)\nprint(robo.conferir(r))")
     linhas = saida.splitlines()
     assert linhas[0] == "true"
-    assert linhas[1].startswith("Err('Bateu em")
+    assert linhas[1].startswith('Err("Bateu em')
 
 
 def test_curva_com_rodas_diferentes():
@@ -224,7 +224,7 @@ def _rodar_missao(rel, tmp_path, monkeypatch):
 ])
 def test_missao_chega_sem_bater(missao, html, tmp_path, monkeypatch):
     linhas = _rodar_missao(missao, tmp_path, monkeypatch)
-    assert linhas[0].startswith("Ok('Chegou no alvo aos"), linhas
+    assert linhas[0].startswith('Ok("Chegou no alvo aos'), linhas
     assert (tmp_path / html).exists()
 
 
@@ -252,7 +252,7 @@ def test_conferir_sem_alvo():
 def test_nascer_no_alvo_ja_conta():
     saida = run("let a = robo.arena(3 m, 2 m)\na.alvo(1 m, 1 m)\n"
                 "let r = robo.robo(a, 1.05 m, 1 m, 0 grau)\nprint(r.chegou)\nprint(robo.conferir(r))")
-    assert saida.splitlines() == ["true", "Ok('Chegou no alvo aos 0.0 s, andou 0.00 m')"]
+    assert saida.splitlines() == ["true", 'Ok("Chegou no alvo aos 0.0 s, andou 0.00 m")']
 
 
 def test_unidade_com_nome_de_variavel_e_erro():

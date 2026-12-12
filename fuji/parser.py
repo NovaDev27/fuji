@@ -18,6 +18,23 @@ class ParseError(Exception):
         )
 
 
+_NOME_DO_TOKEN = {
+    "LPAREN": "(", "RPAREN": ")", "LBRACKET": "[", "RBRACKET": "]",
+    "LBRACE": "{", "RBRACE": "}", "COMMA": ",", "COLON": ":", "SEMICOLON": ";",
+    "DOT": ".", "DOTDOT": "..", "ASSIGN": "=", "ARROW": "->", "PIPE": "|",
+    "IDENT": "um nome", "STRING": "um texto", "INT": "um número", "FLOAT": "um número",
+    "NEWLINE": "fim de linha", "EOF": "o fim do arquivo", "UNIT": "uma unidade",
+}
+
+
+def _legivel(tok) -> str:
+    if tok.type == TokenType.EOF:
+        return "o fim do arquivo"
+    if tok.type == TokenType.NEWLINE:
+        return "o fim da linha"
+    return f"'{tok.value}'"
+
+
 class Parser:
     def __init__(self, tokens: list[Token]):
         self.tokens = tokens
@@ -61,14 +78,21 @@ class Parser:
     def _expect(self, ttype: TokenType, value: str | None = None) -> Token:
         tok = self._cur()
         if tok.type != ttype or (value is not None and tok.value != value):
-            expected = value if value else ttype.name
+            expected = value if value else _NOME_DO_TOKEN.get(ttype.name, ttype.name.lower())
             from .stdlib.unidades import _UNIDADES
-            dica = f"║  Dica: verifique se não faltou um '{expected}' antes desta linha."
+            simbolo = bool(value) or len(expected) <= 2
+            exp_txt = f"'{expected}'" if simbolo else expected
+            dica = (f"║  Dica: verifique se não faltou um '{expected}' antes desta linha."
+                    if simbolo else
+                    f"║  Dica: aqui a Fuji esperava {expected}.")
+            if (expected in ("]", ")") and tok.type in (TokenType.INT, TokenType.FLOAT, TokenType.STRING,
+                                                        TokenType.IDENT, TokenType.BOOL, TokenType.NULL)):
+                dica = f"║  Dica: faltou uma vírgula entre os itens? Ex.: [1, 2] ou f(a, b)."
             if tok.type in (TokenType.IDENT, TokenType.UNIT) and tok.value in _UNIDADES:
                 dica += (f"\n║  Se '{tok.value}' era unidade: ela só cola num número escrito no código,"
                          f" como 2 {tok.value}. Pra uma variável x, use x * 1 {tok.value}.")
             raise ParseError(
-                f"Esperava '{expected}', mas encontrei '{tok.value}'.\n" + dica,
+                f"Esperava {exp_txt}, mas encontrei {_legivel(tok)}.\n" + dica,
                 tok.line, tok.col
             )
         return self._advance()
@@ -353,7 +377,10 @@ class Parser:
     def _parse_return(self) -> A.ReturnStatement:
         tok   = self._expect_kw("return")
         value = None
-        if not self._check(TokenType.RBRACE) and not self._check(TokenType.EOF):
+        i = self.pos
+        while self.tokens[i].type == TokenType.NEWLINE:   # `return` sozinho antes do }
+            i += 1
+        if self.tokens[i].type not in (TokenType.RBRACE, TokenType.EOF):
             value = self._parse_expr()
         return A.ReturnStatement(value=value, line=tok.line, col=tok.col)
 
@@ -862,6 +889,17 @@ class Parser:
         # Lambda: |params| expr
         if tok.type == TokenType.PIPE:
             return self._parse_lambda()
+
+        # Nada acima casou: o token não pode começar uma expressão
+        if tok.type == TokenType.STAR:
+            raise ParseError(
+                "A Fuji não tem '**'. Pra potência use fuji.math.pow(base, expoente).\n"
+                "║  Exemplo: import fuji.math  e depois  fuji.math.pow(2, 3)  // 8",
+                tok.line, tok.col)
+        raise ParseError(
+            f"Não esperava {_legivel(tok)} aqui: isso não começa um valor.\n"
+            f"║  Dica: confira se não sobrou ou faltou algo antes, na mesma linha.",
+            tok.line, tok.col)
 
     def _parse_dict_literal(self) -> A.DictLiteral:
         tok = self._advance()  # consome {

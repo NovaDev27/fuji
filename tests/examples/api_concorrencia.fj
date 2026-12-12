@@ -18,7 +18,7 @@ let DB_PATH = "test_concorrencia.db"
 
 // ─── Inicializacao da tabela (uma unica vez) ───────────────────────────────
 let conn_init = fuji.db.sqlite_connect(DB_PATH, false)
-if type(conn_init) == "FujiErr" {
+if type(conn_init) == "Err" {
     println("ERRO ao conectar: " + str(conn_init.value))
     return
 }
@@ -55,7 +55,7 @@ fn criar_item() {
     }
 
     let r_nome = fuji.validar.tamanho_minimo(nome, 1)
-    if type(r_nome) == "FujiErr" {
+    if type(r_nome) == "Err" {
         return tup(
             py.flask.jsonify(dict(tup("erro", r_nome.value))),
             400
@@ -64,7 +64,7 @@ fn criar_item() {
 
     // Conexao propria para esta requisicao
     let r_conn = fuji.db.sqlite_connect(DB_PATH, false)
-    if type(r_conn) == "FujiErr" {
+    if type(r_conn) == "Err" {
         return tup(
             py.flask.jsonify(dict(
                 tup("erro", "Nao foi possivel conectar ao banco"),
@@ -77,7 +77,7 @@ fn criar_item() {
 
     let r_ins = fuji.db.sqlite_execute(conn,
         "INSERT INTO itens (nome) VALUES (?)", tup(nome))
-    if type(r_ins) == "FujiErr" {
+    if type(r_ins) == "Err" {
         fuji.db.sqlite_close(conn)
         return tup(
             py.flask.jsonify(dict(
@@ -105,13 +105,13 @@ fn criar_item() {
 @app.route("/itens", methods = tup("GET"))
 fn listar_itens() {
     let r_conn = fuji.db.sqlite_connect(DB_PATH, false)
-    if type(r_conn) == "FujiErr" {
+    if type(r_conn) == "Err" {
         return tup(py.flask.jsonify(dict(tup("erro", r_conn.value))), 503)
     }
     let conn = r_conn.value
 
     let r_exec = fuji.db.sqlite_execute(conn, "SELECT id, nome, criado_em FROM itens ORDER BY id")
-    if type(r_exec) == "FujiErr" {
+    if type(r_exec) == "Err" {
         fuji.db.sqlite_close(conn)
         return tup(py.flask.jsonify(dict(tup("erro", r_exec.value))), 500)
     }
@@ -125,13 +125,13 @@ fn listar_itens() {
 @app.route("/itens/contagem", methods = tup("GET"))
 fn contar_itens() {
     let r_conn = fuji.db.sqlite_connect(DB_PATH, false)
-    if type(r_conn) == "FujiErr" {
+    if type(r_conn) == "Err" {
         return tup(py.flask.jsonify(dict(tup("erro", r_conn.value))), 503)
     }
     let conn = r_conn.value
 
     let r_exec = fuji.db.sqlite_execute(conn, "SELECT COUNT(*) FROM itens")
-    if type(r_exec) == "FujiErr" {
+    if type(r_exec) == "Err" {
         fuji.db.sqlite_close(conn)
         return tup(py.flask.jsonify(dict(tup("erro", r_exec.value))), 500)
     }

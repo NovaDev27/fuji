@@ -131,7 +131,7 @@ fn err_fn() -> Result<int, str> {
 }
 print(err_fn())
 """
-    assert run(src) == "Err('falhou')"
+    assert run(src) == 'Err("falhou")'
 
 def test_propagate_ok():
     src = """
@@ -157,7 +157,7 @@ fn outer() -> Result<int, str> {
 }
 print(outer())
 """
-    assert run(src) == "Err('erro interno')"
+    assert run(src) == 'Err("erro interno")'
 
 def test_closure_capture():
     src = """
@@ -246,7 +246,7 @@ println(fuji.validar.email("user@example.com"))
 println(fuji.validar.email("invalido"))
 """
     out = run(src)
-    assert "Ok('user@example.com')" in out
+    assert 'Ok("user@example.com")' in out
     assert "Err(" in out and "nao e um email valido" in out
 
 
@@ -270,7 +270,7 @@ println(fuji.validar.tamanho_minimo("ab", 5))
 println(fuji.validar.tamanho_minimo("", 1))
 """
     out = run(src)
-    assert "Ok('hello')" in out
+    assert 'Ok("hello")' in out
     assert "Err(" in out and "no minimo" in out
     assert "Texto nao pode ser vazio" in out
 
@@ -285,7 +285,7 @@ fn testar() -> Result<str, str> {
 println(testar())
 """
     out = run(src)
-    assert "Ok('OK: valido')" in out
+    assert 'Ok("OK: valido")' in out
 
 
 def test_validar_propagate_err():
@@ -308,7 +308,7 @@ println(v.email("a@b.com"))
 println(v.numero_positivo(3))
 """
     out = run(src)
-    assert "Ok('a@b.com')" in out
+    assert 'Ok("a@b.com")' in out
     assert "Ok(3.0)" in out
 
 
@@ -518,7 +518,7 @@ def test_sqlite_pool_acquire_sem_pool():
     src = """
 import fuji.db
 let r = fuji.db.sqlite_pool_acquire(999)
-let ok = type(r) == "FujiErr"
+let ok = type(r) == "Err"
 print(ok)
 """
     assert run(src) == "true"
@@ -530,7 +530,7 @@ def test_log_info():
     src = """
 import fuji.log
 let r = fuji.log.info("teste de log")
-let ok = type(r) == "FujiOk"
+let ok = type(r) == "Ok"
 print(ok)
 """
     assert run(src) == "true"
@@ -539,7 +539,7 @@ def test_log_set_level_invalido():
     src = """
 import fuji.log
 let r = fuji.log.set_level("invalido")
-let ok = type(r) == "FujiErr"
+let ok = type(r) == "Err"
 print(ok)
 """
     assert run(src) == "true"
@@ -550,7 +550,7 @@ import fuji.log
 fuji.log.disable()
 fuji.log.enable()
 let r = fuji.log.info("apos reativar")
-let ok = type(r) == "FujiOk"
+let ok = type(r) == "Ok"
 print(ok)
 """
     assert run(src) == "true"
@@ -715,7 +715,7 @@ def test_dict_criacao():
 
 def test_dict_vazio():
     src = "let d = {}\nprint(type(d))"
-    assert run(src) == "dict"
+    assert run(src) == "Dict"
 
 def test_dict_acesso():
     src = 'let d = {"x": 42}\nprint(d["x"])'
@@ -887,7 +887,7 @@ def test_datetime_now():
     src = """
 import fuji.datetime
 let result = fuji.datetime.now()
-let is_ok = type(result) == "FujiOk"
+let is_ok = type(result) == "Ok"
 print(is_ok)
 """
     assert run(src) == "true"

@@ -10,10 +10,10 @@ let r1 = fuji.validar.email("user@example.com")
 println("  valido:   " + str(r1))       // Ok(user@example.com)
 
 let r2 = fuji.validar.email("invalido")
-println("  invalido: " + str(r2))       // Err('invalido' nao e um email valido)
+println("  invalido: " + str(r2))       // Err("'invalido' nao e um email valido")
 
 let r3 = fuji.validar.email("")
-println("  vazio:    " + str(r3))       // Err('' nao e um email valido)
+println("  vazio:    " + str(r3))       // Err("'' nao e um email valido")
 
 // ─── numero_positivo ───────────────────────────────────────────────────────
 println("\n--- validar.numero_positivo ---")
@@ -60,7 +60,7 @@ println("  invalido: " + str(r12))
 println("\n--- type() para checar resultado ---")
 
 fn descrever(r: any) -> str {
-    if type(r) == "FujiOk" {
+    if type(r) == "Ok" {
         return "OK: " + str(r.value)
     }
     return "ERRO: " + str(r.value)

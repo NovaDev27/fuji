@@ -1,6 +1,6 @@
 # 富士 Fuji Language
 
-> A linguagem que entende física. Robôs, máquinas e engenharia, em português.
+> A linguagem que entende física. Robótica, engenharia e tecnologia, em português.
 
 **Fuji** é uma linguagem de programação feita para quem constrói coisas que se
 mexem. A unidade faz parte da linguagem: `2 m/s * 3 s` dá `6 m`, e somar metro
@@ -24,7 +24,7 @@ while not r.chegou and not r.bateu and r.tempo < 30 s {
     r.rodas(0.3 m/s - giro, 0.3 m/s + giro)
     r.passo(100 ms)
 }
-print(robo.conferir(r))       // Ok('Chegou no alvo aos ...')
+print(robo.conferir(r))       // Ok("Chegou no alvo aos ...")
 r.animar("robo.html")         // abra no navegador
 ```
 
@@ -32,14 +32,13 @@ r.animar("robo.html")         // abra no navegador
 
 ## Para que serve
 
-| Objetivo | O que a Fuji traz | Onde começar |
+| Trilha | O que a Fuji traz | Onde começar |
 |---|---|---|
-| **Robótica** (o foco) | Robô de duas rodas simulado, com sensor de distância, bússola, batida e alvo, animação no navegador (`fuji.robo`) | [`trilhas/robotica`](trilhas/robotica/README.md) |
-| **Engenharia** (carros, máquinas, energia) | Unidade escrita direto no número e conferida pela linguagem, controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
-| **Aprender a programar** (a porta de entrada) | Tudo em português, erros que explicam o que fazer, testes desde o primeiro programa | [`skill-1-primeiro-programa`](skill-1-primeiro-programa/SKILL.md) |
-| **Cripto** (blockchain por dentro) | Hash, prova de trabalho, Merkle e conta em satoshi sem erro de float (`fuji.cripto`), sem rede e sem ordem | [`trilhas/cripto`](trilhas/cripto/README.md) |
+| **Robótica** | Robô de duas rodas simulado, com sensor de distância, bússola, batida e alvo, animação no navegador (`fuji.robo`) | [`trilhas/robotica`](trilhas/robotica/README.md) |
+| **Engenharia** (carros, drones, máquinas, energia) | Unidade escrita direto no número e conferida pela linguagem, controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
+| **Criptografia** (sistemas conectados) | Hash de texto e de arquivo, comando assinado (HMAC), senha guardada do jeito certo, chave aleatória (`fuji.criptografia`) | [`trilhas/criptografia`](trilhas/criptografia/README.md) |
 
-O que cada objetivo faz, o que não faz e os próximos passos: [`docs/objetivos.md`](docs/objetivos.md).
+O que cada trilha faz, o que não faz e os próximos passos: [`docs/objetivos.md`](docs/objetivos.md).
 
 ---
 
@@ -171,7 +170,7 @@ fuji/
 │       ├── math.py            # Módulo fuji.math
 │       ├── unidades.py        # fuji.unidades (engenharia)
 │       ├── controle.py        # fuji.controle: PID (engenharia)
-│       ├── cripto.py          # fuji.cripto (cripto)
+│       ├── criptografia.py    # fuji.criptografia (hash, HMAC, senha)
 │       ├── robo.py            # fuji.robo: robô simulado (robótica)
 │       └── ...                # validar, json, db, http, ml, ...
 ├── tests/
@@ -189,11 +188,11 @@ fuji/
 │       └── ... (11 arquivos .fj ao todo)
 ├── trilhas/
 │   ├── robotica/              # Robô simulado: missões, testes e animação
-│   ├── engenharia/            # Objetivo engenharia: exemplos e testes
-│   └── cripto/                # Objetivo cripto: exemplos e testes
+│   ├── engenharia/            # Unidades e PID: exemplos e testes
+│   └── criptografia/          # Comando assinado: exemplos e testes
 ├── docs/
 │   ├── spec.md
-│   └── objetivos.md           # Os objetivos da Fuji
+│   └── objetivos.md           # As trilhas da Fuji e o que ela não faz
 ├── pyproject.toml              # Configuração do pacote Python
 ├── install.sh                  # Script de instalação (Linux/macOS)
 ├── install.ps1                 # Script de instalação (Windows)
@@ -202,6 +201,29 @@ fuji/
 ```
 
 ---
+
+## Mudanças da 0.2.0 (quebram código da 0.1)
+
+A 0.2.0 tirou a cara de Python da Fuji: quem programa nela não vê mais nome
+de classe, aspas nem erro de Python. Algumas saídas mudaram:
+
+| O quê | 0.1 | 0.2 |
+|---|---|---|
+| `type()` de resultado | `"FujiOk"`, `"FujiErr"` | `"Ok"`, `"Err"` |
+| `type()` de outros valores | `"NoneType"`, `"list"`, `"dict"`, `"tuple"`, `"FujiFunction"`, `"FujiInstance"` | `"null"`, `"List"`, `"Dict"`, `"Tuple"`, `"fn"`, o nome do `type` |
+| Texto dentro de `Ok`, `Err`, campos, listas e dicionários | `Ok('oi')`, `[a, b]` | `Ok("oi")`, `["a", "b"]` |
+| Número com expoente | `1e-05`, `1e+20` | `1e-5`, `1e20` |
+| `d.keys()`, `d.values()`, `d.items()` | objeto do Python | lista |
+| `len()` de número | `null` | erro explicando |
+| `range()` com número quebrado (`range(2.5)`) | arredondava pra baixo | erro (`range(4 / 2)` continua valendo) |
+| `true` e `false` em conta (`true + 1`) | viravam 1 e 0 | erro; `1 == true` é `false` |
+| Função chamada com valores a mais ou a menos | ignorava ou dava "variável não definida" | erro dizendo quantos ela espera |
+| Recursão funda | parava em ~150 níveis, em inglês | vai a alguns milhares de níveis e explica em português |
+| `fuji.io` e `fuji.json` | `Err` com texto do Python (`[Errno 2]...`) | `Err` em português (`arquivo não encontrado: ...`) |
+| Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
+| Trilhas | iniciante, cripto (criptomoeda) | robótica, engenharia, criptografia |
+
+Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
 
 ## Roadmap
 

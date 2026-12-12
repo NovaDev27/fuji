@@ -138,6 +138,8 @@ def py_to_fuji(value):
         return value
     if isinstance(value, list):
         return [py_to_fuji(v) for v in value]
+    if isinstance(value, (type({}.keys()), type({}.values()), type({}.items()))):
+        return [py_to_fuji(v) for v in value]      # d.keys() é lista na Fuji
     if type(value) is dict:
         return {py_to_fuji(k): py_to_fuji(v) for k, v in value.items()}
     # Mantém referências opacas (arrays, DataFrames, módulos, tuplas,

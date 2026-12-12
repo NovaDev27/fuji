@@ -20,9 +20,9 @@ from fuji.interpreter  import Interpreter
 from fuji.test_runner  import run_tests
 
 BANNER = """
-  FUJI v0.1.0
+  FUJI v0.2.0
   ---
-  Uma linguagem. Todas as areas.
+  A linguagem que entende fisica.
   Digite 'sair' para encerrar.
   ---
 """

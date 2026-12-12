@@ -1,4 +1,4 @@
-"""tests/test_tipos_e_atribuicao.py — Erros de iniciante que a Fuji precisa pegar
+"""tests/test_tipos_e_atribuicao.py — Erros comuns que a Fuji precisa pegar
 
 1. Construtor de `type`: confere quantidade, nomes e tipo dos valores.
 2. `=` na condição do `if`/`while` vira erro de parse com dica de `==`.
@@ -49,7 +49,7 @@ def erro_parse(src) -> str:
 
 def test_construtor_valido():
     assert run(GASTO + 'print(Gasto("Luz", 12790, "casa"))') == \
-        "Gasto { descricao: 'Luz', centavos: 12790, categoria: 'casa' }"
+        'Gasto { descricao: "Luz", centavos: 12790, categoria: "casa" }'
 
 
 def test_construtor_com_valor_faltando():
@@ -98,7 +98,7 @@ def test_construtor_float_nao_vale_como_int():
 def test_campo_nullable_aceita_null_e_pode_faltar():
     src = ('type U {\n    nome: str\n    cidade: str?\n}\n'
            'print(U("Ana", null))\nprint(U("Bia"))')
-    assert run(src) == "U { nome: 'Ana', cidade: null }\nU { nome: 'Bia', cidade: null }"
+    assert run(src) == 'U { nome: "Ana", cidade: null }\nU { nome: "Bia", cidade: null }'
 
 
 def test_campo_nao_nullable_recusa_null():
@@ -128,12 +128,12 @@ def test_campo_lista_confere_os_itens():
 
 def test_construtor_com_nomes_em_qualquer_ordem():
     src = GASTO + 'print(Gasto(categoria="casa", descricao="Luz", centavos=12790))'
-    assert run(src) == "Gasto { descricao: 'Luz', centavos: 12790, categoria: 'casa' }"
+    assert run(src) == 'Gasto { descricao: "Luz", centavos: 12790, categoria: "casa" }'
 
 
 def test_construtor_mistura_posicao_e_nome():
     src = GASTO + 'print(Gasto("Luz", 12790, categoria="casa"))'
-    assert run(src) == "Gasto { descricao: 'Luz', centavos: 12790, categoria: 'casa' }"
+    assert run(src) == 'Gasto { descricao: "Luz", centavos: 12790, categoria: "casa" }'
 
 
 def test_construtor_com_nome_que_nao_existe():

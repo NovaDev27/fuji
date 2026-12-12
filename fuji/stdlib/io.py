@@ -16,13 +16,32 @@ def _err(msg):
     return FujiErr(str(msg))
 
 
+def _falha(operacao, caminho, e):
+    """Traduz o erro do sistema de arquivos pra português, com o caminho."""
+    if isinstance(e, FileNotFoundError):
+        motivo = f"arquivo não encontrado: {caminho}"
+    elif isinstance(e, IsADirectoryError):
+        motivo = f"{caminho} é uma pasta, não um arquivo"
+    elif isinstance(e, PermissionError):
+        motivo = f"sem permissão pra acessar {caminho}"
+    elif isinstance(e, UnicodeDecodeError):
+        motivo = f"{caminho} não é um arquivo de texto UTF-8"
+    elif isinstance(e, NotADirectoryError):
+        motivo = f"uma parte do caminho {caminho} não é pasta"
+    elif isinstance(e, OSError):
+        motivo = f"o sistema não deixou usar {caminho} ({e.strerror or 'erro do sistema'})"
+    else:
+        motivo = f"não deu pra ler/escrever {caminho}"
+    return _err(f"{operacao}: {motivo}")
+
+
 def read_text(path: str) -> object:
     """Le um arquivo texto e retorna Ok(conteudo) ou Err(erro)."""
     try:
         with open(path, "r", encoding="utf-8") as f:
             return _ok(f.read())
     except Exception as e:
-        return _err(f"read_text: {e}")
+        return _falha("read_text", path, e)
 
 
 def write_text(path: str, content: str) -> object:
@@ -32,7 +51,7 @@ def write_text(path: str, content: str) -> object:
             f.write(content)
         return _ok(None)
     except Exception as e:
-        return _err(f"write_text: {e}")
+        return _falha("write_text", path, e)
 
 
 def read_lines(path: str) -> object:
@@ -41,7 +60,7 @@ def read_lines(path: str) -> object:
         with open(path, "r", encoding="utf-8") as f:
             return _ok([line.rstrip("\n\r") for line in f])
     except Exception as e:
-        return _err(f"read_lines: {e}")
+        return _falha("read_lines", path, e)
 
 
 def read_csv(path: str, **kwargs) -> object:
@@ -57,7 +76,7 @@ def read_csv(path: str, **kwargs) -> object:
                 rows.append(dict(row))
         return _ok(rows)
     except Exception as e:
-        return _err(f"read_csv: {e}")
+        return _falha("read_csv", path, e)
 
 
 def write_csv(path: str, rows: list, fieldnames: list | None = None) -> object:
@@ -76,7 +95,7 @@ def write_csv(path: str, rows: list, fieldnames: list | None = None) -> object:
             writer.writerows(rows)
         return _ok(None)
     except Exception as e:
-        return _err(f"write_csv: {e}")
+        return _falha("write_csv", path, e)
 
 
 def read_csv_pandas(path: str, **kwargs) -> object:
@@ -91,7 +110,7 @@ def read_csv_pandas(path: str, **kwargs) -> object:
     except ImportError:
         return _err("read_csv_pandas: pandas nao instalado (pip install pandas)")
     except Exception as e:
-        return _err(f"read_csv_pandas: {e}")
+        return _falha("read_csv_pandas", path, e)
 
 
 def write_csv_pandas(path: str, df, **kwargs) -> object:
@@ -103,7 +122,7 @@ def write_csv_pandas(path: str, df, **kwargs) -> object:
         df.to_csv(path, **kwargs)
         return _ok(None)
     except Exception as e:
-        return _err(f"write_csv_pandas: {e}")
+        return _falha("write_csv_pandas", path, e)
 
 
 def file_exists(path: str) -> object:
@@ -117,7 +136,7 @@ def remove(path: str) -> object:
         os.remove(path)
         return _ok(None)
     except Exception as e:
-        return _err(f"remove: {e}")
+        return _falha("remove", path, e)
 
 
 MODULE = {

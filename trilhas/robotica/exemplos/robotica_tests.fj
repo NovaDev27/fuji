@@ -84,5 +84,5 @@ test "chegar no alvo dá Ok" {
     while not r.chegou and r.tempo < 10 s {
         r.passo(100 ms)
     }
-    esperar(type(robo.conferir(r))).ser("FujiOk")
+    esperar(type(robo.conferir(r))).ser("Ok")
 }

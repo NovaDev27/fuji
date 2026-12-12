@@ -63,7 +63,7 @@ fn create_task() {
 
     // 3. title nao pode ser vazio
     let r_title = fuji.validar.tamanho_minimo(title_raw, 1)
-    if type(r_title) == "FujiErr" {
+    if type(r_title) == "Err" {
         return tup(
             py.flask.jsonify(dict(tup("erro", r_title.value))),
             400
@@ -74,7 +74,7 @@ fn create_task() {
     let email_raw = data.get("email")
     if email_raw != null {
         let r_email = fuji.validar.email(email_raw)
-        if type(r_email) == "FujiErr" {
+        if type(r_email) == "Err" {
             return tup(
                 py.flask.jsonify(dict(tup("erro", r_email.value))),
                 400

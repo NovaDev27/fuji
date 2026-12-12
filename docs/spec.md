@@ -1,5 +1,23 @@
 # Fuji Language Specification v0.2
 
+## Nomes de tipo (o que `type()` devolve)
+
+| Valor | `type()` |
+|---|---|
+| `1`, `1.5`, `"a"`, `true`, `null` | `int`, `float`, `str`, `bool`, `null` |
+| `[1]`, `{"a": 1}`, `(1, 2)` | `List`, `Dict`, `Tuple` |
+| `Ok(1)`, `Err("x")` | `Ok`, `Err` |
+| função, lambda, função de módulo, método | `fn` |
+| instância de `type Ponto { ... }` | `Ponto` |
+| `slice(1, 3)` | `Fatia` |
+| `5 m` | `Medida` (objetos de módulo usam o nome da classe: `Robo`, `Arena`) |
+
+A regra: **minúsculo** é o nome que você escreve numa anotação de tipo
+(`int`, `float`, `str`, `bool`, `null`, `fn`); **maiúsculo** é tipo composto
+ou criado por alguém (`List`, `Dict`, `Tuple`, `Result`, `Ok`, `Err` e os seus
+`type`). Nenhum nome do Python (`NoneType`, `FujiOk`, `dict_keys`...) aparece
+pra quem programa em Fuji: isso é conferido por `tests/test_sem_python.py`.
+
 ## Novidades da v0.2
 
 | Feature | Descrição |
@@ -380,7 +398,7 @@ for row in r_rows.value {
 
 # Erro vira Err(), sem traceback:
 let r_err = fuji.db.sqlite_execute(conn, "SELECT * FROM tabela_x")
-# r_err == Err('sqlite_execute: no such table: tabela_x')
+# r_err == Err("sqlite_execute: no such table: tabela_x")
 ```
 
 **Funções disponíveis:**

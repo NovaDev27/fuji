@@ -1,8 +1,7 @@
 # Trilha Robótica: programe um robô e veja ele andar
 
-> **Antes desta trilha:** faça a [Skill #1](../../skill-1-primeiro-programa/SKILL.md),
-> a [Skill #2](../../skill-2-organizando-dados/SKILL.md) e de preferência a
-> [Trilha Engenharia](../engenharia/README.md), que explica unidades e PID.
+> **Antes desta trilha:** de preferência a [Trilha Engenharia](../engenharia/README.md),
+> que explica unidades e PID.
 
 Um robô de duas rodas (o mesmo esquema de robô aspirador e de carrinho de
 Arduino) numa arena com paredes e caixas. Você escreve o controle em Fuji, a
@@ -37,7 +36,7 @@ Para rodar, na pasta `fuji` com o ambiente virtual ativado:
 
 ```bash
 fuji trilhas/robotica/exemplos/ir-ao-alvo.fj
-# Ok('Chegou no alvo aos 16.0 s, andou 4.02 m')
+# Ok("Chegou no alvo aos 16.0 s, andou 4.02 m")
 # animação: .../ir-ao-alvo.html      <- abra no navegador
 
 fuji --test trilhas/robotica/exemplos
