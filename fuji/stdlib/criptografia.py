@@ -36,10 +36,13 @@ Regras de projeto:
 import hashlib as _hashlib
 import hmac as _hmac
 import os as _os
+import re as _re
 import secrets as _secrets
 
 _ITERACOES_SENHA = 600_000      # PBKDF2-SHA256, recomendação da OWASP (2023)
 _TAMANHO_MIN_CHAVE = 16
+_TETO_ITERACOES = 2_000_000      # texto guardado adulterado não trava o programa
+_FORMATO_GUARDADA = _re.compile(r"pbkdf2_sha256\$([0-9]{1,7})\$([0-9a-f]{16,64})\$([0-9a-f]{64})")
 
 
 def _erro(*linhas):
@@ -65,7 +68,8 @@ def _descrever(valor):
         return "true" if valor else "false"
     if isinstance(valor, (int, float)):
         return f"o número {valor}"
-    return f"um valor do tipo {type(valor).__name__}"
+    from fuji.interpreter import nome_do_tipo
+    return f"um valor do tipo {nome_do_tipo(valor)}"
 
 
 def _chave(chave):
@@ -154,11 +158,15 @@ def guardar_senha(senha):
 def conferir_senha(senha, guardada):
     s = _texto(senha, "senha", "cripto.conferir_senha(senha_digitada, guardada)")
     g = _texto(guardada, "guardada", "cripto.conferir_senha(senha_digitada, guardada)")
-    partes = g.split("$")
-    if len(partes) != 4 or partes[0] != "pbkdf2_sha256" or not partes[1].isdigit():
-        raise _erro("Esse texto não foi gerado por cripto.guardar_senha.",
+    formato = _FORMATO_GUARDADA.fullmatch(g)
+    if not formato:
+        raise _erro("Esse texto não foi gerado por cripto.guardar_senha (ou foi alterado).",
                     "Guarde o resultado de guardar_senha e passe ele aqui inteiro.")
-    _, iteracoes, sal, esperado = partes
+    iteracoes, sal, esperado = formato.groups()
+    if not 1 <= int(iteracoes) <= _TETO_ITERACOES:
+        raise _erro(f"O texto guardado pede {int(iteracoes)} iterações, fora do aceitável "
+                    f"(de 1 a {_TETO_ITERACOES}).",
+                    "Ou ele foi alterado, ou não veio de cripto.guardar_senha.")
     h = _hashlib.pbkdf2_hmac("sha256", s.encode("utf-8"), sal.encode("ascii"), int(iteracoes))
     return _hmac.compare_digest(h.hex().encode("ascii"), esperado.encode("ascii"))
 

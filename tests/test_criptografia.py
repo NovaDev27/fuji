@@ -140,3 +140,32 @@ def test_exemplo_comando_assinado():
     assert linhas[2].startswith("recusado: assinatura não confere")
     assert linhas[3].startswith("recusado: contador 1 já foi usado")
     assert linhas[4].startswith("aceito:   parar")
+
+
+@pytest.mark.parametrize("valor, tipo", [("[1]", "List"), ("Ok(1)", "Ok"), ('{"a": 1}', "Dict")])
+def test_erro_de_tipo_usa_nome_fuji(valor, tipo):
+    saida = erro(f"import fuji.criptografia as cripto\ncripto.hash({valor})")
+    assert f"tipo {tipo}" in saida
+    assert "list" not in saida and "FujiOk" not in saida and "dict" not in saida
+
+
+@pytest.mark.parametrize("guardada", [
+    "pbkdf2_sha256$600000$abcdefabcdefabcd$" + "é" * 64,            # não-ASCII
+    "pbkdf2_sha256$999999999999$abcdefabcdefabcd$" + "0" * 64,       # iterações gigantes
+    "pbkdf2_sha256$²$abcdefabcdefabcd$" + "0" * 64,                  # dígito unicode
+    "pbkdf2_sha256$600000$sal com espaço$" + "0" * 64,
+    "pbkdf2_sha256$0$abcdefabcdefabcd$" + "0" * 64,
+    "pbkdf2_sha256$600000$abcdefabcdefabcd$" + "0" * 63,
+])
+def test_conferir_senha_recusa_texto_adulterado(guardada):
+    import time
+    inicio = time.monotonic()
+    saida = erro(f'import fuji.criptografia as cripto\ncripto.conferir_senha("x", "{guardada}")')
+    assert time.monotonic() - inicio < 10
+    assert "ERRO FUJI" in saida and "INTERNO" not in saida
+    assert "guardar_senha" in saida
+
+
+def test_readme_avisa_do_contador_em_memoria():
+    texto = open(os.path.join(RAIZ, "trilhas", "criptografia", "README.md"), encoding="utf-8").read()
+    assert "sobrevive" in texto and "reinicia" in texto

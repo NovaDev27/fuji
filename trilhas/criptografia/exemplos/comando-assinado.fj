@@ -23,6 +23,7 @@ fn mensagem(contador: int, comando: str) {
 // ── Robô ───────────────────────────────────────────────────────────────────
 let arena = robo.arena(3 m, 2 m)
 let r = robo.robo(arena, 0.5 m, 1 m, 0 grau)
+// Só na memória: se o robô reiniciar, volta a 0 (veja os limites no README).
 let ultimo_contador = 0
 
 fn conferir(msg: str, ultimo: int) {

@@ -62,4 +62,8 @@ fuji --test trilhas/criptografia/exemplos
   assinatura com par de chaves (Ed25519), que também está no caminho.
 - **Guardar a chave é com você.** A Fuji gera e usa a chave, mas não tem
   cofre: chave escrita no código, como no exemplo, serve só pra aprender.
+- **O contador contra repetição vive na memória.** No exemplo, se o robô
+  reinicia, `ultimo_contador` volta a 0 e uma mensagem antiga gravada passa
+  de novo. Robô de verdade guarda o último contador em memória que sobrevive
+  ao desligamento (EEPROM, flash, arquivo) e grava antes de obedecer.
 - MD5 e SHA-1 não existem aqui de propósito: estão quebrados.
