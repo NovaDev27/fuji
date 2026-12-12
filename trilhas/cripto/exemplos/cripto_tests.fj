@@ -1,0 +1,52 @@
+// cripto_tests.fj — Testes nativos da Trilha Cripto
+// Execute (de dentro da pasta trilhas/cripto):
+//   fuji --test exemplos
+
+import fuji.cripto
+
+test "sha256 de texto conhecido" {
+    esperar(fuji.cripto.sha256("abc")).ser("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+}
+
+test "mineracao acha hash com os zeros pedidos" {
+    let m = fuji.cripto.minerar("bloco de teste", 2)
+    esperar(m.hash.starts_with("00")).ser(true)
+}
+
+test "conferir aceita a mineracao certa" {
+    let m = fuji.cripto.minerar("bloco de teste", 2)
+    esperar(fuji.cripto.conferir("bloco de teste", m.nonce, m.hash, 2)).ser(true)
+}
+
+test "conferir pega dado alterado" {
+    let m = fuji.cripto.minerar("bloco de teste", 2)
+    esperar(fuji.cripto.conferir("bloco de TESTE", m.nonce, m.hash, 2)).ser(false)
+}
+
+test "merkle de um item e o hash dele" {
+    esperar(fuji.cripto.merkle(["tx"])).ser(fuji.cripto.sha256("tx"))
+}
+
+test "merkle muda se a ordem muda" {
+    esperar(fuji.cripto.merkle(["a", "b"]) == fuji.cripto.merkle(["b", "a"])).ser(false)
+}
+
+test "btc para sats com virgula" {
+    esperar(str(fuji.cripto.btc_para_sats("0,00065"))).ser("Ok(65000)")
+}
+
+test "btc para sats com 1 btc inteiro" {
+    esperar(str(fuji.cripto.btc_para_sats("1"))).ser("Ok(100000000)")
+}
+
+test "mais de 8 casas e recusado" {
+    esperar(type(fuji.cripto.btc_para_sats("0.000000001"))).ser("FujiErr")
+}
+
+test "mais btc do que vai existir e recusado" {
+    esperar(type(fuji.cripto.btc_para_sats("21000001"))).ser("FujiErr")
+}
+
+test "sats para btc com 8 casas" {
+    esperar(fuji.cripto.sats_para_btc(65000)).ser("0.00065000")
+}

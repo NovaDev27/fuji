@@ -1,0 +1,41 @@
+// piloto-automatico.fj — Trilha Engenharia
+// Um carro de 1200 kg sai parado e o piloto automático (um PID) leva ele
+// até 80 km/h. Toda conta física usa fuji.unidades: se você errar uma
+// unidade (somar força com velocidade, por exemplo), a Fuji para e avisa.
+//
+// Execute: fuji exemplos/piloto-automatico.fj
+
+import fuji.unidades
+import fuji.controle
+
+fn medida(valor: float, unidade: str) {
+    return fuji.unidades.medida(valor, unidade)
+}
+
+let massa      = medida(1200, "kg")
+let alvo       = medida(80, "km/h")
+let forca_max  = 4000.0                          // o motor empurra até 4000 N
+// Resistência do ar: F = k * v * v, com k em kg/m
+let k_arrasto  = medida(0.4, "kg") / medida(1, "m")
+let dt         = medida(500, "ms")
+
+let pid = fuji.controle.pid(2000.0, 120.0, 0.0)
+pid.limites(-forca_max, forca_max)
+
+let velocidade = medida(0, "km/h")
+let tempo      = medida(0, "s")
+
+print("tempo   velocidade   força do motor")
+for passo in range(121) {
+    let forca_motor = medida(pid.passo(alvo, velocidade, dt), "N")
+    let arrasto     = k_arrasto * velocidade * velocidade      // vira N sozinho
+    let aceleracao  = (forca_motor - arrasto) / massa          // N / kg = m/s2
+    if passo % 10 == 0 {
+        print(str(tempo) + "   " + str(velocidade.em("km/h")) + "   " + str(forca_motor))
+    }
+    velocidade = velocidade + aceleracao * dt                  // m/s2 * s = m/s
+    tempo = tempo + dt
+}
+
+// Tire o // da linha abaixo para ver a Fuji barrar uma conta sem sentido:
+// let errado = velocidade + forca_motor

@@ -1,0 +1,71 @@
+// engenharia_tests.fj — Testes nativos da Trilha Engenharia
+// Execute (de dentro da pasta trilhas/engenharia):
+//   fuji --test exemplos
+
+import fuji.unidades
+import fuji.controle
+import fuji.math
+
+fn medida(valor: float, unidade: str) {
+    return fuji.unidades.medida(valor, unidade)
+}
+
+test "80 km/h em 30 min dao 40 km" {
+    let d = medida(80, "km/h") * medida(30, "min")
+    esperar(str(d.em("km"))).ser("40 km")
+}
+
+test "conversao de km/h para m/s" {
+    esperar(medida(72, "km/h").valor_em("m/s")).ser(20.0)
+}
+
+test "soma converte para a unidade da esquerda" {
+    esperar(str(medida(1, "km") + medida(500, "m"))).ser("1.5 km")
+}
+
+test "massa vezes aceleracao vira newton" {
+    esperar(str(medida(1200, "kg") * medida(2, "m/s2"))).ser("2400 N")
+}
+
+test "potencia vezes tempo vira energia" {
+    esperar((medida(2, "kW") * medida(3, "h")).valor_em("kWh")).ser(6.0)
+}
+
+test "unidades que se cancelam viram numero" {
+    esperar(medida(10, "m") / medida(2, "m")).ser(5.0)
+}
+
+test "comparacao entre unidades diferentes do mesmo tipo" {
+    esperar(medida(100, "km/h") > medida(20, "m/s")).ser(true)
+}
+
+test "tipo da medida" {
+    esperar((medida(3, "m") / medida(1, "s")).tipo).ser("velocidade")
+}
+
+test "limitar segura o valor na faixa" {
+    esperar(fuji.controle.limitar(150, 0, 100)).ser(100)
+}
+
+test "interpolar no meio da reta" {
+    esperar(fuji.controle.interpolar(5, 0, 0, 10, 100)).ser(50.0)
+}
+
+test "pid so proporcional" {
+    let pid = fuji.controle.pid(2.0, 0.0, 0.0)
+    esperar(pid.passo(10.0, 7.0, 0.1)).ser(6.0)
+}
+
+test "seno de 30 graus" {
+    esperar(fuji.math.round(fuji.unidades.sen(medida(30, "grau")), 6)).ser(0.5)
+}
+
+test "60 rpm e uma volta por segundo" {
+    esperar(fuji.math.round(medida(60, "rpm").valor_em("grau/s"), 6)).ser(360.0)
+}
+
+test "pid respeita o limite" {
+    let pid = fuji.controle.pid(100.0, 0.0, 0.0)
+    pid.limites(-5.0, 5.0)
+    esperar(pid.passo(10.0, 0.0, 0.1)).ser(5.0)
+}

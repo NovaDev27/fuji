@@ -8,6 +8,18 @@ e um ecossistema completo.
 
 ---
 
+## Para que serve
+
+| Objetivo | O que a Fuji traz | Onde começar |
+|---|---|---|
+| **Aprender a programar** (iniciante brasileiro) | Tudo em português, erros que explicam o que fazer, testes desde o primeiro programa | [`skill-1-primeiro-programa`](skill-1-primeiro-programa/SKILL.md) |
+| **Engenharia** (carros, robôs, máquinas) | Medidas com unidade conferida pela linguagem (`fuji.unidades`) e controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
+| **Cripto** (blockchain por dentro) | Hash, prova de trabalho, Merkle e conta em satoshi sem erro de float (`fuji.cripto`), sem rede e sem ordem | [`trilhas/cripto`](trilhas/cripto/README.md) |
+
+O que cada objetivo faz, o que não faz e os próximos passos: [`docs/objetivos.md`](docs/objetivos.md).
+
+---
+
 ## Instalação
 
 **Requisito:** Python 3.12+ instalado no PATH.
@@ -133,7 +145,11 @@ fuji/
 │   ├── test_runner.py         # Runner de testes Fuji
 │   └── stdlib/
 │       ├── __init__.py
-│       └── math.py            # Módulo fuji.math
+│       ├── math.py            # Módulo fuji.math
+│       ├── unidades.py        # fuji.unidades (engenharia)
+│       ├── controle.py        # fuji.controle: PID (engenharia)
+│       ├── cripto.py          # fuji.cripto (cripto)
+│       └── ...                # validar, json, db, http, ml, ...
 ├── tests/
 │   ├── test_lexer.py
 │   ├── test_parser.py
@@ -147,8 +163,12 @@ fuji/
 │       ├── data_stats.fj
 │       ├── game_score.fj
 │       └── ... (11 arquivos .fj ao todo)
+├── trilhas/
+│   ├── engenharia/            # Objetivo engenharia: exemplos e testes
+│   └── cripto/                # Objetivo cripto: exemplos e testes
 ├── docs/
-│   └── spec.md
+│   ├── spec.md
+│   └── objetivos.md           # Os objetivos da Fuji
 ├── pyproject.toml              # Configuração do pacote Python
 ├── install.sh                  # Script de instalação (Linux/macOS)
 ├── install.ps1                 # Script de instalação (Windows)

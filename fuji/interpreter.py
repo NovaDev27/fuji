@@ -584,24 +584,32 @@ class Interpreter:
             if isinstance(l, str) or isinstance(r, str):
                 try:
                     return self._to_str(l) + self._to_str(r)
+                except RuntimeError:
+                    raise
                 except Exception as e:
                     raise self._internal_error(e)
             try:
                 return l + r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "-":
             try:
                 return l - r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "*":
             try:
                 return l * r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "/":
-            if r == 0:
+            if isinstance(r, (int, float)) and r == 0:
                 raise RuntimeError(
                     "\n╔══ ERRO FUJI — Runtime ════════════════════\n"
                     "║  Divisão por zero não é permitida.\n"
@@ -610,11 +618,15 @@ class Interpreter:
                 )
             try:
                 return l / r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "%":
             try:
                 return l % r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "==": return self._fuji_eq(l, r)
@@ -622,21 +634,29 @@ class Interpreter:
         if op == "<":
             try:
                 return l < r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == ">":
             try:
                 return l > r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "<=":
             try:
                 return l <= r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == ">=":
             try:
                 return l >= r
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if op == "and":return self._truthy(l) and self._truthy(r)
@@ -657,6 +677,8 @@ class Interpreter:
         if n.op == "-":
             try:
                 return -v
+            except RuntimeError:
+                raise
             except Exception as e:
                 raise self._internal_error(e)
         if n.op == "not": return not self._truthy(v)

@@ -1,0 +1,69 @@
+// mini-blockchain.fj — Trilha Cripto
+// Uma blockchain de brinquedo, do zero: cada bloco guarda o hash do bloco
+// anterior e precisa de prova de trabalho (o hash começa com zeros).
+// Depois a gente "frauda" um bloco e vê a corrente inteira denunciar.
+//
+// Nada aqui toca a internet, chave ou corretora. É tudo no papel.
+// Execute: fuji exemplos/mini-blockchain.fj
+
+import fuji.cripto
+
+let DIFICULDADE = 3
+
+type Bloco {
+    indice: int
+    dados: str
+    anterior: str
+    nonce: int
+    hash: str
+}
+
+fn conteudo(indice: int, dados: str, anterior: str) -> str {
+    return str(indice) + "|" + dados + "|" + anterior
+}
+
+fn novo_bloco(indice: int, dados: str, anterior: str) -> Bloco {
+    let m = fuji.cripto.minerar(conteudo(indice, dados, anterior), DIFICULDADE)
+    return Bloco(indice, dados, anterior, m.nonce, m.hash)
+}
+
+fn bloco_valido(b: Bloco) -> bool {
+    return fuji.cripto.conferir(conteudo(b.indice, b.dados, b.anterior), b.nonce, b.hash, DIFICULDADE)
+}
+
+fn corrente_valida(blocos: [Bloco]) -> Result<int, str> {
+    let anterior = "0"
+    for b in blocos {
+        if not bloco_valido(b) {
+            return Err("Bloco " + str(b.indice) + " foi alterado: o hash não bate")
+        }
+        if b.anterior != anterior {
+            return Err("Bloco " + str(b.indice) + " não aponta para o bloco anterior")
+        }
+        anterior = b.hash
+    }
+    return Ok(len(blocos))
+}
+
+fn main() {
+    let g = novo_bloco(0, "gênese", "0")
+    let b1 = novo_bloco(1, "Ana paga 15000 sats a Bia", g.hash)
+    let b2 = novo_bloco(2, "Bia paga 4000 sats a Caio", b1.hash)
+    let corrente = [g, b1, b2]
+
+    for b in corrente {
+        print("Bloco " + str(b.indice) + "  nonce " + str(b.nonce) + "  hash " + b.hash)
+    }
+    print("Corrente confere? " + str(corrente_valida(corrente)))
+
+    // Valores em satoshi são inteiros: nada de 0.1 + 0.2 = 0.30000000000000004
+    let sats = fuji.cripto.btc_para_sats("0,00015")?
+    print("0,00015 BTC = " + str(sats) + " sats = " + fuji.cripto.sats_para_btc(sats) + " BTC")
+
+    // Fraude: alguém muda o valor do bloco 1 depois de minerado
+    b1.dados = "Ana paga 95000 sats a Bia"
+    print("Depois da fraude: " + str(corrente_valida(corrente)))
+    return Ok(0)
+}
+
+main()
