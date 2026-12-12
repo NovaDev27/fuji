@@ -1,10 +1,32 @@
 # 富士 Fuji Language
 
-> Uma linguagem. Todas as áreas. Um ecossistema.
+> A linguagem que entende física. Robôs, máquinas e engenharia, em português.
 
-**Fuji** é uma linguagem de programação universal — projetada para funcionar em
-todas as áreas da tecnologia com uma única sintaxe limpa, identidade japonesa
-e um ecossistema completo.
+**Fuji** é uma linguagem de programação feita para quem constrói coisas que se
+mexem. A unidade faz parte da linguagem: `2 m/s * 3 s` dá `6 m`, e somar metro
+com segundo para o programa com a explicação em português. E dá pra programar
+um robô simulado e ver ele andar no navegador.
+
+> **Limite, de frente:** o robô é **simulado**, com física ideal (sem ruído de
+> sensor nem escorregamento). A Fuji não roda em microcontrolador e não é tempo
+> real, e ligar num robô de verdade ainda não tem exemplo rodando. Detalhes em
+> [`docs/objetivos.md`](docs/objetivos.md).
+
+```fuji
+import fuji.robo as robo
+
+let arena = robo.arena(3 m, 2 m)
+arena.alvo(2.5 m, 1.5 m)
+let r = robo.robo(arena, 0.5 m, 0.5 m, 0 grau)
+
+while not r.chegou and not r.bateu and r.tempo < 30 s {
+    let giro = r.angulo_ate_alvo().valor * 0.003 * 1 m/s
+    r.rodas(0.3 m/s - giro, 0.3 m/s + giro)
+    r.passo(100 ms)
+}
+print(robo.conferir(r))       // Ok('Chegou no alvo aos ...')
+r.animar("robo.html")         // abra no navegador
+```
 
 ---
 
@@ -12,8 +34,9 @@ e um ecossistema completo.
 
 | Objetivo | O que a Fuji traz | Onde começar |
 |---|---|---|
-| **Aprender a programar** (iniciante brasileiro) | Tudo em português, erros que explicam o que fazer, testes desde o primeiro programa | [`skill-1-primeiro-programa`](skill-1-primeiro-programa/SKILL.md) |
-| **Engenharia** (carros, robôs, máquinas) | Medidas com unidade conferida pela linguagem (`fuji.unidades`) e controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
+| **Robótica** (o foco) | Robô de duas rodas simulado, com sensor de distância, bússola, batida e alvo, animação no navegador (`fuji.robo`) | [`trilhas/robotica`](trilhas/robotica/README.md) |
+| **Engenharia** (carros, máquinas, energia) | Unidade escrita direto no número e conferida pela linguagem, controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
+| **Aprender a programar** (a porta de entrada) | Tudo em português, erros que explicam o que fazer, testes desde o primeiro programa | [`skill-1-primeiro-programa`](skill-1-primeiro-programa/SKILL.md) |
 | **Cripto** (blockchain por dentro) | Hash, prova de trabalho, Merkle e conta em satoshi sem erro de float (`fuji.cripto`), sem rede e sem ordem | [`trilhas/cripto`](trilhas/cripto/README.md) |
 
 O que cada objetivo faz, o que não faz e os próximos passos: [`docs/objetivos.md`](docs/objetivos.md).
@@ -149,6 +172,7 @@ fuji/
 │       ├── unidades.py        # fuji.unidades (engenharia)
 │       ├── controle.py        # fuji.controle: PID (engenharia)
 │       ├── cripto.py          # fuji.cripto (cripto)
+│       ├── robo.py            # fuji.robo: robô simulado (robótica)
 │       └── ...                # validar, json, db, http, ml, ...
 ├── tests/
 │   ├── test_lexer.py
@@ -164,6 +188,7 @@ fuji/
 │       ├── game_score.fj
 │       └── ... (11 arquivos .fj ao todo)
 ├── trilhas/
+│   ├── robotica/              # Robô simulado: missões, testes e animação
 │   ├── engenharia/            # Objetivo engenharia: exemplos e testes
 │   └── cripto/                # Objetivo cripto: exemplos e testes
 ├── docs/

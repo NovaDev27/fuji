@@ -9,6 +9,7 @@ class TokenType(Enum):
     STRING     = auto()   # "Olá, Fuji"
     BOOL       = auto()   # true, false
     NULL       = auto()   # null
+    UNIT       = auto()   # unidade colada num número: 2 m/s, 500 ms, 90 grau
 
     # ── Identificadores e palavras-chave ─────────────────────────────────────
     IDENT      = auto()   # nome, x, minhaFuncao

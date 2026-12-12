@@ -62,9 +62,13 @@ class Parser:
         tok = self._cur()
         if tok.type != ttype or (value is not None and tok.value != value):
             expected = value if value else ttype.name
+            from .stdlib.unidades import _UNIDADES
+            dica = f"║  Dica: verifique se não faltou um '{expected}' antes desta linha."
+            if tok.type in (TokenType.IDENT, TokenType.UNIT) and tok.value in _UNIDADES:
+                dica += (f"\n║  Se '{tok.value}' era unidade: ela só cola num número escrito no código,"
+                         f" como 2 {tok.value}. Pra uma variável x, use x * 1 {tok.value}.")
             raise ParseError(
-                f"Esperava '{expected}', mas encontrei '{tok.value}'.\n"
-                f"║  Dica: verifique se não faltou um '{expected}' antes desta linha.",
+                f"Esperava '{expected}', mas encontrei '{tok.value}'.\n" + dica,
                 tok.line, tok.col
             )
         return self._advance()
@@ -755,13 +759,36 @@ class Parser:
         self._skip_newlines()
         tok = self._cur()
 
-        if tok.type == TokenType.INT:
+        if tok.type in (TokenType.INT, TokenType.FLOAT):
             self._advance()
-            return A.IntLiteral(value=int(tok.value, 0), line=tok.line, col=tok.col)
-
-        if tok.type == TokenType.FLOAT:
-            self._advance()
-            return A.FloatLiteral(value=float(tok.value), line=tok.line, col=tok.col)
+            valor = int(tok.value, 0) if tok.type == TokenType.INT else float(tok.value)
+            seguinte = self._cur()
+            if seguinte.type == TokenType.UNIT:
+                self._advance()
+                from .stdlib.unidades import _UNIDADES
+                barra, nome = self._cur(), self._peek()
+                if (barra.type == TokenType.SLASH and nome.type in (TokenType.IDENT, TokenType.UNIT)
+                        and f"{seguinte.value}/{nome.value}" in _UNIDADES):
+                    composta = f"{seguinte.value}/{nome.value}"
+                    raise ParseError(
+                        f"Unidade composta vai sem espaço: {tok.value} {composta}\n"
+                        f"║  Com espaço, '{seguinte.value} / {nome.value}' vira divisão pela variável '{nome.value}'.\n"
+                        f"║  Se era mesmo essa divisão, use parênteses: ({tok.value} {seguinte.value}) / {nome.value}",
+                        barra.line, barra.col,
+                    )
+                return A.UnitLiteral(value=valor, unit=seguinte.value,
+                                     line=tok.line, col=tok.col)
+            if seguinte.type == TokenType.IDENT and seguinte.line == tok.line:
+                from .stdlib.unidades import _UNIDADES
+                raise ParseError(
+                    f"'{seguinte.value}' depois do número {tok.value} não é uma unidade que a Fuji conhece.\n"
+                    f"║  Unidades: {', '.join(_UNIDADES)}\n"
+                    f"║  Se era uma conta, falta o operador: {tok.value} * {seguinte.value}",
+                    seguinte.line, seguinte.col,
+                )
+            if tok.type == TokenType.INT:
+                return A.IntLiteral(value=valor, line=tok.line, col=tok.col)
+            return A.FloatLiteral(value=valor, line=tok.line, col=tok.col)
 
         if tok.type == TokenType.STRING:
             self._advance()

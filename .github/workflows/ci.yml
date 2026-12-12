@@ -40,5 +40,8 @@ jobs:
       - name: Run Trilha Engenharia tests
         run: python main.py --test trilhas/engenharia/exemplos
 
+      - name: Run Trilha Robotica tests
+        run: python main.py --test trilhas/robotica/exemplos
+
       - name: Run Trilha Cripto tests
         run: python main.py --test trilhas/cripto/exemplos

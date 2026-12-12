@@ -1,0 +1,40 @@
+// seguir-parede.fj — Trilha Robótica, missão 2
+// Um corredor em U. O robô não sabe onde está o alvo: ele só segue a
+// parede da esquerda, como muito robô aspirador contorna os móveis.
+// Um PID mantém a leitura do sensor da diagonal (60 grau) em 30 cm, o que
+// deixa o robô a uns 26 cm da parede, medindo de lado.
+//
+// Execute: fuji trilhas/robotica/exemplos/seguir-parede.fj
+
+import fuji.robo as robo
+import fuji.controle
+
+let arena = robo.arena(4 m, 1.8 m)
+arena.parede(0 m, 0.9 m, 3.1 m, 0.9 m)     // a parede do meio do U
+arena.alvo(0.4 m, 1.35 m)
+
+let r  = robo.robo(arena, 0.4 m, 0.45 m, 0 grau)
+let dt = 100 ms
+
+let distancia_da_parede = 30 cm         // medida na diagonal, não de lado
+let lateral = fuji.controle.pid(0.8, 0.0, 0.1)
+lateral.limites(-0.15, 0.15)
+
+let veloc = 0.2 m/s
+
+while r.tempo < 90 s and not r.chegou and not r.bateu {
+    let parede = r.distancia(60 grau)        // sensor na diagonal esquerda
+    let frente = r.distancia()
+
+    if frente < 30 cm {
+        r.rodas(0.1 m/s, -0.1 m/s)           // parede na frente: gira pra direita
+    } else {
+        // longe da parede (medida maior que o alvo) -> erro negativo -> vira pra esquerda
+        let giro = -lateral.passo(distancia_da_parede, parede, dt) * 1 m/s
+        r.rodas(veloc - giro, veloc + giro)
+    }
+    r.passo(dt)
+}
+
+print(robo.conferir(r))
+print("animação: " + r.animar("seguir-parede.html"))

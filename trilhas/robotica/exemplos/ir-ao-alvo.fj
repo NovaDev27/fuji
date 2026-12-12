@@ -1,0 +1,49 @@
+// ir-ao-alvo.fj — Trilha Robótica, missão 1
+// O robô precisa atravessar a arena até o alvo verde, desviando de duas
+// caixas. Um PID aponta o robô pro alvo; os sensores dos lados empurram
+// ele pra longe do obstáculo mais perto.
+//
+// Execute: fuji trilhas/robotica/exemplos/ir-ao-alvo.fj
+// Depois abra o ir-ao-alvo.html no navegador pra ver o percurso.
+
+import fuji.robo as robo
+import fuji.controle
+
+let arena = robo.arena(4 m, 3 m)
+arena.caixa(1.4 m, 0.9 m, 50 cm, 1.2 m)
+arena.caixa(2.6 m, 1.9 m, 60 cm, 40 cm)
+arena.alvo(3.5 m, 2.5 m)
+
+let r  = robo.robo(arena, 0.4 m, 0.5 m, 0 grau)
+let dt = 100 ms
+
+// O PID recebe o ângulo até o alvo e devolve quanto girar.
+let direcao = fuji.controle.pid(0.25, 0.0, 0.02)
+direcao.limites(-0.25, 0.25)
+
+let veloc_cruzeiro = 0.3 m/s
+let perto = 45 cm
+
+while r.tempo < 60 s and not r.chegou and not r.bateu {
+    let giro = direcao.passo(r.angulo_ate_alvo(), 0 grau, dt) * 1 m/s
+
+    // Desvio: compara o espaço livre à esquerda e à direita da frente
+    let esq    = r.distancia(35 grau)
+    let dir    = r.distancia(-35 grau)
+    let frente = r.distancia()
+    let veloc  = veloc_cruzeiro
+    if frente < perto or esq < perto or dir < perto {
+        veloc = 0.12 m/s
+        if esq > dir {
+            giro = 0.2 m/s
+        } else {
+            giro = -0.2 m/s
+        }
+    }
+
+    r.rodas(veloc - giro, veloc + giro)
+    r.passo(dt)
+}
+
+print(robo.conferir(r))
+print("animação: " + r.animar("ir-ao-alvo.html"))

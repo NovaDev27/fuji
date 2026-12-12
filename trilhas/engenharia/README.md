@@ -9,14 +9,29 @@ errada**. Na Fuji, toda medida carrega a unidade junto, e a linguagem confere
 cada conta.
 
 ```fuji
-import fuji.unidades
-
-let v = fuji.unidades.medida(80, "km/h")
-let t = fuji.unidades.medida(30, "min")
+let v = 80 km/h
+let t = 30 min
 print((v * t).em("km"))       // 40 km
 
 let errado = v + t
 ```
+
+A unidade vai colada no número, sem import: `2 m/s`, `500 ms`, `90 grau`,
+`1200 kg`. As que existem estão na tabela abaixo. Se você escrever uma que
+não existe (`5 minutos`), a Fuji para e lista as que conhece.
+`fuji.unidades.medida(80, "km/h")` continua funcionando, e é o jeito de
+criar uma medida quando a unidade vem de uma variável.
+
+> **Atenção: depois de um número, nome de unidade é sempre unidade.**
+> `2 t` é duas toneladas, mesmo que você tenha uma variável `t`. Pra não passar
+> calado, a Fuji **para com erro** quando a unidade tem o mesmo nome de uma
+> variável sua, e pede `2 * t`. Os nomes que mais pegam são os que estudante
+> de física usa: `t`, `m`, `g`, `h`, `s`, `L`, `N`, `J`, `W`. Prefira `tempo`,
+> `massa`, `altura`.
+>
+> **Unidade composta vai sem espaço:** `2 m/s` é velocidade; `2 m / s` seria
+> dividir por uma variável `s`, e a Fuji para e pergunta. Se era mesmo a
+> divisão, use parênteses: `(2 m) / s`.
 
 A última linha para o programa:
 

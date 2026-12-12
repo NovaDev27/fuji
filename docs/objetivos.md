@@ -1,18 +1,26 @@
 # Os objetivos da Fuji
 
 A Fuji começou com um público só: o **iniciante brasileiro**, que aprende a
-programar em português, com testes desde o primeiro dia. Esse continua sendo
-o público nº 1.
+programar em português, com testes desde o primeiro dia.
 
-A partir de 12/12/2026 ela tem mais **dois objetivos**, duas áreas em que a
-linguagem quer ser boa de verdade:
+Em 12/12/2026 ela ganhou dois objetivos, engenharia e cripto. No mesmo dia o
+José definiu o **foco da linguagem: robótica e engenharia**. A unidade virou
+parte da sintaxe (`2 m/s`, `500 ms`, `90 grau`) e a Fuji ganhou um robô
+simulado. O iniciante continua sendo a porta de entrada, e a cripto continua
+como trilha.
 
 | Objetivo | Para quem | O que a Fuji já faz | Onde começar |
 |---|---|---|---|
-| **Engenharia** (carros, robôs, drones, máquinas) | Estudante de engenharia, técnico, maker, quem mexe com Arduino/Raspberry | Medidas com unidade que a linguagem confere (`fuji.unidades`, com ângulo e rotação), controlador PID com anti-windup (`fuji.controle`), simulação física passo a passo | [`trilhas/engenharia`](../trilhas/engenharia/README.md) |
+| **Robótica** (o foco) | Quem quer programar robô sem ter o robô ainda: estudante, maker, professor de robótica | Robô de duas rodas simulado com sensor de distância, bússola, batida e alvo, e animação no navegador (`fuji.robo`) | [`trilhas/robotica`](../trilhas/robotica/README.md) |
+| **Engenharia** (carros, robôs, drones, máquinas) | Estudante de engenharia, técnico, maker, quem mexe com Arduino/Raspberry | Unidade escrita direto no número e conferida pela linguagem (com ângulo e rotação), controlador PID com anti-windup (`fuji.controle`), simulação física passo a passo | [`trilhas/engenharia`](../trilhas/engenharia/README.md) |
 | **Cripto** (blockchain, bitcoin, estratégia no papel) | Quem quer entender cripto por dentro antes de colocar dinheiro | Hash SHA-256, prova de trabalho, raiz de Merkle, conta em satoshi sem erro de float (`fuji.cripto`) | [`trilhas/cripto`](../trilhas/cripto/README.md) |
 
-## Por que essas duas
+## Por que esses objetivos
+
+- **Robótica:** quase ninguém aprende robótica porque o robô custa caro e
+  quebra. Na Fuji dá pra escrever o controle, ver o robô bater, corrigir e
+  ver ele chegar, tudo no computador. E a unidade na sintaxe pega o erro
+  mais comum antes do robô andar.
 
 - **Engenharia:** o erro mais caro desse mundo é o de unidade. Uma sonda da
   NASA (Mars Climate Orbiter, 1999) se perdeu porque um programa mandava
@@ -26,7 +34,13 @@ linguagem quer ser boa de verdade:
 
 ## O que a Fuji NÃO faz (e a gente fala isso de frente)
 
-**Engenharia**
+**Robótica e engenharia**
+- O robô de `fuji.robo` é **simulado**, com física ideal: sem escorregar,
+  sem inércia de motor e sem ruído de sensor. Um controle que só funciona na
+  simulação limpa ainda não está pronto pro robô de verdade.
+- O ultrassom simulado é um raio só (o de verdade é um cone), e parte da API
+  é **gabarito da simulação** (posição exata, ângulo até o alvo), que robô de
+  verdade não tem. O README da trilha separa as duas coisas.
 - A Fuji roda no computador (Windows, Mac, Linux, Raspberry Pi), em cima do
   Python. Ela **não roda dentro de um microcontrolador** (Arduino, ESP32) nem
   da central de um carro.
@@ -57,7 +71,8 @@ linguagem quer ser boa de verdade:
 
 | Objetivo | Já tem | Próximo | Depois |
 |---|---|---|---|
-| Engenharia | Unidades (com ângulo), PID, exemplo do piloto automático | Simulador 2D de robô (posição, ângulo, sensor de distância) | Ponte com Raspberry Pi (GPIO) e leitura de Arduino pela serial; temperatura; unidades checadas antes de rodar (no `--check`) |
+| Robótica | Robô 2D simulado, sensores, missões "ir ao alvo" e "seguir parede", animação | Ruído de sensor e escorregamento (opcional), encoder por roda, mais missões (labirinto, estacionar) | Ponte com hardware de verdade: Raspberry Pi (GPIO) e Arduino pela serial |
+| Engenharia | Unidade na sintaxe (com ângulo), PID, exemplo do piloto automático | Temperatura; unidades checadas antes de rodar (no `--check`) | Ler dado de sensor de verdade (CSV de data logger) já com unidade |
 | Cripto | Hash, prova de trabalho, Merkle, satoshi | Ler transações de um arquivo (exportado de um explorador público), só leitura: saldo, entradas e saídas | Backtest de estratégia no papel com preço histórico de arquivo, comparando com o CDI |
 
 Cada passo novo entra com testes e no CI, como o resto da linguagem.

@@ -4,6 +4,11 @@ Fase 1 do compilador: converte código-fonte em tokens.
 """
 
 from .token import Token, TokenType, KEYWORDS
+from .stdlib.unidades import _UNIDADES
+
+# Unidades que podem vir coladas num número (2 m/s, 500 ms, 90 grau).
+# Mais longas primeiro, para "m/s2" ganhar de "m/s" e de "m".
+_UNIDADES_LITERAIS = sorted(_UNIDADES, key=len, reverse=True)
 
 
 class LexerError(Exception):
@@ -65,6 +70,10 @@ class Lexer:
             tok = self._scan()
             if tok is not None:
                 self._tokens.append(tok)
+                if tok.type in (TokenType.INT, TokenType.FLOAT):
+                    unidade = self._read_unit()
+                    if unidade is not None:
+                        self._tokens.append(unidade)
         self._tokens.append(Token(TokenType.EOF, "", self.line, self.col))
         return self._tokens
 
@@ -178,6 +187,30 @@ class Lexer:
 
         ttype = TokenType.FLOAT if is_float else TokenType.INT
         return self._tok(ttype, "".join(buf), line, col)
+
+    # ── Unidade depois de número ──────────────────────────────────────────────
+
+    def _read_unit(self) -> Token | None:
+        """Depois de um número, olha se vem uma unidade na mesma linha.
+
+        `2 m/s`, `500ms`, `90 grau`. Só espaço e tab podem separar; a unidade
+        não pode continuar em letra, dígito ou _ (assim `5 minutos` não vira
+        `5 min` + `utos`). Se não for unidade, não consome nada.
+        """
+        i = self.pos
+        while i < len(self.source) and self.source[i] in " \t":
+            i += 1
+        for nome in _UNIDADES_LITERAIS:
+            fim = i + len(nome)
+            if self.source.startswith(nome, i):
+                depois = self.source[fim] if fim < len(self.source) else ""
+                if depois.isalnum() or depois == "_":
+                    continue
+                line, col = self.line, self.col + (i - self.pos)
+                while self.pos < fim:
+                    self._advance()
+                return self._tok(TokenType.UNIT, nome, line, col)
+        return None
 
     # ── Identificadores / palavras-chave ──────────────────────────────────────
 

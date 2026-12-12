@@ -1,0 +1,88 @@
+// robotica_tests.fj — testes da Trilha Robótica
+// Rode: fuji --test trilhas/robotica/exemplos
+
+import fuji.robo as robo
+
+fn arena_vazia() {
+    return robo.arena(3 m, 2 m)
+}
+
+test "unidade colada no número" {
+    esperar((2 m/s * 3 s).em("m")).ser(6 m)
+}
+
+test "cm e m se misturam sem conta manual" {
+    esperar(1 m + 50 cm).ser(150 cm)
+}
+
+test "ângulo escrito direto" {
+    esperar((180 grau).em("rad").valor > 3.14).ser(true)
+}
+
+test "robô começa onde foi colocado" {
+    let r = robo.robo(arena_vazia(), 1 m, 1 m, 0 grau)
+    esperar(r.x).ser(1 m)
+    esperar(r.y).ser(1 m)
+}
+
+test "anda em frente 1 segundo a 0.3 m/s" {
+    let r = robo.robo(arena_vazia(), 0.5 m, 1 m, 0 grau)
+    r.rodas(0.3 m/s, 0.3 m/s)
+    r.passo(1 s)
+    esperar(r.x).ser(0.8 m)
+    esperar(r.odometro).ser(30 cm)
+}
+
+test "rodas opostas giram no lugar" {
+    let r = robo.robo(arena_vazia(), 1.5 m, 1 m, 0 grau)
+    r.rodas(-0.1 m/s, 0.1 m/s)
+    r.passo(500 ms)
+    esperar(r.x).ser(1.5 m)
+    esperar(r.bussola() > 0 grau).ser(true)
+}
+
+test "sensor mede até a parede pela frente do robô" {
+    // centro em x = 1 m, frente em 1.1 m, parede em 3 m
+    let r = robo.robo(arena_vazia(), 1 m, 1 m, 0 grau)
+    esperar(r.distancia()).ser(1.9 m)
+}
+
+test "sensor olhando pra direita" {
+    let r = robo.robo(arena_vazia(), 1 m, 0.5 m, 0 grau)
+    esperar(r.distancia(-90 grau)).ser(40 cm)
+}
+
+test "bater na parede para o robô" {
+    let r = robo.robo(arena_vazia(), 2.5 m, 1 m, 0 grau)
+    r.rodas(0.5 m/s, 0.5 m/s)
+    r.passo(1 s)
+    r.passo(1 s)
+    esperar(r.bateu).ser(true)
+    esperar(r.x < 2.91 m).ser(true)
+}
+
+test "velocidade acima do máximo satura" {
+    let r = robo.robo(arena_vazia(), 0.5 m, 1 m, 0 grau)
+    r.rodas(2 m/s, 2 m/s)
+    r.passo(1 s)
+    esperar(r.saturou).ser(true)
+    esperar(r.x).ser(1 m)
+}
+
+test "ângulo até o alvo" {
+    let a = arena_vazia()
+    a.alvo(1 m, 1.8 m)
+    let r = robo.robo(a, 1 m, 0.5 m, 0 grau)
+    esperar(r.angulo_ate_alvo()).ser(90 grau)
+}
+
+test "chegar no alvo dá Ok" {
+    let a = arena_vazia()
+    a.alvo(1.5 m, 1 m)
+    let r = robo.robo(a, 0.5 m, 1 m, 0 grau)
+    r.rodas(0.4 m/s, 0.4 m/s)
+    while not r.chegou and r.tempo < 10 s {
+        r.passo(100 ms)
+    }
+    esperar(type(robo.conferir(r))).ser("FujiOk")
+}

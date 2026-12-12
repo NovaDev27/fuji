@@ -164,6 +164,14 @@ class FloatLiteral:
     col:   int = field(default=0, repr=False)
 
 @dataclass
+class UnitLiteral:
+    """Número com unidade escrita no código: `2 m/s`, `500 ms`, `90 grau`."""
+    value: float
+    unit:  str
+    line:  int = field(default=0, repr=False)
+    col:   int = field(default=0, repr=False)
+
+@dataclass
 class StringLiteral:
     value: str
     line:  int = field(default=0, repr=False)

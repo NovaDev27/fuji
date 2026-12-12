@@ -187,6 +187,7 @@ class Interpreter:
         self.globals = Environment()
         self._output = output or FujiOutput()
         self._setup_builtins()
+        self._nomes_embutidos = set(self.globals._vars)
         self.test_results: list[bool] = []
         self._exec_cache: dict = {}
         self._eval_cache: dict = {}
@@ -553,6 +554,27 @@ class Interpreter:
 
     def _eval_IntLiteral(self, n: IntLiteral, env): return n.value
     def _eval_FloatLiteral(self, n: FloatLiteral, env): return n.value
+    def _eval_UnitLiteral(self, n: UnitLiteral, env):
+        from .stdlib.unidades import medida, nome_da_unidade
+        if self._eh_variavel_do_usuario(n.unit, env):
+            valor = int(n.value) if float(n.value).is_integer() else n.value
+            raise RuntimeError(
+                f"\n╔══ ERRO FUJI — Unidades ═══════════════════\n"
+                f"║  '{valor} {n.unit}' é ambíguo: depois de um número, '{n.unit}' é a unidade "
+                f"{nome_da_unidade(n.unit)}, mas você também tem uma variável chamada '{n.unit}'.\n"
+                f"║  Se é uma conta, escreva {valor} * {n.unit}\n"
+                f"║  Se é a unidade, dê outro nome pra variável (ex.: tempo, massa, altura).\n"
+                f"║  Linha {n.line}\n"
+                f"╚═══════════════════════════════════════════"
+            )
+        return medida(n.value, n.unit)
+
+    def _eh_variavel_do_usuario(self, nome, env) -> bool:
+        while env is not None:
+            if nome in env._vars:
+                return env is not self.globals or nome not in self._nomes_embutidos
+            env = env.parent
+        return False
     def _eval_StringLiteral(self, n: StringLiteral, env): return n.value
     def _eval_BoolLiteral(self, n: BoolLiteral, env): return n.value
     def _eval_NullLiteral(self, n: NullLiteral, env): return NULL

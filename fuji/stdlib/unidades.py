@@ -349,6 +349,21 @@ def _pegar_unidade(unidade):
     return _UNIDADES[unidade]
 
 
+_NOMES_POR_EXTENSO = {
+    "mm": "milímetro", "cm": "centímetro", "m": "metro", "km": "quilômetro",
+    "g": "grama", "kg": "quilograma", "t": "tonelada",
+    "ms": "milissegundo", "s": "segundo", "min": "minuto", "h": "hora",
+    "Hz": "hertz", "L": "litro", "N": "newton", "J": "joule", "W": "watt",
+    "rad": "radiano", "grau": "grau", "rpm": "rotação por minuto",
+}
+
+
+def nome_da_unidade(unidade):
+    """'t' -> "tonelada (t)"; para as compostas, só o símbolo."""
+    nome = _NOMES_POR_EXTENSO.get(unidade)
+    return f"{nome} ({unidade})" if nome and nome != unidade else f"'{unidade}'"
+
+
 def medida(valor, unidade):
     if not _eh_numero(valor):
         raise _erro(
