@@ -227,7 +227,9 @@ de classe, aspas nem erro de Python. Algumas saídas mudaram:
 | Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
 | Trilhas | iniciante, cripto (criptomoeda) | robótica, engenharia, criptografia |
 | Argumento pelo nome em função Fuji (`f(n = 1)`) | era ignorado | funciona, e explica nome errado ou repetido |
-| `match` com `Ok(v)` / `Err(e)` | não criava `v` nem `e` | desembrulha o valor |
+| Mesmo nome duas vezes (`f(a = 1, a = 2)`) | o último valia, sem aviso | erro em português, em função e em `type` |
+| `match` com `Ok(v)` / `Err(e)` | não criava `v` nem `e` | desembrulha o valor, inclusive `Ok([a, b])` |
+| Conteúdo de `Ok`/`Err` | só `.value` | `.valor` (o `.value` continua funcionando) |
 
 Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
 

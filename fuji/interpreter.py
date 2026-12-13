@@ -53,6 +53,8 @@ class FujiOk:
     __slots__ = ("value",)
     def __init__(self, value): self.value = value
     def __repr__(self): return f"Ok({mostrar_dentro(self.value)})"
+    @property
+    def valor(self): return self.value      # nome em português; .value continua valendo
     def __eq__(self, other):
         if not isinstance(other, FujiOk): return False
         return self.value == other.value
@@ -61,6 +63,8 @@ class FujiErr:
     __slots__ = ("value",)
     def __init__(self, value): self.value = value
     def __repr__(self): return f"Err({mostrar_dentro(self.value)})"
+    @property
+    def valor(self): return self.value      # nome em português; .value continua valendo
     def __eq__(self, other):
         if not isinstance(other, FujiErr): return False
         return self.value == other.value
@@ -848,6 +852,8 @@ class Interpreter:
         args   = [self._eval(a, env) for a in n.args]
         kwargs = {}
         for kw in n.kwargs:
+            if kw.name in kwargs:                    # f(a = 1, a = 2)
+                self._erro_nome_repetido(callee, kw.name)
             kwargs[kw.name] = self._eval(kw.value, env)
 
         if isinstance(callee, FujiFunction):
@@ -881,6 +887,18 @@ class Interpreter:
                 f"║  Dica: declare uma função com 'fn nome(...)' antes de chamá-la.\n"
                 f"╚═══════════════════════════════════════════"
             )
+
+    def _erro_nome_repetido(self, callee, nome: str):
+        dica = "Dica: passe cada valor uma vez só."
+        if isinstance(callee, FujiType):
+            raise self._type_error(
+                f"O campo '{nome}' de '{callee.name}' recebeu valor duas vezes.", dica)
+        if isinstance(callee, FujiFunction):
+            d = callee.decl.name
+            quem = d if d and not d.startswith("<") else "a função"
+        else:
+            quem = getattr(callee, "__name__", "a função")
+        raise _erro_fuji("Runtime", f"{quem} recebeu '{nome}' duas vezes pelo nome.", dica)
 
     def _conferir_argumentos(self, fn: FujiFunction, args: list, kwargs: dict):
         params = fn.decl.params

@@ -208,10 +208,18 @@ def test_argumento_pelo_nome_em_funcao_fuji():
     ("sub(1, a = 2)", "recebeu 'a' duas vezes"),
     ("sub(1, c = 2)", "não tem parâmetro chamado 'c'"),
     ("sub(b = 2)", "precisa do valor de 'a'"),
+    ("sub(a = 1, a = 2, b = 3)", "sub recebeu 'a' duas vezes pelo nome"),
+    ("P(a = 1, a = 2)", "O campo 'a' de 'P' recebeu valor duas vezes"),
+    ("len(x = 1, x = 2)", "len recebeu 'x' duas vezes pelo nome"),
 ])
 def test_argumento_pelo_nome_explica_o_erro(chamada, trecho):
-    saida = erro(f"fn sub(a, b = 0) {{ return a - b }}\nprint({chamada})")
+    saida = erro(f"fn sub(a, b = 0) {{ return a - b }}\ntype P {{ a: int }}\nprint({chamada})")
     assert trecho in saida
+    sem_python(saida)
+
+
+def test_result_tem_valor_em_portugues():
+    assert run('print(Ok(3).valor, Err("x").valor, Ok(3).value)') == "3 x 3"
 
 
 def test_match_desembrulha_ok_e_err():

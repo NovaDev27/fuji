@@ -16,7 +16,10 @@ fuji --test pasta                # roda os testes (arquivos *_tests.fj)
 fuji --check-types programa.fj   # confere as anotações de tipo antes de rodar
 ```
 
-Sem instalar: `python main.py programa.fj`.
+O comando `fuji` aparece depois de instalar: precisa de Python 3.12+, e o passo a
+passo de cada sistema está em [Instalação no README](../README.md#instalação)
+(é `git clone`, depois `pip install -e .`). Sem instalar, de dentro da pasta da
+Fuji: `python main.py programa.fj`.
 
 ## Valores e variáveis
 
@@ -97,9 +100,12 @@ print("a,b,c".split(","))               // → ["a", "b", "c"]
 print("  oi  ".trim() + "!")            // → oi!
 print("leitura: " + str(42))            // → leitura: 42
 print(int("42") + 1, float("2.5"))      // → 43 2.5
+print("a-b".replace("-", "+"))          // → a+b
+print("-".join(["x", "y", "z"]))        // → x-y-z
 ```
 
-Também tem `lower()` e `ends_with(x)`. Escapes: `\n`, `\t`, `\"`, `\\`.
+Também tem `lower()` e `ends_with(x)`. Não tem interpolação: `"v = ${v}"`
+imprime literal. Junte com `+` e `str(v)`. Escapes: `\n`, `\t`, `\"`, `\\`.
 
 ## Listas, dicionários e tuplas
 
@@ -119,12 +125,29 @@ for par in d.items() {
     break
 }
 
+print(d.get("kp"), d.get("z"), d.get("z", 0))   // → 0.5 null 0
+
+let notas = [3, 1, 2]
+notas.sort()                    // ordena a própria lista
+print(notas)                    // → [1, 2, 3]
+notas.reverse()
+print(notas)                    // → [3, 2, 1]
+
 let ponto = (1.5, 2.0)
 print(ponto[0])                 // → 1.5
 ```
 
 Lista e texto começam do 0; `-1` é o último. Fatia é `[inicio:fim:passo]`,
 sem o `fim`.
+
+Cuidado com três que devolvem `null` em vez de reclamar:
+
+- `sort()` e `reverse()` mexem na lista e devolvem `null`, então
+  `print(l.sort())` mostra `null`. Ordene numa linha e use a lista na outra.
+- `pop()` em lista vazia devolve `null`, sem erro. Se a lista pode estar vazia,
+  confira `len(l) > 0` antes.
+- `d.get("chave")` devolve `null` quando a chave não existe. `d["chave"]`, ao
+  contrário, para o programa com erro.
 
 ## Decidir e repetir
 
@@ -220,7 +243,13 @@ match dividir(10, 0) {
 }
 
 let r = dividir(10, 4)
-print(r, r.value, type(r))            // → Ok(2.5) 2.5 Ok
+print(r, r.valor, type(r))            // → Ok(2.5) 2.5 Ok
+
+// o padrão também abre o que está dentro do Ok
+match Ok([3, 4]) {
+    Ok([a, b]) -> print(a + b)         // → 7
+    Err(e) -> print(e)
+}
 
 // ? devolve o Err na hora e segue com o valor quando é Ok
 fn metade_da_divisao(a, b) {
@@ -230,7 +259,21 @@ fn metade_da_divisao(a, b) {
 print(metade_da_divisao(8, 2), metade_da_divisao(1, 0))   // → Ok(2.0) Err("divisão por zero")
 ```
 
-Para erro de código de outra pessoa ou de biblioteca, tem `try { } catch e { }`.
+`.valor` pega o que está dentro de `Ok` ou de `Err`. O nome antigo `.value`
+continua funcionando.
+
+Quando o erro vem de código de outra pessoa ou de uma biblioteca e para o
+programa, cerque com `try`/`catch`:
+
+```fuji
+try {
+    let n = int("doze")
+} catch e {
+    print("não era número")           // → não era número
+}
+```
+
+Se der para escolher, prefira `Result`: quem chama vê que pode falhar.
 
 ## Testes
 
@@ -269,7 +312,7 @@ print(limitado)                                          // → 100
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`) |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
 
-## Um robô em 25 linhas
+## Um robô em 21 linhas
 
 O robô sai de um canto, aponta pro alvo com um PID e anda até chegar.
 
@@ -312,7 +355,7 @@ o robô desviando de obstáculo só com os sensores.
 | `range(...)` | Lista de inteiros, sem o fim |
 | `int(x)`, `float(x)`, `str(x)`, `bool(x)` | Converte |
 | `type(x)` | Nome do tipo: `int`, `float`, `str`, `bool`, `null`, `List`, `Dict`, `Tuple`, `Ok`, `Err`, `fn`, `Medida` ou o seu `type` |
-| `Ok(v)`, `Err(e)` | Resultado de algo que pode falhar |
+| `Ok(v)`, `Err(e)` | Resultado de algo que pode falhar; o conteúdo sai com `.valor` |
 | `esperar(v).ser(x)` | Dentro de `test`: confere que `v` é `x` |
 
 ## O que (ainda) não tem
@@ -321,5 +364,8 @@ o robô desviando de obstáculo só com os sensores.
 - `map` e `filter` em lista: use `for` e `push`.
 - `for chave, valor in ...`: use `for par in d.items()` e `par[0]`, `par[1]`.
 - Temperatura como unidade.
+- Interpolação de texto (`"${x}"` sai literal): use `"x = " + str(x)`.
+- Classes: dados ficam num `type` e o comportamento em funções que recebem esse
+  `type`.
 - Rodar dentro de microcontrolador (Arduino, ESP32) ou em tempo real. Os
   limites completos estão em [objetivos](objetivos.md).

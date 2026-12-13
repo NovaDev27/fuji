@@ -76,9 +76,20 @@ def test_teste_da_pagina_passa(tmp_path):
 
 def test_links_da_pagina_existem():
     texto = open(PAGINA, encoding="utf-8").read()
-    for alvo in re.findall(r"\]\(([^)#]+\.md)\)", texto):
+    links = re.findall(r"\]\(([^)#]+\.md)(?:#([^)]+))?\)", texto)
+    assert links
+    for alvo, ancora in links:
         caminho = os.path.normpath(os.path.join(RAIZ, "docs", alvo))
         assert os.path.isfile(caminho), alvo
+        if ancora:                        # #instalação → "## Instalação"
+            titulos = re.findall(r"^#+\s+(.*)$", open(caminho, encoding="utf-8").read(), flags=re.M)
+            assert ancora in [t.strip().lower().replace(" ", "-") for t in titulos], (alvo, ancora)
+
+
+def test_robo_tem_as_linhas_que_o_titulo_promete():
+    texto = open(PAGINA, encoding="utf-8").read()
+    n, bloco = re.search(r"## Um robô em (\d+) linhas\n.*?```fuji\n(.*?)```", texto, flags=re.S).groups()
+    assert len(bloco.splitlines()) == int(n)
 
 
 def test_tabela_de_unidades_bate_com_o_codigo():
