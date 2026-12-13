@@ -61,6 +61,31 @@ def test_hash_arquivo(tmp_path):
         hashlib.sha256(arq.read_bytes()).hexdigest()
 
 
+@pytest.mark.parametrize("falha, trecho", [
+    (PermissionError(13, "Permission denied"), "Sem permissão para ler"),
+    (OSError(5, "Input/output error"), "O sistema não deixou ler"),
+    (FileNotFoundError(2, "No such file or directory"), "Arquivo não encontrado"),
+])
+def test_hash_arquivo_sem_leitura_explica(tmp_path, monkeypatch, falha, trecho):
+    # o arquivo existe na checagem, mas a leitura falha: nada de ERRO INTERNO,
+    # número de erro nem texto do sistema em inglês na mensagem inteira
+    import fuji.stdlib.criptografia as mod
+    arq = tmp_path / "travado.bin"
+    arq.write_bytes(b"x")
+    def recusa(*a, **k):
+        raise falha
+    monkeypatch.setattr(mod, "open", recusa, raising=False)
+    msg = erro(f'cripto.hash_arquivo("{arq.as_posix()}")')
+    assert trecho in msg and "travado.bin" in msg
+    for vazamento in ("Errno", "[", str(falha.errno), falha.strerror, type(falha).__name__):
+        assert vazamento not in msg.replace(arq.as_posix(), ""), vazamento
+
+
+def test_hash_arquivo_de_pasta_diz_que_e_pasta(tmp_path):
+    msg = erro(f'cripto.hash_arquivo("{tmp_path.as_posix()}")')
+    assert "é uma pasta, não um arquivo" in msg
+
+
 def test_senha_guardada_tem_formato_e_iteracoes():
     g = run('print(cripto.guardar_senha("abc"))')
     alg, it, sal, h = g.split("$")

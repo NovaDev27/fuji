@@ -3,6 +3,7 @@
 > **Antes desta trilha:** de preferência a [Trilha Engenharia](../engenharia/README.md),
 > que explica unidades e PID. A sintaxe toda está em
 > [Fuji em uma página](../../docs/referencia.md).
+> Nunca programou? Comece por [Primeiros passos](../../docs/primeiros-passos.md).
 
 Um robô de duas rodas (o mesmo esquema de robô aspirador e de carrinho de
 Arduino) numa arena com paredes e caixas. Você escreve o controle em Fuji, a

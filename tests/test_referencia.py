@@ -1,5 +1,6 @@
 """
-tests/test_referencia.py — A página docs/referencia.md não pode mentir.
+tests/test_referencia.py — As páginas docs/referencia.md e
+docs/primeiros-passos.md não podem mentir.
 
 Cada bloco ```fuji da página é executado. O que vem depois de `// →` nos
 comentários é a saída esperada, linha por linha e na ordem. Blocos
@@ -20,11 +21,13 @@ from fuji.interpreter import Interpreter, FujiOutput
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGINA = os.path.join(RAIZ, "docs", "referencia.md")
+PASSOS = os.path.join(RAIZ, "docs", "primeiros-passos.md")
+PAGINAS = {"referencia": PAGINA, "primeiros-passos": PASSOS}
 PITON = re.compile(r"FujiOk|FujiErr|NoneType|Traceback|<fn _|Errno|_Expectation|\bNone\b")
 
 
-def _blocos(tipo):
-    texto = open(PAGINA, encoding="utf-8").read()
+def _blocos(tipo, pagina=PAGINA):
+    texto = open(pagina, encoding="utf-8").read()
     return re.findall(rf"```{tipo}\n(.*?)```", texto, flags=re.S)
 
 
@@ -43,14 +46,22 @@ def _esperado(src):
     return [m.strip() for m in re.findall(r"//\s*→\s*(.*)$", src, flags=re.M)]
 
 
+def _casos(tipo):
+    return [pytest.param(pagina, i, id=f"{nome}-{i + 1}")
+            for nome, pagina in PAGINAS.items()
+            for i in range(len(_blocos(tipo, pagina)))]
+
+
 def test_pagina_tem_exemplos():
     assert len(_blocos("fuji")) >= 12
     assert len(_blocos("fuji-erro")) >= 1
+    assert len(_blocos("fuji", PASSOS)) >= 6
+    assert len(_blocos("fuji-erro", PASSOS)) >= 1
 
 
-@pytest.mark.parametrize("i", range(len(_blocos("fuji"))))
-def test_exemplo_roda_e_mostra_o_que_promete(i, tmp_path):
-    src = _blocos("fuji")[i]
+@pytest.mark.parametrize("pagina, i", _casos("fuji"))
+def test_exemplo_roda_e_mostra_o_que_promete(pagina, i, tmp_path):
+    src = _blocos("fuji", pagina)[i]
     saida = _rodar(src, tmp_path)
     linhas = [l.strip() for l in saida.splitlines()
               if l.strip() and not l.strip().startswith("teste ")]
@@ -58,24 +69,27 @@ def test_exemplo_roda_e_mostra_o_que_promete(i, tmp_path):
     assert not PITON.search(saida)
 
 
-@pytest.mark.parametrize("i", range(len(_blocos("fuji-erro"))))
-def test_exemplo_de_erro_para_com_a_mensagem(i, tmp_path):
-    src = _blocos("fuji-erro")[i]
+@pytest.mark.parametrize("pagina, i", _casos("fuji-erro"))
+def test_exemplo_de_erro_para_com_a_mensagem(pagina, i, tmp_path):
+    src = _blocos("fuji-erro", pagina)[i]
     esperado = re.search(r"//\s*erro:\s*(.*)$", src, flags=re.M).group(1).strip()
     with pytest.raises(RuntimeError) as exc:
         _rodar(src, tmp_path)
     assert "ERRO FUJI" in str(exc.value) and esperado in str(exc.value)
 
 
-def test_teste_da_pagina_passa(tmp_path):
-    blocos = [b for b in _blocos("fuji") if 'test "' in b]
+@pytest.mark.parametrize("pagina", PAGINAS.values(), ids=PAGINAS.keys())
+def test_teste_da_pagina_passa(pagina, tmp_path):
+    blocos = [b for b in _blocos("fuji", pagina) if 'test "' in b]
     assert blocos, "a página mostra pelo menos um teste nativo"
     for b in blocos:
-        assert "FALHOU" not in _rodar(b, tmp_path)
+        saida = _rodar(b, tmp_path)
+        assert "FALHOU" not in saida and "OK" in saida
 
 
-def test_links_da_pagina_existem():
-    texto = open(PAGINA, encoding="utf-8").read()
+@pytest.mark.parametrize("pagina", PAGINAS.values(), ids=PAGINAS.keys())
+def test_links_da_pagina_existem(pagina):
+    texto = open(pagina, encoding="utf-8").read()
     links = re.findall(r"\]\(([^)#]+\.md)(?:#([^)]+))?\)", texto)
     assert links
     for alvo, ancora in links:
@@ -83,7 +97,9 @@ def test_links_da_pagina_existem():
         assert os.path.isfile(caminho), alvo
         if ancora:                        # #instalação → "## Instalação"
             titulos = re.findall(r"^#+\s+(.*)$", open(caminho, encoding="utf-8").read(), flags=re.M)
-            assert ancora in [t.strip().lower().replace(" ", "-") for t in titulos], (alvo, ancora)
+            # mesma regra do GitHub: minúsculas, sem pontuação, espaço vira hífen
+            slugs = [re.sub(r"[^\w\- ]", "", t.strip().lower()).replace(" ", "-") for t in titulos]
+            assert ancora in slugs, (alvo, ancora)
 
 
 def test_robo_tem_as_linhas_que_o_titulo_promete():

@@ -4,6 +4,9 @@ A linguagem inteira, direto ao ponto, para quem já programou em alguma coisa
 ou está chegando agora pela engenharia. Não é curso: é a página que você deixa
 aberta do lado enquanto programa o robô.
 
+Nunca programou? Comece por [Primeiros passos](primeiros-passos.md), que leva
+da conta no papel ao robô.
+
 Todo bloco de código desta página roda de verdade: o teste
 `tests/test_referencia.py` executa cada um e confere o que está escrito depois
 de `// →`.

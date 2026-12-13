@@ -207,8 +207,8 @@ class Medida:
             raise _erro(
                 f"Não dá pra {verbo} {_descrever(self._dim, self._unidade)} "
                 f"com um número sem unidade ({_formatar(outra)}).",
-                f"Dica: crie a medida com unidade, ex.: "
-                f"fuji.unidades.medida({_formatar(outra)}, \"{self._unidade}\").",
+                f"Dica: escreva a unidade colada no número ({_formatar(outra)} {self._unidade}). "
+                f"Se o número vem de uma variável, crie ela já com unidade, ex.: let x = {_formatar(outra)} {self._unidade}.",
             )
         if outra._dim != self._dim:
             raise _erro(

@@ -107,7 +107,9 @@ Após a instalação, os comandos a seguir ficam disponíveis:
 ## Olá, Fuji
 
 A sintaxe inteira, com exemplo que roda, está em
-[**Fuji em uma página**](docs/referencia.md).
+[**Fuji em uma página**](docs/referencia.md). Nunca programou, mas sabe física?
+Comece por [**Primeiros passos**](docs/primeiros-passos.md): da conta no papel
+ao robô em seis ideias.
 
 ```fuji
 fn main() {
@@ -195,6 +197,7 @@ fuji/
 │   └── criptografia/          # Comando assinado: exemplos e testes
 ├── docs/
 │   ├── referencia.md          # Fuji em uma página (cada exemplo é testado)
+│   ├── primeiros-passos.md    # Da conta no papel ao programa, para quem não programa
 │   ├── spec.md
 │   └── objetivos.md           # As trilhas da Fuji e o que ela não faz
 ├── pyproject.toml              # Configuração do pacote Python
@@ -230,6 +233,8 @@ de classe, aspas nem erro de Python. Algumas saídas mudaram:
 | Mesmo nome duas vezes (`f(a = 1, a = 2)`) | o último valia, sem aviso | erro em português, em função e em `type` |
 | `match` com `Ok(v)` / `Err(e)` | não criava `v` nem `e` | desembrulha o valor, inclusive `Ok([a, b])` |
 | Conteúdo de `Ok`/`Err` | só `.value` | `.valor` (o `.value` continua funcionando) |
+| `hash_arquivo` sem permissão de leitura | `ERRO INTERNO` com `PermissionError` | erro em português; pasta é avisada como pasta |
+| Quem nunca programou | sem porta de entrada | [Primeiros passos](docs/primeiros-passos.md) |
 
 Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
 

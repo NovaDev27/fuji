@@ -91,13 +91,27 @@ def hash(texto):
 def hash_arquivo(caminho):
     """SHA-256 do conteúdo de um arquivo, lido em pedaços (serve pra arquivo grande)."""
     c = _texto(caminho, "caminho", 'cripto.hash_arquivo("firmware.bin")')
+    if _os.path.isdir(c):
+        raise _erro(f"{c} é uma pasta, não um arquivo.",
+                    "O hash é de um arquivo só. Para uma pasta, faça o hash de cada arquivo.")
     if not _os.path.isfile(c):
         raise _erro(f"Arquivo não encontrado: {c}",
                     "Confira o caminho. Caminho relativo começa na pasta onde você rodou o fuji.")
     h = _hashlib.sha256()
-    with open(c, "rb") as f:
-        for pedaco in iter(lambda: f.read(1 << 16), b""):
-            h.update(pedaco)
+    try:
+        with open(c, "rb") as f:
+            for pedaco in iter(lambda: f.read(1 << 16), b""):
+                h.update(pedaco)
+    except FileNotFoundError:                # sumiu entre a checagem e a leitura
+        raise _erro(f"Arquivo não encontrado: {c}",
+                    "Ele existia agora há pouco: confira se outro programa não o apagou ou moveu.") from None
+    except PermissionError:
+        raise _erro(f"Sem permissão para ler {c}.",
+                    "O arquivo existe, mas o sistema não deixa este programa ler. "
+                    "Confira as permissões ou se outro programa está com ele aberto.") from None
+    except OSError:                          # o texto do sistema vem em inglês: não mostramos
+        raise _erro(f"O sistema não deixou ler {c}.",
+                    "Confira se o arquivo não está num disco, pendrive ou pasta de rede que caiu.") from None
     return h.hexdigest()
 
 
