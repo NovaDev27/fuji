@@ -229,32 +229,45 @@ de classe, aspas nem erro de Python. Algumas saídas mudaram:
 | `fuji.io` e `fuji.json` | `Err` com texto do Python (`[Errno 2]...`) | `Err` em português (`arquivo não encontrado: ...`) |
 | Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
 | Trilhas | iniciante, cripto (criptomoeda) | robótica, engenharia, criptografia |
+
+Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
+
+## Mudanças da 0.2.1
+
+| O quê | 0.2.0 | 0.2.1 |
+|---|---|---|
 | Argumento pelo nome em função Fuji (`f(n = 1)`) | era ignorado | funciona, e explica nome errado ou repetido |
 | Mesmo nome duas vezes (`f(a = 1, a = 2)`) | o último valia, sem aviso | erro em português, em função e em `type` |
 | `match` com `Ok(v)` / `Err(e)` | não criava `v` nem `e` | desembrulha o valor, inclusive `Ok([a, b])` |
 | Conteúdo de `Ok`/`Err` | só `.value` | `.valor` (o `.value` continua funcionando) |
+| `conferir_senha` com texto guardado adulterado | `ERRO INTERNO` ou programa travado | erro em português, com teto de iterações |
 | `hash_arquivo` sem permissão de leitura | `ERRO INTERNO` com `PermissionError` | erro em português; pasta é avisada como pasta |
-| Quem nunca programou | sem porta de entrada | [Primeiros passos](docs/primeiros-passos.md) |
+| Quem nunca programou | sem porta de entrada | [Primeiros passos](docs/primeiros-passos.md) e [referência em uma página](docs/referencia.md) |
 
-Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
+Código que passava o mesmo nome duas vezes e contava com o último valor agora
+para com erro: deixe um só.
 
 ## Roadmap
 
-| Fase | Nome | Status |
-|------|------|--------|
-| 0 | Setup e fundação | ✅ Completo |
-| 1 | Lexer | ✅ Completo |
-| 2 | Parser + AST | ✅ Completo |
-| 3 | Interpretador | ✅ Completo |
-| 4 | Funções, escopos e erros | 🔄 Em andamento |
-| 5 | Sistema de tipos completo | ⏳ Planejado |
-| 6 | Stdlib core + testes nativos | ⏳ Planejado |
-| 7 | Bridges + fuji pkg | ⏳ Planejado |
-| 8 | Fuji IDE v1 | ⏳ Planejado |
-| 9 | fuji.dev v1 | ⏳ Planejado |
-| 10 | Bytecode VM + JIT | ⏳ Planejado |
-| 11 | Backend LLVM + Wasm | ⏳ Planejado |
-| 12 | Bootstrap + v1.0 | ⏳ Marco final |
+O alvo da 1.0: quem estuda engenharia instala, aprende e usa a Fuji nas três
+trilhas sem tropeçar.
+
+| Etapa | Status |
+|---|---|
+| Lexer, parser e interpretador | ✅ Pronto |
+| Funções, escopos, erros em português e `Result` | ✅ Pronto |
+| Unidades na sintaxe, testes nativos e as bibliotecas das três trilhas | ✅ Pronto |
+| Referência e primeiros passos, com cada exemplo testado no CI | ✅ Pronto |
+| Instalar sem precisar de Python (`fuji.exe` e equivalentes no Mac e Linux) | ⏳ Próximo |
+| Linguagem: valor dentro do texto (interpolação), `map` e `filter`, `for chave, valor`, divisão inteira | ⏳ Planejado |
+| Temperatura como unidade; unidades conferidas antes de rodar | ⏳ Planejado |
+| Criptografia: cifrar com AES-GCM e assinar com par de chaves (Ed25519) | ⏳ Planejado |
+| Robótica: comandar Raspberry Pi (pinos) e Arduino (serial) de verdade | ⏳ Planejado |
+| **1.0** | ⏳ Marco |
+
+Depois da 1.0, sem data: editor próprio, site, motor mais rápido que o de hoje
+(que roda em cima do Python). Nenhum deles muda o que a Fuji ensina, por isso
+ficam para depois.
 
 ---
 

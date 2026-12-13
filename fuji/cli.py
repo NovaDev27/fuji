@@ -18,9 +18,10 @@ from fuji.lexer        import Lexer, LexerError
 from fuji.parser       import Parser, ParseError
 from fuji.interpreter  import Interpreter
 from fuji.test_runner  import run_tests
+from fuji              import __version__
 
-BANNER = """
-  FUJI v0.2.0
+BANNER = f"""
+  FUJI v{__version__}
   ---
   A linguagem que entende fisica.
   Digite 'sair' para encerrar.
