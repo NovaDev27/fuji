@@ -854,9 +854,9 @@ class Interpreter:
             self._conferir_argumentos(callee, args, kwargs)
             if callee.decl.is_async:
                 async def _async_call():
-                    return self._call_fuji_fn(callee, args)
+                    return self._call_fuji_fn(callee, args, kwargs)
                 return _async_call()
-            return self._call_fuji_fn(callee, args)
+            return self._call_fuji_fn(callee, args, kwargs)
 
         if callable(callee):
             try:
@@ -924,16 +924,36 @@ class Interpreter:
             return _erro_fuji("Conta", f"{nome}() acabou dividindo por zero.")
         return self._internal_error(e)
 
-    def _call_fuji_fn(self, fn: FujiFunction, args: list) -> object:
+    def _call_fuji_fn(self, fn: FujiFunction, args: list, kwargs: dict | None = None) -> object:
         fn_env = Environment(fn.closure)
         params = fn.decl.params
+        definidos = set()
         for param, arg in zip(params, args):
             fn_env.set(param.name, arg)
+            definidos.add(param.name)
+        if kwargs:                                   # f(n = "fuji")
+            nome_fn = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else "a função"
+            nomes = [p.name for p in params]
+            for nome, valor in kwargs.items():
+                if nome not in nomes:
+                    raise _erro_fuji("Runtime", f"{nome_fn} não tem parâmetro chamado '{nome}'.",
+                                     f"Parâmetros dela: {', '.join(nomes) or 'nenhum'}")
+                if nome in definidos:
+                    raise _erro_fuji("Runtime", f"{nome_fn} recebeu '{nome}' duas vezes "
+                                     "(pela posição e pelo nome).")
+                fn_env.set(nome, valor)
+                definidos.add(nome)
         # defaults
         na = len(args)
         if na < len(params):
             for i in range(na, len(params)):
                 p = params[i]
+                if p.name in definidos:
+                    continue
+                if not p.default:
+                    nome_fn = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else "a função"
+                    raise _erro_fuji("Runtime", f"{nome_fn} precisa do valor de '{p.name}'.",
+                                     f"Dica: passe pela posição ou pelo nome: {p.name} = ...")
                 if p.default:
                     try:
                         default_val = self._eval(p.default, fn.closure)
@@ -1270,6 +1290,13 @@ class Interpreter:
                         bindings.set(name, val)
                     return True
             return False
+
+        # Ok(v) / Err(e)
+        if isinstance(pattern, ResultPattern):
+            classe = FujiOk if pattern.kind == "Ok" else FujiErr
+            if not isinstance(subject, classe):
+                return False
+            return self._match_pattern(pattern.inner, subject.value, env, bindings)
 
         # Capture pattern: liga a variável
         if isinstance(pattern, CapturePattern):

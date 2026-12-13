@@ -193,3 +193,31 @@ def test_runner_diz_falhou(tmp_path):
     saida = buf.getvalue()
     assert "FALHOU" in saida and "FAIL\n" not in saida
     assert "Esperava: 2" in saida and "Veio:     1" in saida
+
+
+# ── argumento pelo nome e match que desembrulha Ok/Err ───────────────────────
+
+def test_argumento_pelo_nome_em_funcao_fuji():
+    src = ('fn ola(n = "mundo") { return "ola " + n }\n'
+           'fn sub(a, b) { return a - b }\n'
+           'print(ola(n = "fuji"), sub(b = 1, a = 10), sub(10, b = 3))')
+    assert run(src) == "ola fuji 9 7"
+
+
+@pytest.mark.parametrize("chamada, trecho", [
+    ("sub(1, a = 2)", "recebeu 'a' duas vezes"),
+    ("sub(1, c = 2)", "não tem parâmetro chamado 'c'"),
+    ("sub(b = 2)", "precisa do valor de 'a'"),
+])
+def test_argumento_pelo_nome_explica_o_erro(chamada, trecho):
+    saida = erro(f"fn sub(a, b = 0) {{ return a - b }}\nprint({chamada})")
+    assert trecho in saida
+
+
+def test_match_desembrulha_ok_e_err():
+    src = ('fn f(x) { if x > 0 { return Ok(x * 2) }\n return Err("negativo") }\n'
+           'match f(3) {\n    Ok(v) -> print("ok", v)\n    Err(e) -> print("erro", e)\n}\n'
+           'match f(-1) {\n    Ok(v) -> print("ok", v)\n    Err(e) -> print("erro", e)\n}\n'
+           'match Ok([1, 2]) {\n    Ok([a, b]) -> print(a + b)\n    _ -> print("x")\n}\n'
+           'match Ok(5) {\n    Ok(v) if v > 9 -> print("grande")\n    Ok(1) -> print("um")\n    _ -> print("outro")\n}')
+    assert run(src).splitlines() == ["ok 6", "erro negativo", "3", "outro"]

@@ -436,6 +436,15 @@ class Parser:
         if tok.type == TokenType.LPAREN:
             return self._parse_tuple_pattern()
 
+        # Ok(v) / Err(e): desembrulha o resultado
+        if (tok.type in (TokenType.IDENT, TokenType.KEYWORD) and tok.value in ("Ok", "Err")
+                and self._peek().type == TokenType.LPAREN):
+            self._advance()
+            self._advance()                      # (
+            inner = self._parse_match_pattern()
+            self._expect(TokenType.RPAREN)
+            return A.ResultPattern(kind=tok.value, inner=inner, line=tok.line, col=tok.col)
+
         # Standalone identifier → capture variable
         # (not followed by postfix operators like ( . ?. [)
         if tok.type == TokenType.IDENT:

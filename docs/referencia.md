@@ -1,0 +1,325 @@
+# Fuji em uma página
+
+A linguagem inteira, direto ao ponto, para quem já programou em alguma coisa
+ou está chegando agora pela engenharia. Não é curso: é a página que você deixa
+aberta do lado enquanto programa o robô.
+
+Todo bloco de código desta página roda de verdade: o teste
+`tests/test_referencia.py` executa cada um e confere o que está escrito depois
+de `// →`.
+
+## Rodar
+
+```
+fuji programa.fj                 # roda
+fuji --test pasta                # roda os testes (arquivos *_tests.fj)
+fuji --check-types programa.fj   # confere as anotações de tipo antes de rodar
+```
+
+Sem instalar: `python main.py programa.fj`.
+
+## Valores e variáveis
+
+```fuji
+let velocidade = 2.5           // float
+let voltas = 3                 // int
+let nome = "R2"                // str
+let ligado = true              // bool
+let sensor = null              // sem valor
+
+let imut GRAVIDADE = 9.8       // imut: não pode mudar depois
+voltas = voltas + 1
+
+let leitura = sensor ?? 0      // ?? usa o da direita quando o da esquerda é null
+print(voltas, leitura)         // → 4 0
+print(type(velocidade))        // → float
+```
+
+Anotar o tipo é opcional: `let x: float = 1.5`, `fn f(a: int) -> str`. Ao
+rodar normal a anotação é documentação; com `--check-types` a Fuji confere
+antes de executar.
+
+## Unidades: escreva a unidade colada no número
+
+```fuji
+let v = 72 km/h
+print(v.em("m/s"))             // → 20 m/s
+print(v.valor_em("m/s"))       // → 20.0
+print((v * 30 min).em("km"))   // → 36 km
+print(1200 kg * 2 m/s2)        // → 2400 N
+print(1 m + 50 cm)             // → 1.5 m
+print(10 m / 2 m)              // → 5.0
+print(100 km/h > 20 m/s)       // → true
+print(v.tipo)                  // → velocidade
+```
+
+Somar coisas que não combinam para o programa na hora:
+
+```fuji-erro
+print(1 m + 2 s)
+// erro: Não dá pra somar comprimento (m) com tempo (s)
+```
+
+Unidades que a Fuji conhece:
+
+| Grandeza | Unidades |
+|---|---|
+| comprimento, área, volume | `mm` `cm` `m` `km`, `cm2` `m2`, `L` `m3` |
+| massa | `g` `kg` `t` |
+| tempo, frequência | `ms` `s` `min` `h`, `Hz` |
+| velocidade, aceleração | `m/s` `km/h`, `m/s2` |
+| força, energia, potência | `N`, `J` `kJ` `Wh` `kWh`, `W` `kW` `cv` |
+| ângulo, rotação | `rad` `grau`, `rad/s` `grau/s` `rpm` |
+
+A unidade vai colada ou com um espaço (`2 m/s`), mas sem espaço dentro dela:
+`2 m / s` é erro. Ainda não tem temperatura. Seno, cosseno e arco com ângulo
+ficam em `fuji.unidades` (veja Módulos).
+
+## Contas, comparações e lógica
+
+```fuji
+print(7 / 2, 7 % 2, 2 * 3 - 1)      // → 3.5 1 5
+print(3 == 3, 3 != 4, 2 <= 1)       // → true true false
+print(true and not false, false or true)   // → true true
+print(2 in [1, 2, 3], "Fu" in "Fuji")      // → true true
+```
+
+- `//` é comentário, não divisão inteira. Para arredondar use `fuji.math.floor`.
+- `true` e `false` não são números: `true + 1` é erro e `1 == true` é `false`.
+
+## Texto
+
+```fuji
+let s = "Robô Fuji"
+print(s.upper(), s.len(), s[0:4])       // → ROBÔ FUJI 9 Robô
+print(s.contains("Fuji"), s.starts_with("R"))   // → true true
+print("a,b,c".split(","))               // → ["a", "b", "c"]
+print("  oi  ".trim() + "!")            // → oi!
+print("leitura: " + str(42))            // → leitura: 42
+print(int("42") + 1, float("2.5"))      // → 43 2.5
+```
+
+Também tem `lower()` e `ends_with(x)`. Escapes: `\n`, `\t`, `\"`, `\\`.
+
+## Listas, dicionários e tuplas
+
+```fuji
+let l = [10, 20, 30]
+l.push(40)
+print(l[0], l[-1], len(l))      // → 10 40 4
+print(l[1:3], l[::2])           // → [20, 30] [10, 30]
+print(l.pop(), l.first(), l.last(), l.contains(20))   // → 40 10 30 true
+
+let d = {"kp": 0.5, "ki": 0.1}
+d["kd"] = 0.02
+print(d["kp"], len(d))          // → 0.5 3
+print(d.keys())                 // → ["kp", "ki", "kd"]
+for par in d.items() {
+    print(par[0], par[1])       // → kp 0.5
+    break
+}
+
+let ponto = (1.5, 2.0)
+print(ponto[0])                 // → 1.5
+```
+
+Lista e texto começam do 0; `-1` é o último. Fatia é `[inicio:fim:passo]`,
+sem o `fim`.
+
+## Decidir e repetir
+
+```fuji
+let distancia = 0.3
+if distancia < 0.2 {
+    print("parar")
+} else if distancia < 0.5 {
+    print("devagar")            // → devagar
+} else {
+    print("livre")
+}
+
+let i = 0
+while i < 3 {
+    i = i + 1
+}
+
+for k in range(5) {             // 0, 1, 2, 3, 4
+    if k == 1 { continue }
+    if k == 3 { break }
+    print(k)                    // → 0
+                                // → 2
+}
+```
+
+`range(fim)`, `range(inicio, fim)` e `range(inicio, fim, passo)`, sem o `fim`.
+
+`match` escolhe pelo formato do valor:
+
+```fuji
+fn classificar(n) {
+    match n {
+        0 -> return "zero"
+        1 | 2 -> return "pouco"
+        x if x < 0 -> return "negativo"
+        _ -> return "muito"
+    }
+}
+print(classificar(2), classificar(-5), classificar(9))   // → pouco negativo muito
+```
+
+## Funções
+
+```fuji
+fn area(largura: float, altura: float) -> float {
+    return largura * altura
+}
+
+fn saudar(nome = "mundo") {     // valor padrão
+    return "olá, " + nome
+}
+
+print(area(2.0, 3.0))                       // → 6.0
+print(area(altura = 3.0, largura = 2.0))    // → 6.0
+print(saudar(), saudar("robô"))             // → olá, mundo olá, robô
+
+let dobro = |x| x * 2           // função anônima
+print(dobro(21))                // → 42
+```
+
+Chamou com valores a mais, a menos ou com um nome que não existe, a Fuji
+explica o certo.
+
+## Tipos próprios
+
+```fuji
+type Leitura {
+    sensor: str
+    valor: float
+}
+
+let a = Leitura(sensor = "frente", valor = 0.8)
+let b = Leitura("lado", 1.2)
+a.valor = 0.75
+print(a)              // → Leitura { sensor: "frente", valor: 0.75 }
+print(type(b))        // → Leitura
+```
+
+## Erros sem susto: `Result`
+
+Função que pode falhar devolve `Ok(valor)` ou `Err(motivo)`.
+
+```fuji
+fn dividir(a, b) {
+    if b == 0 { return Err("divisão por zero") }
+    return Ok(a / b)
+}
+
+match dividir(10, 0) {
+    Ok(v) -> print("deu", v)
+    Err(e) -> print("falhou:", e)     // → falhou: divisão por zero
+}
+
+let r = dividir(10, 4)
+print(r, r.value, type(r))            // → Ok(2.5) 2.5 Ok
+
+// ? devolve o Err na hora e segue com o valor quando é Ok
+fn metade_da_divisao(a, b) {
+    let v = dividir(a, b)?
+    return Ok(v / 2)
+}
+print(metade_da_divisao(8, 2), metade_da_divisao(1, 0))   // → Ok(2.0) Err("divisão por zero")
+```
+
+Para erro de código de outra pessoa ou de biblioteca, tem `try { } catch e { }`.
+
+## Testes
+
+Teste mora no próprio arquivo ou em `*_tests.fj`, e roda com `fuji --test`.
+
+```fuji
+fn velocidade_media(d, t) {
+    return d / t
+}
+
+test "100 m em 20 s dá 5 m/s" {
+    esperar(velocidade_media(100 m, 20 s)).ser(5 m/s)
+}
+```
+
+Quando falha, aparece `FALHOU` com `Esperava:` e `Veio:`.
+
+## Módulos
+
+```fuji
+import fuji.math
+import fuji.controle as controle
+
+print(fuji.math.sqrt(16), fuji.math.round(3.14159, 2))   // → 4.0 3.14
+let limitado = controle.limitar(150, 0, 100)
+print(limitado)                                          // → 100
+```
+
+| Módulo | Para quê |
+|---|---|
+| `fuji.robo` | Robô de duas rodas simulado, arena, sensores, animação. [Trilha Robótica](../trilhas/robotica/README.md) |
+| `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
+| `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo. [Trilha Engenharia](../trilhas/engenharia/README.md) |
+| `fuji.criptografia` | Hash, assinatura (HMAC), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
+| `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round` |
+| `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`) |
+| `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
+
+## Um robô em 25 linhas
+
+O robô sai de um canto, aponta pro alvo com um PID e anda até chegar.
+
+```fuji
+import fuji.robo as robo
+import fuji.controle
+
+let arena = robo.arena(3 m, 2 m)
+arena.alvo(2.5 m, 1.5 m)
+
+let r = robo.robo(arena, 0.4 m, 0.4 m, 0 grau)
+let pid = fuji.controle.pid(0.3, 0.0, 0.0)
+pid.limites(-0.2, 0.2)
+let dt = 100 ms
+
+while r.tempo < 30 s and not r.chegou and not r.bateu {
+    let giro = pid.passo(r.angulo_ate_alvo(), 0 grau, dt) * 1 m/s
+    r.rodas(0.25 m/s - giro, 0.25 m/s + giro)
+    r.passo(dt)
+}
+
+match robo.conferir(r) {
+    Ok(msg) -> print("chegou")        // → chegou
+    Err(msg) -> print(msg)
+}
+```
+
+Com `r.animar("robo.html")` no fim, o percurso abre no navegador. O
+`angulo_ate_alvo` é gabarito da simulação, que robô de verdade não tem: a
+[Trilha Robótica](../trilhas/robotica/README.md) explica a diferença e mostra
+o robô desviando de obstáculo só com os sensores.
+
+## Funções embutidas
+
+| Função | O que faz |
+|---|---|
+| `print(a, b, ...)` | Mostra os valores separados por espaço |
+| `input("pergunta")` | Lê o que a pessoa digitar (texto) |
+| `len(x)` | Tamanho de texto, lista, dicionário ou tupla |
+| `range(...)` | Lista de inteiros, sem o fim |
+| `int(x)`, `float(x)`, `str(x)`, `bool(x)` | Converte |
+| `type(x)` | Nome do tipo: `int`, `float`, `str`, `bool`, `null`, `List`, `Dict`, `Tuple`, `Ok`, `Err`, `fn`, `Medida` ou o seu `type` |
+| `Ok(v)`, `Err(e)` | Resultado de algo que pode falhar |
+| `esperar(v).ser(x)` | Dentro de `test`: confere que `v` é `x` |
+
+## O que (ainda) não tem
+
+- Divisão inteira com `//` (é comentário): use `fuji.math.floor(a / b)`.
+- `map` e `filter` em lista: use `for` e `push`.
+- `for chave, valor in ...`: use `for par in d.items()` e `par[0]`, `par[1]`.
+- Temperatura como unidade.
+- Rodar dentro de microcontrolador (Arduino, ESP32) ou em tempo real. Os
+  limites completos estão em [objetivos](objetivos.md).

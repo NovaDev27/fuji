@@ -106,6 +106,9 @@ Após a instalação, os comandos a seguir ficam disponíveis:
 
 ## Olá, Fuji
 
+A sintaxe inteira, com exemplo que roda, está em
+[**Fuji em uma página**](docs/referencia.md).
+
 ```fuji
 fn main() {
     print("Olá, Fuji!")
@@ -191,6 +194,7 @@ fuji/
 │   ├── engenharia/            # Unidades e PID: exemplos e testes
 │   └── criptografia/          # Comando assinado: exemplos e testes
 ├── docs/
+│   ├── referencia.md          # Fuji em uma página (cada exemplo é testado)
 │   ├── spec.md
 │   └── objetivos.md           # As trilhas da Fuji e o que ela não faz
 ├── pyproject.toml              # Configuração do pacote Python
@@ -222,6 +226,8 @@ de classe, aspas nem erro de Python. Algumas saídas mudaram:
 | `fuji.io` e `fuji.json` | `Err` com texto do Python (`[Errno 2]...`) | `Err` em português (`arquivo não encontrado: ...`) |
 | Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
 | Trilhas | iniciante, cripto (criptomoeda) | robótica, engenharia, criptografia |
+| Argumento pelo nome em função Fuji (`f(n = 1)`) | era ignorado | funciona, e explica nome errado ou repetido |
+| `match` com `Ok(v)` / `Err(e)` | não criava `v` nem `e` | desembrulha o valor |
 
 Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
 

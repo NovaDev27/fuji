@@ -339,6 +339,14 @@ class MatchArm:
     col:     int  = field(default=0, repr=False)
 
 @dataclass
+class ResultPattern:
+    """Ok(padrão) ou Err(padrão) num braço de match: casa e desembrulha."""
+    kind:  str            # "Ok" ou "Err"
+    inner: Any
+    line: int = field(default=0, repr=False)
+    col:  int = field(default=0, repr=False)
+
+@dataclass
 class CapturePattern:
     name: str
     line: int = field(default=0, repr=False)

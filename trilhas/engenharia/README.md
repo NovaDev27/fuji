@@ -1,5 +1,9 @@
 # Trilha Engenharia: carros, drones e máquinas
 
+> **A linguagem em uma página:** [Fuji em uma página](../../docs/referencia.md)
+> tem toda a sintaxe (variável, função, `type`, `Result`, teste, unidade) com
+> exemplo que roda. Deixe aberta do lado.
+
 Programar coisa física tem uma armadilha que derruba até a NASA: **unidade
 errada**. Na Fuji, toda medida carrega a unidade junto, e a linguagem confere
 cada conta.

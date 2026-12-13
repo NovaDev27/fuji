@@ -1,5 +1,9 @@
 # Trilha Criptografia: segurança pra quem constrói coisas conectadas
 
+> **A linguagem em uma página:** [Fuji em uma página](../../docs/referencia.md)
+> tem toda a sintaxe (variável, função, `type`, `Result`, teste, unidade) com
+> exemplo que roda. Deixe aberta do lado.
+
 Robô, sensor, drone e placa que conversam por rádio ou pela rede têm o mesmo
 problema: **qualquer um pode escutar e qualquer um pode transmitir**. Esta
 trilha ensina as peças que resolvem isso, usando só algoritmo padrão e
