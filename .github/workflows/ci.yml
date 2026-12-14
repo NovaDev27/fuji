@@ -138,6 +138,24 @@ jobs:
             ipconfig /flushdns | Out-Null
           }
 
+      # No Ubuntu, quem não tem curl ouve do terminal "sudo snap install curl".
+      # Esse curl roda isolado e não grava na pasta temporária; o instalador
+      # tem que ir pelo wget. O curl falso abaixo derruba o teste se for usado.
+      - name: Instalador com o curl do snap (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          test ! -e /snap/bin/curl
+          trap 'sudo rm -f /snap/bin/curl' EXIT
+          sudo mkdir -p /snap/bin
+          printf '#!/bin/sh\necho "CURL DO SNAP USADO" >&2\nexit 1\n' | sudo tee /snap/bin/curl > /dev/null
+          sudo chmod +x /snap/bin/curl
+          env PATH=/snap/bin:/usr/bin:/bin sh install.sh 2>&1 | tee /tmp/saida-snap.txt
+          ! grep -q "CURL DO SNAP USADO" /tmp/saida-snap.txt
+          ~/.local/bin/fuji tests/examples/hello.fj
+          FUJI_DESINSTALAR=1 sh install.sh
+          test ! -e ~/.local/bin/fuji
+
       - name: Instalador colado direto (Windows, politica padrao Restricted)
         if: runner.os == 'Windows'
         shell: powershell

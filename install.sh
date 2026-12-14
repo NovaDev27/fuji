@@ -37,14 +37,32 @@ erro() {
     exit 1
 }
 
-baixar() {   # baixar URL ARQUIVO   (ARQUIVO "-" = saída padrão)
+baixador() {   # escreve "curl" ou "wget"
+    # O curl instalado pelo snap (o Ubuntu sugere "sudo snap install curl"
+    # quando falta o curl) roda isolado e não consegue gravar na pasta
+    # temporária. Nesse caso vai o wget, como fazem os instaladores da uv e
+    # do starship.
     if command -v curl >/dev/null 2>&1; then
+        case "$(command -v curl)" in
+            /snap/*) ;;
+            *) echo curl; return ;;
+        esac
+    fi
+    if command -v wget >/dev/null 2>&1; then echo wget; return; fi
+    case "$(command -v curl 2>/dev/null || true)" in
+        /snap/*) erro "O curl instalado pelo snap não consegue gravar a Fuji." \
+                      "Troque pelo curl do sistema e rode de novo:" \
+                      "  sudo snap remove curl && sudo apt install curl" ;;
+    esac
+    erro "Precisa do curl ou do wget para baixar a Fuji." \
+         "No Debian/Ubuntu/Raspberry Pi OS: sudo apt install curl"
+}
+
+baixar() {   # baixar URL ARQUIVO   (ARQUIVO "-" = saída padrão)
+    if [ "$BAIXADOR" = curl ]; then
         curl -fsSL --retry 3 -o "$2" "$1"
-    elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "$2" "$1"
     else
-        erro "Precisa do curl ou do wget para baixar a Fuji." \
-             "No Debian/Ubuntu/Raspberry Pi OS: sudo apt install curl"
+        wget -q -O "$2" "$1"
     fi
 }
 
@@ -101,15 +119,20 @@ SUFIXO="-$SISTEMA-$ARQ.tar.gz"
 
 # ── 2. Qual versão ───────────────────────────────────────────────────────
 
+BAIXADOR="$(baixador)" || exit 1   # o erro já saiu na tela
+
 TAG="${FUJI_VERSAO:-}"
 if [ -z "$TAG" ]; then
     # 1º: o endereço /releases/latest do site redireciona para a tag da última
     # versão estável (não gasta o limite de 60 consultas por hora da API, que
     # uma sala de aula inteira atrás do mesmo IP esgotaria).
-    if command -v curl >/dev/null 2>&1; then
+    if [ "$BAIXADOR" = curl ]; then
         FINAL="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null || true)"
-        case "$FINAL" in */releases/tag/*) TAG="${FINAL##*/releases/tag/}" ;; esac
+    else
+        FINAL="$(wget -q -S --spider --max-redirect=0 "https://github.com/$REPO/releases/latest" 2>&1 \
+                 | tr -d '\r' | sed -n 's/^ *Location: *//p' | head -n 1 || true)"
     fi
+    case "$FINAL" in */releases/tag/*) TAG="${FINAL##*/releases/tag/}" ;; esac
     if [ -z "$TAG" ]; then
         # Sem versão estável ainda: pega a release mais nova (pode ser pré-release).
         # 2º: a API, que só lista release já publicada.

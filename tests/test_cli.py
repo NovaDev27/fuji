@@ -112,6 +112,17 @@ def test_instaladores_tem_plano_b_quando_a_api_do_github_recusa():
     assert ci.count("127.0.0.1 api.github.com") == 2
 
 
+def test_install_sh_desvia_do_curl_do_snap():
+    # Como os instaladores da uv e do starship: o curl do snap não grava na
+    # pasta temporária, então vai o wget (ou uma mensagem que diz o que fazer).
+    s = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    assert "/snap/*)" in s and "sudo snap remove curl" in s
+    assert 'BAIXADOR="$(baixador)" || exit 1' in s
+    assert s.index("FUJI_DESINSTALAR") < s.index('BAIXADOR="$(baixador)"')  # desinstalar não precisa baixar
+    ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "/snap/bin/curl" in ci
+
+
 def test_install_sh_sem_python_baixa_confere_e_nao_repete_o_path():
     s = (RAIZ / "install.sh").read_text(encoding="utf-8")
     assert s.startswith("#!/bin/sh") and "\r\n" not in s
