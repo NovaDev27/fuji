@@ -1,0 +1,95 @@
+# Fuji sem Python: gera o executável (PyInstaller, modo pasta) em cada sistema,
+# testa o PACOTE (não o código-fonte) e, numa tag v*, publica tudo numa release
+# do GitHub com o SHA256SUMS.txt.
+#
+# - Tag com hífen (v0.3.0-rc1) vira pré-release.
+# - "Run workflow" na aba Actions só gera e testa (baixe os pacotes nos
+#   artefatos); não publica nada.
+# - SHA-256 garante que o arquivo chegou inteiro (integridade). Não prova quem
+#   gerou (autenticidade): os executáveis ainda não são assinados.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  construir:
+    name: construir (${{ matrix.nome }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-latest,   nome: windows-x64 }
+          - { runner: macos-latest,     nome: macos-arm64 }
+          - { runner: macos-15-intel,   nome: macos-x64 }
+          # Linux no 22.04: glibc mais antiga, roda também no Raspberry Pi OS (Debian 12).
+          - { runner: ubuntu-22.04,     nome: linux-x64 }
+          - { runner: ubuntu-22.04-arm, nome: linux-arm64 }
+    runs-on: ${{ matrix.runner }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Conferir a tag com a versão do pyproject
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python empacotar/construir.py --conferir-tag "${{ github.ref_name }}"
+
+      # Instalar a Fuji antes: sem isso o PyInstaller não acha fuji.stdlib.*
+      - name: Instalar a Fuji e o PyInstaller
+        run: python -m pip install . pyinstaller==6.22.3
+
+      - name: Construir o pacote
+        run: python empacotar/construir.py
+
+      - name: Conferir a assinatura ad-hoc (macOS)
+        if: runner.os == 'macOS'
+        run: codesign --verify --verbose=2 build-release/dist/fuji/fuji
+
+      - name: Testar o pacote
+        run: python empacotar/testar_exe.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuji-${{ matrix.nome }}
+          path: dist-release/*
+          if-no-files-found: error
+
+  publicar:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: construir
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: arquivos
+          merge-multiple: true
+
+      - name: SHA256SUMS.txt
+        working-directory: arquivos
+        run: |
+          sha256sum fuji-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          EXTRA=""
+          case "$TAG" in *-*) EXTRA="--prerelease" ;; esac
+          gh release create "$TAG" arquivos/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Fuji $TAG" \
+            --notes "Fuji sem Python. Baixe o arquivo do seu sistema, extraia e rode fuji --version. Confira o arquivo com o SHA256SUMS.txt (isso prova que ele chegou inteiro, não quem gerou). Os executáveis ainda não são assinados: no Windows, o SmartScreen pode pedir 'Mais informações' e 'Executar assim mesmo'." \
+            $EXTRA

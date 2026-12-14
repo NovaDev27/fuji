@@ -54,8 +54,8 @@ def _erro_import(name: str, e: ImportError) -> str:
     elif falta.split(".")[0] != name.split(".")[0]:
         linhas.append(f"Ele precisa do módulo '{falta}', que não está instalado.")
     if getattr(sys, "frozen", False):
-        # fuji.exe (PyInstaller): só vem a biblioteca padrão do Python e não há pip.
-        linhas.append("O fuji.exe traz só a biblioteca padrão do Python.")
+        # Executável (PyInstaller): só vem a biblioteca padrão do Python e não há pip.
+        linhas.append("A Fuji instalada sem Python traz só a biblioteca padrão do Python.")
         linhas.append("Dica: para usar bibliotecas como numpy ou pandas, instale a Fuji")
         linhas.append("com Python (README, seção Instalação) e rode de lá.")
     else:

@@ -177,5 +177,5 @@ def test_py_import_que_falta_fala_portugues_e_manda_instalar(monkeypatch):
 
 def test_py_import_no_fuji_exe_nao_manda_usar_pip(monkeypatch):
     msg = _erro_py_import(monkeypatch, congelado=True)
-    assert "fuji.exe traz só a biblioteca padrão" in msg
+    assert "sem Python traz só a biblioteca padrão" in msg
     assert "pip install" not in msg and "No module named" not in msg

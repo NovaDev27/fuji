@@ -1,0 +1,135 @@
+"""
+empacotar/testar_exe.py — testa o PACOTE gerado (zip/tar.gz), não o código-fonte.
+
+    python empacotar/testar_exe.py [dist-release/fuji-....zip]
+
+Extrai o pacote numa pasta nova (com espaço e acento no nome) e roda o
+executável com um ambiente sem variáveis do Python: versão, cada módulo da
+biblioteca padrão da Fuji, as 4 suítes nativas, os blocos das páginas da
+documentação, REPL, robô animado, ponte py. e código de saída.
+"""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parent.parent
+SUITES = ["tests/examples", "trilhas/engenharia/exemplos",
+          "trilhas/robotica/exemplos", "trilhas/criptografia/exemplos"]
+PAGINAS = ["docs/referencia.md", "docs/primeiros-passos.md"]
+PITON = re.compile(r"FujiOk|FujiErr|NoneType|Traceback|<fn _|Errno|_Expectation|\bNone\b")
+
+falhas: list[str] = []
+
+
+def conferir(ok: bool, nome: str, detalhe: str = "") -> None:
+    print(("ok     " if ok else "FALHOU ") + nome)
+    if not ok:
+        falhas.append(nome)
+        if detalhe:
+            print("       " + detalhe[:600].replace("\n", "\n       "))
+
+
+def ambiente() -> dict:
+    """Sem PYTHONPATH/PYTHONHOME etc. e com um PATH mínimo, sem o Python do runner."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
+    env["PATH"] = (os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32")
+                   if sys.platform == "win32" else "/usr/bin:/bin")
+    return env
+
+
+def rodar(exe: Path, *args, pasta: Path, entrada: str | None = None):
+    r = subprocess.run([str(exe), *args], cwd=pasta, env=ambiente(), capture_output=True,
+                       input=entrada.encode("utf-8") if entrada is not None else None, timeout=120)
+    return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
+
+
+def extrair(pacote: Path, destino: Path) -> Path:
+    shutil.unpack_archive(str(pacote), str(destino))
+    exe = destino / "fuji" / ("fuji.exe" if sys.platform == "win32" else "fuji")
+    if not exe.exists():
+        sys.exit(f"Executável não encontrado dentro do pacote: {exe}")
+    return exe
+
+
+def testar(exe: Path, tmp: Path) -> None:
+    with open(RAIZ / "pyproject.toml", "rb") as f:
+        versao = tomllib.load(f)["project"]["version"]
+    rc, out, err = rodar(exe, "--version", pasta=tmp)
+    conferir(rc == 0 and out.strip() == f"Fuji {versao}", f"--version = Fuji {versao}", out + err)
+
+    # cada módulo da biblioteca padrão precisa ter ido junto
+    for mod in sorted(p.stem for p in (RAIZ / "fuji" / "stdlib").glob("*.py") if p.stem != "__init__"):
+        arq = tmp / f"mod_{mod}.fj"
+        arq.write_text(f'import fuji.{mod}\nprint("ok")\n', encoding="utf-8")
+        rc, out, err = rodar(exe, arq.name, pasta=tmp)
+        conferir(rc == 0 and out.strip() == "ok", f"import fuji.{mod}", out + err)
+
+    for suite in SUITES:
+        rc, out, err = rodar(exe, "--test", pasta=RAIZ / suite)     # sem pasta = pasta atual
+        conferir(rc == 0 and " 0 falhas" in out, f"--test {suite}", out[-600:] + err)
+
+    for pagina in PAGINAS:
+        texto = (RAIZ / pagina).read_text(encoding="utf-8")
+        for tipo in ("fuji", "fuji-erro"):
+            for i, src in enumerate(re.findall(rf"```{tipo}\n(.*?)```", texto, flags=re.S)):
+                d = Path(tempfile.mkdtemp(dir=tmp))
+                (d / "bloco.fj").write_text(src, encoding="utf-8")
+                rc, out, err = rodar(exe, "bloco.fj", pasta=d)
+                if tipo == "fuji":
+                    linhas = [l.strip() for l in out.splitlines()
+                              if l.strip() and not l.strip().startswith("teste ")]
+                    esperado = [m.strip() for m in re.findall(r"//\s*→\s*(.*)$", src, flags=re.M)]
+                    ok = rc == 0 and linhas == esperado and not PITON.search(out + err)
+                else:
+                    esperado = re.search(r"//\s*erro:\s*(.*)$", src, flags=re.M).group(1).strip()
+                    ok = rc == 1 and "ERRO FUJI" in out + err and esperado in out + err
+                conferir(ok, f"{pagina} bloco {tipo} {i + 1}", f"esperado={esperado!r}\n{out}{err}")
+
+    rc, out, err = rodar(exe, "--repl", pasta=tmp, entrada="let x = 2 + 3\nprint(x)\nsair\n")
+    conferir(rc == 0 and "5" in out and "Até logo" in out, "REPL", out + err)
+
+    d = Path(tempfile.mkdtemp(dir=tmp))
+    rc, out, err = rodar(exe, str(RAIZ / "trilhas/robotica/exemplos/ir-ao-alvo.fj"), pasta=d)
+    conferir(rc == 0 and (d / "ir-ao-alvo.html").stat().st_size > 1000
+             if (d / "ir-ao-alvo.html").exists() else False, "robô: animar gera o HTML", out + err)
+
+    (tmp / "numpy.fj").write_text("import py.numpy as np\n", encoding="utf-8")
+    rc, out, err = rodar(exe, "numpy.fj", pasta=tmp)
+    conferir(rc == 1 and "biblioteca padrão do Python" in out + err and "pip install" not in out + err,
+             "py.numpy: erro claro, sem mandar usar pip", out + err)
+
+    (tmp / "pyjson.fj").write_text('import py.json as pj\nprint(pj.dumps([1, 2]))\n', encoding="utf-8")
+    rc, out, err = rodar(exe, "pyjson.fj", pasta=tmp)
+    conferir(rc == 0 and out.strip() == "[1, 2]", "py.json (biblioteca padrão do Python) funciona", out + err)
+
+    (tmp / "erro.fj").write_text("let a = 2 m + 3 s\n", encoding="utf-8")
+    rc, out, err = rodar(exe, "erro.fj", pasta=tmp)
+    conferir(rc == 1 and "ERRO FUJI" in out + err, "ERRO FUJI sai com código 1", out + err)
+
+
+def main() -> None:
+    if len(sys.argv) > 1:
+        pacote = Path(sys.argv[1])
+    else:
+        achados = sorted((RAIZ / "dist-release").glob("fuji-*"))
+        if len(achados) != 1:
+            sys.exit(f"Esperava 1 pacote em dist-release/, achei {len(achados)}.")
+        pacote = achados[0]
+    print(f"Pacote: {pacote.name}")
+    with tempfile.TemporaryDirectory() as base:
+        tmp = Path(base) / "pasta com espaço e ção"
+        tmp.mkdir()
+        exe = extrair(pacote, tmp / "instalado")
+        testar(exe, tmp)
+    print(f"\n{len(falhas)} falha(s)" + (": " + ", ".join(falhas) if falhas else ""))
+    sys.exit(1 if falhas else 0)
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    main()

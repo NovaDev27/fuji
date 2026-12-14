@@ -12,3 +12,8 @@ profile.stats
 # Animações geradas pelo fuji.robo (r.animar)
 /*.html
 trilhas/**/*.html
+
+# Executável gerado por empacotar/construir.py
+/build-release/
+/build/
+/dist-release/
