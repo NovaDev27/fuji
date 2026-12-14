@@ -87,11 +87,13 @@ def test_hash_arquivo_de_pasta_diz_que_e_pasta(tmp_path):
 
 
 def test_senha_guardada_tem_formato_e_iteracoes():
-    g = run('print(cripto.guardar_senha("abc"))')
+    # Senha com letras que não existem em hexadecimal: "abc" às vezes aparecia
+    # por acaso no sal ou no hash (só tem 0-9 e a-f) e o teste falhava (~2%).
+    g = run('print(cripto.guardar_senha("minha senha"))')
     alg, it, sal, h = g.split("$")
     assert alg == "pbkdf2_sha256" and int(it) >= 600_000
     assert len(sal) == 32 and len(h) == 64
-    assert "abc" not in g
+    assert "senha" not in g
 
 
 def test_senha_guardada_por_outro_sistema_com_mesmo_formato():
