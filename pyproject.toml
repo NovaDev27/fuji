@@ -1,5 +1,5 @@
 [build-system]
-requires      = ["setuptools>=68"]
+requires      = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,11 +7,16 @@ name        = "fuji-lang"
 version     = "0.2.1"
 description = "Fuji — The Universal Programming Language"
 readme      = "README.md"
-license     = { text = "Apache-2.0" }
+license     = "Apache-2.0"
 requires-python = ">=3.12"
 
 [project.scripts]
 fuji = "fuji.cli:main"
+
+# Só a pasta fuji/ é pacote. Sem isso o setuptools acha fuji/ e trilhas/
+# na raiz e se recusa a instalar ("Multiple top-level packages").
+[tool.setuptools.packages.find]
+include = ["fuji", "fuji.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

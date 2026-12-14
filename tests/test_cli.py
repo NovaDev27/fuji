@@ -67,3 +67,13 @@ def test_install_sh_instala_o_comando_e_confere():
     assert "pip install --quiet -e ." in s
     assert '"$FUJI_BIN" --version' in s
     assert "python main.py" not in s
+
+
+def test_pyproject_empacota_so_a_pasta_fuji():
+    # Sem isso o pip install -e . falha: o setuptools acha fuji/ e trilhas/
+    # na raiz e para com "Multiple top-level packages discovered".
+    import tomllib
+    d = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    achar = d["tool"]["setuptools"]["packages"]["find"]
+    assert achar["include"] == ["fuji", "fuji.*"]
+    assert d["project"]["scripts"]["fuji"] == "fuji.cli:main"
