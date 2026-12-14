@@ -19,10 +19,10 @@ fuji --test pasta                # roda os testes (arquivos *_tests.fj)
 fuji --check-types programa.fj   # confere as anotações de tipo antes de rodar
 ```
 
-O comando `fuji` aparece depois de instalar: precisa de Python 3.12+, e o passo a
-passo de cada sistema está em [Instalação no README](../README.md#instalação)
-(é `git clone`, depois `pip install -e .`). Sem instalar, de dentro da pasta da
-Fuji: `python main.py programa.fj`.
+O comando `fuji` aparece depois de instalar, e não precisa de Python: é um
+comando só, em [Instalação no README](../README.md#instalação). Quem tem o
+código da Fuji e Python 3.12+ também pode rodar, de dentro da pasta da Fuji,
+`python main.py programa.fj`.
 
 ## Valores e variáveis
 

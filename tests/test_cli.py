@@ -56,18 +56,50 @@ def test_uso_lista_o_version():
     assert "fuji --version" in r.stdout
 
 
-def test_install_ps1_instala_o_comando_e_confere():
-    s = (RAIZ / "install.ps1").read_text(encoding="utf-8")
+def test_install_dev_ps1_instala_o_comando_e_confere():
+    s = (RAIZ / "install-dev.ps1").read_text(encoding="utf-8")
     assert "pip install --quiet -e ." in s
     assert "fuji.exe" in s and "--version" in s
     assert "python main.py" not in s
 
 
-def test_install_sh_instala_o_comando_e_confere():
-    s = (RAIZ / "install.sh").read_text(encoding="utf-8")
+def test_install_dev_sh_instala_o_comando_e_confere():
+    s = (RAIZ / "install-dev.sh").read_text(encoding="utf-8")
     assert "pip install --quiet -e ." in s
     assert '"$FUJI_BIN" --version' in s
     assert "python main.py" not in s
+
+
+def test_install_ps1_sem_python_baixa_confere_e_nao_fecha_a_janela():
+    s = (RAIZ / "install.ps1").read_text(encoding="utf-8")
+    # O PowerShell 5 lê script sem BOM como ANSI: acento viraria lixo.
+    assert s.isascii()
+    assert "SHA256SUMS.txt" in s and "Get-FileHash" in s
+    assert "DoNotExpandEnvironmentNames" in s          # não estraga %VARIAVEIS% do PATH
+    assert "FUJI_DESINSTALAR" in s and "FUJI_VERSAO" in s
+    assert "pip install" not in s and "-m venv" not in s
+    # Com "irm | iex", um exit fecharia o PowerShell da pessoa: o único exit
+    # é o do fim, e só quando roda como arquivo.
+    linhas_exit = [l.strip() for l in s.splitlines() if l.strip().startswith("exit") or " exit " in l]
+    assert linhas_exit == ['if ($PSCommandPath -and -not $FujiOk) { exit 1 }']
+
+
+def test_install_sh_sem_python_baixa_confere_e_nao_repete_o_path():
+    s = (RAIZ / "install.sh").read_text(encoding="utf-8")
+    assert s.startswith("#!/bin/sh") and "\r\n" not in s
+    assert "SHA256SUMS.txt" in s and "sha256sum" in s and "shasum -a 256" in s
+    assert 'grep -q "$MARCA" "$RC"' in s                 # PATH idempotente
+    assert "FUJI_DESINSTALAR" in s and "FUJI_VERSAO" in s
+    assert "pip install" not in s and "-m venv" not in s
+    for arq in ("linux", "macos", "x64", "arm64"):
+        assert arq in s
+
+
+def test_ci_roda_os_dois_instaladores():
+    ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for passo in ("sh install-dev.sh", ".\\install-dev.ps1", "sh install.sh", ".\\install.ps1",
+                  "FUJI_DESINSTALAR"):
+        assert passo in ci, passo
 
 
 def test_pyproject_empacota_so_a_pasta_fuji():

@@ -40,19 +40,56 @@ jobs:
       - name: Run Trilha Criptografia tests
         run: python main.py --test trilhas/criptografia/exemplos
 
-      # Os scripts de instalação, do jeito que quem usa roda: criam o .venv,
-      # instalam o comando fuji e conferem com `fuji --version`.
-      - name: Instalador (Linux e macOS)
+      # Instalação com Python (para quem mexe no código): cria o .venv,
+      # instala o comando fuji e confere com `fuji --version`.
+      - name: Instalador com Python (Linux e macOS)
         if: runner.os != 'Windows'
         run: |
-          sh install.sh
+          sh install-dev.sh
           .venv/bin/fuji tests/examples/hello.fj
 
-      - name: Instalador (Windows PowerShell)
+      - name: Instalador com Python (Windows PowerShell)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          .\install.ps1
+          .\install-dev.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\.venv\Scripts\fuji.exe tests/examples/hello.fj
           if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # Instalação sem Python, do jeito que quem usa roda: baixa a release mais
+      # nova, confere o SHA-256, põe no PATH. Roda 2 vezes (a 2ª é "atualizar"
+      # e não pode repetir a linha do PATH), testa num terminal novo e desinstala.
+      - name: Instalador sem Python (Linux e macOS)
+        if: runner.os != 'Windows'
+        run: |
+          if [ "$(uname -s)" = Darwin ]; then CONCHA=/bin/zsh; RC=~/.zshrc; else CONCHA=/bin/bash; RC=~/.bashrc; fi
+          # PATH sem ~/.local/bin, para o instalador ter que mexer no arquivo do shell
+          env PATH=/usr/bin:/bin SHELL=$CONCHA sh install.sh
+          env PATH=/usr/bin:/bin SHELL=$CONCHA sh install.sh
+          test "$(grep -c 'adicionado pelo instalador da Fuji' "$RC")" = 1
+          ~/.local/bin/fuji tests/examples/hello.fj
+          env PATH=/usr/bin:/bin $CONCHA -ic 'cd tests/examples && fuji hello.fj'
+          FUJI_DESINSTALAR=1 sh install.sh
+          test ! -e ~/.local/bin/fuji
+          test ! -e ~/.local/share/fuji
+
+      - name: Instalador sem Python (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $pasta = Join-Path $env:LOCALAPPDATA "Programs\Fuji\fuji"
+          function Contar { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -eq $pasta }).Count }
+          .\install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((Contar) -ne 1) { Write-Host "A pasta aparece $(Contar) vezes no PATH do usuario"; exit 1 }
+          # Terminal novo: PATH lido do registro, como o Windows faz.
+          powershell -NoProfile -c "`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'); fuji tests/examples/hello.fj; exit `$LASTEXITCODE"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $env:FUJI_DESINSTALAR = "1"
+          .\install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((Contar) -ne 0) { Write-Host "A pasta ficou no PATH depois de desinstalar"; exit 1 }
+          if (Test-Path $pasta) { Write-Host "A pasta ficou depois de desinstalar"; exit 1 }

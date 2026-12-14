@@ -11,7 +11,7 @@ escrito depois de `// →`, que é o que aparece na tela.
 
 ## 0. Instalar e rodar
 
-Precisa de Python 3.12 ou mais novo. O passo a passo de cada sistema está em
+Não precisa de Python: é um comando só, copiado da
 [Instalação no README](../README.md#instalação). Depois de instalar, crie um
 arquivo `ola.fj` com esta linha:
 

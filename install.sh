@@ -1,104 +1,204 @@
 #!/bin/sh
 #
-# install.sh — Instalação da Fuji Language (Linux / macOS)
+# install.sh — instala a Fuji sem precisar de Python (Linux e macOS).
 #
-# Uso:  chmod +x install.sh && ./install.sh
+# Baixa o pacote da Fuji da página de releases do GitHub, confere o SHA-256,
+# extrai em ~/.local/share/fuji e cria o comando em ~/.local/bin/fuji.
+# Rodar de novo atualiza.
 #
+# Uso (uma linha, no terminal):
+#     curl -fsSL https://raw.githubusercontent.com/NovaDev27/fuji/master/install.sh | sh
+#
+# Opções, por variável de ambiente:
+#     FUJI_VERSAO=v0.3.0      instala essa versão (padrão: a última estável;
+#                             se ainda não houver estável, a pré-release mais nova)
+#     FUJI_DESTINO=/caminho   instala em outra pasta (o comando vai para FUJI_BIN)
+#     FUJI_BIN=/caminho       pasta do comando fuji (padrão: ~/.local/bin)
+#     FUJI_SEM_PATH=1         não mexe no arquivo de configuração do shell
+#     FUJI_DESINSTALAR=1      remove a Fuji e o comando
+#
+#     curl -fsSL .../install.sh | FUJI_VERSAO=v0.3.0 sh
+#
+# Quem mexe no código da Fuji (com Python): use o install-dev.sh.
 
-set -e
+set -eu
 
-FUJI_DIR="$(cd "$(dirname "$0")" && pwd)"
-cd "$FUJI_DIR"
+REPO="NovaDev27/fuji"
+DESTINO="${FUJI_DESTINO:-$HOME/.local/share/fuji}"
+BIN="${FUJI_BIN:-$HOME/.local/bin}"
+PASTA="$DESTINO/fuji"                 # o pacote traz a pasta fuji/ com o executável fuji dentro
+MARCA="# adicionado pelo instalador da Fuji"
 
-# ── 1. Encontrar o Python 3 ──────────────────────────────────────────────
-
-PYTHON=""
-
-if command -v python3 >/dev/null 2>&1; then
-    PYTHON="python3"
-elif command -v python >/dev/null 2>&1; then
-    PYTHON="python"
-else
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  Python 3 não encontrado no PATH."
-    echo "║  Instale o Python 3.12+ em:"
-    echo "║    https://python.org/downloads/"
-    echo "╚═══════════════════════════════════════════"
+erro() {
+    echo "" >&2
+    echo "╔══ ERRO FUJI ══════════════════════════════" >&2
+    for linha in "$@"; do echo "║  $linha" >&2; done
+    echo "╚═══════════════════════════════════════════" >&2
     exit 1
+}
+
+baixar() {   # baixar URL ARQUIVO   (ARQUIVO "-" = saída padrão)
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 3 -o "$2" "$1"
+    elif command -v wget >/dev/null 2>&1; then
+        wget -q -O "$2" "$1"
+    else
+        erro "Precisa do curl ou do wget para baixar a Fuji." \
+             "No Debian/Ubuntu/Raspberry Pi OS: sudo apt install curl"
+    fi
+}
+
+sha256() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | cut -d' ' -f1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | cut -d' ' -f1
+    else
+        erro "Não achei sha256sum nem shasum para conferir o download."
+    fi
+}
+
+arquivo_do_shell() {
+    case "$(basename "${SHELL:-sh}")" in
+        zsh)  echo "$HOME/.zshrc" ;;
+        bash) if [ "$(uname -s)" = "Darwin" ]; then echo "$HOME/.bash_profile"; else echo "$HOME/.bashrc"; fi ;;
+        *)    echo "$HOME/.profile" ;;
+    esac
+}
+
+# ── Desinstalar ──────────────────────────────────────────────────────────
+
+if [ "${FUJI_DESINSTALAR:-}" = "1" ]; then
+    rm -rf "$DESTINO"
+    if grep -q "$MARCA" "$BIN/fuji" 2>/dev/null; then rm -f "$BIN/fuji"; fi
+    echo "Fuji removida de $DESTINO e $BIN/fuji."
+    if [ "${FUJI_SEM_PATH:-}" != "1" ]; then
+        RC="$(arquivo_do_shell)"
+        if [ -f "$RC" ] && grep -q "$MARCA" "$RC"; then
+            echo "A linha do PATH ficou em $RC (marcada com \"$MARCA\"); pode apagar à mão se quiser."
+        fi
+    fi
+    exit 0
 fi
 
-# ── 2. Verificar versão (>= 3.12) ────────────────────────────────────────
+# ── 1. Qual pacote ───────────────────────────────────────────────────────
 
-RAW_VER="$($PYTHON --version 2>&1)"
-echo "$RAW_VER"
+case "$(uname -s)" in
+    Linux)  SISTEMA="linux" ;;
+    Darwin) SISTEMA="macos" ;;
+    *)      erro "Sistema $(uname -s) sem Fuji pronta." \
+                 "No Windows, use o install.ps1 (veja o README)." ;;
+esac
 
-MAJOR="$(echo "$RAW_VER" | sed -n 's/Python \([0-9]*\)\..*/\1/p')"
-MINOR="$(echo "$RAW_VER" | sed -n 's/Python [0-9]*\.\([0-9]*\).*/\1/p')"
+case "$(uname -m)" in
+    x86_64|amd64)  ARQ="x64" ;;
+    arm64|aarch64) ARQ="arm64" ;;
+    *) erro "Processador $(uname -m) sem Fuji pronta (só 64 bits: x64 e arm64)." \
+            "Raspberry Pi: precisa do Raspberry Pi OS de 64 bits." \
+            "Outra saída: a instalação com Python, no README." ;;
+esac
+SUFIXO="-$SISTEMA-$ARQ.tar.gz"
 
-if [ -z "$MAJOR" ] || [ "$MAJOR" -lt 3 ] || { [ "$MAJOR" -eq 3 ] && [ "$MINOR" -lt 12 ]; }; then
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  Versão do Python: $MAJOR.$MINOR"
-    echo "║  É necessário Python 3.12 ou superior."
-    echo "╚═══════════════════════════════════════════"
-    exit 1
+# ── 2. Qual versão ───────────────────────────────────────────────────────
+
+TAG="${FUJI_VERSAO:-}"
+if [ -z "$TAG" ]; then
+    # 1º: o endereço /releases/latest do site redireciona para a tag da última
+    # versão estável (não gasta o limite de 60 consultas por hora da API, que
+    # uma sala de aula inteira atrás do mesmo IP esgotaria).
+    if command -v curl >/dev/null 2>&1; then
+        FINAL="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest" 2>/dev/null || true)"
+        case "$FINAL" in */releases/tag/*) TAG="${FINAL##*/releases/tag/}" ;; esac
+    fi
+    if [ -z "$TAG" ]; then
+        # Sem versão estável ainda: pega a release mais nova (pode ser pré-release).
+        TAG="$(baixar "https://api.github.com/repos/$REPO/releases?per_page=10" - \
+               | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1 || true)"
+        [ -n "$TAG" ] && echo "  Ainda não há versão estável; instalando a pré-release $TAG."
+    fi
+fi
+[ -n "$TAG" ] || erro "Não deu para descobrir a versão no GitHub." \
+                      "Confira a internet e rode de novo."
+
+BASE="https://github.com/$REPO/releases/download/$TAG"
+TEMP="$(mktemp -d 2>/dev/null || mktemp -d -t fuji)"
+trap 'rm -rf "$TEMP"' EXIT
+
+# ── 3. Baixar e conferir o SHA-256 ───────────────────────────────────────
+
+echo "  → Baixando a Fuji $TAG..."
+baixar "$BASE/SHA256SUMS.txt" "$TEMP/SHA256SUMS.txt" \
+    || erro "Não achei a versão $TAG (ou ela não tem SHA256SUMS.txt)." \
+            "Versões publicadas: https://github.com/$REPO/releases"
+
+LINHA="$(grep -e "$SUFIXO\$" "$TEMP/SHA256SUMS.txt" | head -n 1 || true)"
+[ -n "$LINHA" ] || erro "A versão $TAG não tem pacote para $SISTEMA $ARQ."
+ESPERADO="$(echo "$LINHA" | cut -d' ' -f1)"
+NOME="$(echo "$LINHA" | sed 's/^[0-9a-fA-F]*[ *]*//')"
+
+baixar "$BASE/$NOME" "$TEMP/$NOME" \
+    || erro "O download de $NOME falhou." "Confira a internet e rode de novo."
+
+OBTIDO="$(sha256 "$TEMP/$NOME")"
+if [ "$OBTIDO" != "$ESPERADO" ]; then
+    erro "O arquivo baixado não bate com o SHA-256 publicado." \
+         "Esperado: $ESPERADO" \
+         "Obtido:   $OBTIDO" \
+         "Nada foi instalado. Tente de novo; se repetir, avise em" \
+         "  https://github.com/$REPO/issues"
+fi
+echo "  ✓ SHA-256 confere"
+
+# ── 4. Extrair e trocar a pasta ──────────────────────────────────────────
+
+mkdir -p "$TEMP/extraido"
+tar -xzf "$TEMP/$NOME" -C "$TEMP/extraido"
+[ -x "$TEMP/extraido/fuji/fuji" ] || erro "O pacote $NOME veio sem fuji/fuji." \
+                                         "Avise em https://github.com/$REPO/issues"
+mkdir -p "$DESTINO" "$BIN"
+rm -rf "$PASTA"
+mv "$TEMP/extraido/fuji" "$PASTA"
+# Um script que chama o executável (e não um link): o executável acha a
+# pasta _internal ao lado dele sem depender de como cada sistema segue links.
+if [ -e "$BIN/fuji" ] && ! grep -q "$MARCA" "$BIN/fuji" 2>/dev/null; then
+    erro "Já existe um $BIN/fuji que não foi este instalador que criou." \
+         "Apague ou renomeie esse arquivo e rode de novo."
+fi
+printf '#!/bin/sh\n%s\nexec "%s/fuji" "$@"\n' "$MARCA" "$PASTA" > "$BIN/fuji"
+chmod +x "$BIN/fuji"
+
+# ── 5. PATH ──────────────────────────────────────────────────────────────
+
+NO_PATH=1
+case ":$PATH:" in *":$BIN:"*) NO_PATH=0 ;; esac
+RC=""
+if [ "$NO_PATH" = "1" ] && [ "${FUJI_SEM_PATH:-}" != "1" ]; then
+    RC="$(arquivo_do_shell)"
+    if ! { [ -f "$RC" ] && grep -q "$MARCA" "$RC"; }; then
+        printf '\n%s\nexport PATH="%s:$PATH"\n' "$MARCA" "$BIN" >> "$RC"
+        echo "  ✓ $BIN colocada no PATH em $RC"
+    fi
 fi
 
-echo "  ✓ Python $MAJOR.$MINOR detectado"
+# ── 6. Conferir ──────────────────────────────────────────────────────────
 
-# ── 3. Ambiente virtual ──────────────────────────────────────────────────
-
-if [ -d ".venv" ]; then
-    echo "  ∼ Ambiente virtual .venv já existe, recriando..."
-    rm -rf .venv
-fi
-
-echo "  → Criando ambiente virtual..."
-$PYTHON -m venv .venv
-
-# ── 4. Instalar o comando fuji ───────────────────────────────────────────
-
-# Usa o Python de dentro do .venv pelo caminho, para não instalar no Python
-# do sistema por engano.
-VENV_PY="$FUJI_DIR/.venv/bin/python"
-FUJI_BIN="$FUJI_DIR/.venv/bin/fuji"
-
-echo "  → Instalando o comando fuji..."
-if ! "$VENV_PY" -m pip install --quiet -e .; then
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  Não deu para instalar o comando fuji."
-    echo "║  Confira a internet e rode o install.sh de novo."
-    echo "╚═══════════════════════════════════════════"
-    exit 1
-fi
-
-echo "  → Instalando o pytest (para quem mexe no código da Fuji)..."
-"$VENV_PY" -m pip install --quiet pytest pytest-cov
-
-# ── 5. Conferir ──────────────────────────────────────────────────────────
-
-if ! VERSAO="$("$FUJI_BIN" --version)"; then
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  O comando fuji foi instalado mas não respondeu."
-    echo "║  Reporte em https://github.com/NovaDev27/fuji/issues"
-    echo "╚═══════════════════════════════════════════"
-    exit 1
-fi
-
-# ── 6. Mensagem final ────────────────────────────────────────────────────
+VERSAO="$("$BIN/fuji" --version)" \
+    || erro "A Fuji foi instalada mas não respondeu." \
+            "Reporte em https://github.com/$REPO/issues"
 
 echo ""
 echo "╔════════════════════════════════════════════╗"
-echo "║     Fuji Language instalada com sucesso!   ║"
+echo "║            Fuji instalada!                 ║"
 echo "╚════════════════════════════════════════════╝"
 echo ""
-echo "  $VERSAO"
+echo "  $VERSAO  (em $PASTA)"
 echo ""
-echo "  Em cada terminal novo, ative o ambiente antes:"
-echo "    . .venv/bin/activate"
+if [ "$NO_PATH" = "1" ]; then
+    echo "  Abra um terminal NOVO (ou rode: export PATH=\"$BIN:\$PATH\") e rode:"
+else
+    echo "  Agora é só rodar:"
+fi
+echo "    fuji --repl"
 echo ""
-echo "  Depois é só rodar:"
-echo "    fuji tests/examples/hello.fj"
-echo ""
-echo "  Para testar o interpretador:"
-echo "    python -m pytest tests/ -v"
+echo "  Para atualizar, rode este instalador de novo."
 echo ""

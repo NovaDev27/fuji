@@ -44,47 +44,85 @@ O que cada trilha faz, o que não faz e os próximos passos: [`docs/objetivos.md
 
 ## Instalação
 
-**Requisito:** Python 3.12+ instalado no PATH.
+**Não precisa de Python.** Um comando baixa a Fuji pronta, confere o SHA-256 do
+arquivo e deixa o comando `fuji` funcionando no terminal. Não pede
+administrador.
 
-O resultado final é idêntico nos três sistemas operacionais: o comando `fuji`
-passa a funcionar no terminal.
+> Enquanto a 0.3.0 não sai, o instalador pega a versão de ensaio mais nova
+> (hoje a [0.3.0-rc1](https://github.com/NovaDev27/fuji/releases/tag/v0.3.0-rc1)).
 
-### Linux / macOS (terminal Unix)
+### Windows
 
-```bash
-git clone https://github.com/NovaDev27/fuji.git
-cd fuji
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -e .
-fuji tests/examples/hello.fj    # → Olá, Fuji!
-```
-
-### macOS sem Python 3 (via Homebrew)
-
-```bash
-brew install python@3.13
-git clone https://github.com/NovaDev27/fuji.git
-cd fuji
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -e .
-fuji tests/examples/hello.fj    # → Olá, Fuji!
-```
-
-> O macOS Monterey (12.3+) não inclui Python 3 de sistema. O Homebrew é a via
-> recomendada.
-
-### Windows (PowerShell)
+Abra o **PowerShell** (menu Iniciar, digite "PowerShell") e cole:
 
 ```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex"
+```
+
+Feche o PowerShell, abra de novo e confira com `fuji --version`. A Fuji fica
+em `%LOCALAPPDATA%\Programs\Fuji`.
+
+**Prefere não rodar script da internet?** Baixe o `fuji-...-windows-x64.zip` na
+[página de versões](https://github.com/NovaDev27/fuji/releases), extraia e use o
+`fuji.exe` de dentro da pasta `fuji`. Por esse caminho, o Windows pode mostrar
+"O Windows protegeu o computador", porque o executável ainda não tem
+assinatura digital: clique em **Mais informações** e depois em **Executar
+assim mesmo**. O arquivo baixado pelo comando de uma linha não recebe a marca
+de "veio da internet", e esse aviso normalmente não aparece.
+
+### macOS e Linux (inclusive Raspberry Pi)
+
+No terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/NovaDev27/fuji/master/install.sh | sh
+```
+
+Abra um terminal novo e confira com `fuji --version`. A Fuji fica em
+`~/.local/share/fuji` e o comando em `~/.local/bin/fuji`.
+
+- **Mac:** use o comando acima, e não o download pelo navegador. O macOS
+  bloqueia o arquivo baixado pelo navegador, porque a Fuji ainda não é
+  notarizada pela Apple; baixado pelo terminal, ele roda.
+- **Raspberry Pi:** precisa do Raspberry Pi OS de **64 bits**. No de 32 bits,
+  use a instalação com Python, logo abaixo.
+
+### Conferir o download na mão
+
+Cada versão publica um `SHA256SUMS.txt` com a impressão digital (SHA-256) de
+cada pacote, e o instalador confere antes de instalar. Isso garante que o
+arquivo **chegou inteiro e igual ao publicado** (integridade). Não prova quem
+publicou (autenticidade): para isso falta a assinatura digital, que ainda não
+existe.
+
+### Atualizar, escolher a versão e desinstalar
+
+| Quero... | Windows (PowerShell) | macOS e Linux |
+|---|---|---|
+| Atualizar | rodar o mesmo comando de novo | rodar o mesmo comando de novo |
+| Uma versão específica | `$env:FUJI_VERSAO = "v0.3.0-rc1"` e depois o comando de instalação | `curl -fsSL .../install.sh \| FUJI_VERSAO=v0.3.0-rc1 sh` |
+| Desinstalar | `$env:FUJI_DESINSTALAR = "1"` e depois o comando de instalação | `curl -fsSL .../install.sh \| FUJI_DESINSTALAR=1 sh` |
+
+No Windows, feche o PowerShell depois de usar `$env:FUJI_...`, para a opção
+não valer na próxima vez que você rodar o instalador.
+
+### Instalação com Python (para desenvolver)
+
+A Fuji sem Python traz só a biblioteca padrão do Python. Use esta instalação
+se você vai **mexer no código da Fuji** ou precisa de `py.numpy`,
+`py.pandas`, `fuji.ml` ou Postgres. Precisa de Python 3.12+ e do git.
+
+```bash
 git clone https://github.com/NovaDev27/fuji.git
 cd fuji
-python -m venv .venv
-.venv\Scripts\activate
-pip install -e .
-fuji tests/examples/hello.fj    # → Olá, Fuji!
+sh install-dev.sh               # Windows: .\install-dev.ps1
 ```
+
+O script cria o ambiente virtual `.venv` e instala o comando `fuji` e o
+pytest. Em cada terminal novo, ative o ambiente (`. .venv/bin/activate`, ou
+`.venv\Scripts\activate` no Windows). Para fazer na mão: `python -m venv .venv`,
+ative, e `pip install -e .`. No macOS sem Python 3, instale antes com
+`brew install python@3.13`.
 
 Após a instalação, os comandos a seguir ficam disponíveis:
 
@@ -97,8 +135,8 @@ Após a instalação, os comandos a seguir ficam disponíveis:
 | `fuji --test [<dir>]` | Roda os testes Fuji da pasta (sem pasta, a pasta atual) |
 | `fuji --check-types <arquivo.fj>` | Confere os tipos antes de rodar |
 | `fuji --version` | Mostra a versão instalada |
-| `python -m pytest tests/ -v` | Roda os testes do interpretador |
-| `python -m fuji` | Alternativa a `fuji` (idêntico) |
+| `python -m pytest tests/ -v` | Roda os testes do interpretador (instalação com Python) |
+| `python -m fuji` | Alternativa a `fuji` (instalação com Python) |
 
 > **Alternativa para desenvolvimento:** `python main.py` continua funcionando
 > como antes, sem necessidade de instalação — útil para contribuidores que
@@ -203,8 +241,11 @@ fuji/
 │   ├── spec.md
 │   └── objetivos.md           # As trilhas da Fuji e o que ela não faz
 ├── pyproject.toml              # Configuração do pacote Python
-├── install.sh                  # Script de instalação (Linux/macOS)
-├── install.ps1                 # Script de instalação (Windows)
+├── install.sh                  # Instala a Fuji sem Python (Linux/macOS)
+├── install.ps1                 # Instala a Fuji sem Python (Windows)
+├── install-dev.sh              # Instalação com Python, para desenvolver (Linux/macOS)
+├── install-dev.ps1             # Instalação com Python, para desenvolver (Windows)
+├── empacotar/                  # Gera a Fuji sem Python (PyInstaller) e testa o pacote
 ├── main.py                     # CLI legado (compatibilidade)
 └── README.md
 ```
