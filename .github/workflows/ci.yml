@@ -134,7 +134,7 @@ jobs:
             .\install.ps1
             if ($LASTEXITCODE -ne 0) { exit 1 }
           } finally {
-            Set-Content -NoNewline $hosts $original
+            [IO.File]::WriteAllText($hosts, $original)
             ipconfig /flushdns | Out-Null
           }
 
