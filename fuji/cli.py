@@ -35,12 +35,39 @@ BANNER = f"""
 """
 
 
+def _dica_arquivo_sumido(path_obj: Path) -> list[str]:
+    """O que dizer a quem roda `fuji ola.fj` e o arquivo não está ali.
+
+    Os dois tropeços mais comuns de quem começa: o Bloco de Notas salvou como
+    ola.fj.txt, ou o terminal está em outra pasta.
+    """
+    com_txt = path_obj.with_name(path_obj.name + ".txt")
+    if com_txt.is_file():
+        renomear = "ren" if sys.platform == "win32" else "mv"
+        return [
+            f"Achei '{com_txt.name}': o editor colocou .txt no fim do nome.",
+            f"Dica: renomeie com  {renomear} {com_txt.name} {path_obj.name}",
+        ]
+    pasta = path_obj.resolve().parent
+    try:
+        outros = sorted(p.name for p in pasta.glob("*.fj"))[:5]
+    except OSError:
+        outros = []
+    if outros:
+        return [f"Arquivos .fj nesta pasta: {', '.join(outros)}"]
+    return ["Dica: o terminal precisa estar na pasta do arquivo.",
+            "      Entre nela com  cd nome-da-pasta  e rode de novo."]
+
+
 def run_file(path: str, show_tokens: bool = False, show_ast: bool = False, check_types: bool = False):
     path_obj = Path(path)
 
     if not path_obj.exists():
         print(f"╔══ ERRO FUJI ════════════════════════════════════════════════════════════")
-        print(f"║  Arquivo nao encontrado: '{path}'")
+        print(f"║  Arquivo não encontrado: '{path}'")
+        print(f"║  Procurei em: {path_obj.resolve().parent}")
+        for linha in _dica_arquivo_sumido(path_obj):
+            print(f"║  {linha}")
         print(f"╚════════════════════════════════════════════════════════════════════════")
         return False
 

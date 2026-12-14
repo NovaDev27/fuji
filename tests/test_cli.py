@@ -149,7 +149,21 @@ def test_erro_de_sintaxe_sai_com_1(tmp_path):
 
 def test_arquivo_que_nao_existe_sai_com_1(tmp_path):
     r = _rodar_em(tmp_path, "nao_existe.fj")
-    assert r.returncode == 1 and "nao encontrado" in _texto(r)
+    assert r.returncode == 1 and "não encontrado" in _texto(r)
+    assert "Procurei em:" in _texto(r) and "cd nome-da-pasta" in _texto(r)
+
+
+def test_arquivo_salvo_com_txt_no_fim_ganha_dica_de_renomear(tmp_path):
+    # O Bloco de Notas salva "ola.fj" como "ola.fj.txt": o tropeço nº 1 de quem começa.
+    (tmp_path / "ola.fj.txt").write_text('print("oi")\n', encoding="utf-8")
+    t = _texto(_rodar_em(tmp_path, "ola.fj"))
+    assert "Achei 'ola.fj.txt'" in t and "ola.fj.txt ola.fj" in t
+
+
+def test_arquivo_errado_lista_os_fj_da_pasta(tmp_path):
+    (tmp_path / "outro.fj").write_text('print("oi")\n', encoding="utf-8")
+    t = _texto(_rodar_em(tmp_path, "ola.fj"))
+    assert "Arquivos .fj nesta pasta: outro.fj" in t
 
 
 def test_varios_arquivos_um_com_erro_roda_os_outros_e_sai_com_1(tmp_path):

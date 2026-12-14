@@ -11,19 +11,42 @@ escrito depois de `// →`, que é o que aparece na tela.
 
 ## 0. Instalar e rodar
 
-Não precisa de Python: é um comando só, copiado da
-[Instalação no README](../README.md#instalação). Depois de instalar, crie um
-arquivo `ola.fj` com esta linha:
+**Instalar.** Não precisa de Python: é um comando só, copiado da
+[Instalação no README](../README.md#instalação). Depois de instalar, **feche o
+terminal e abra outro**: o comando `fuji` só aparece no terminal novo.
+
+**Uma pasta para os seus programas.** No terminal novo, crie uma pasta e entre
+nela (o terminal sempre começa na sua pasta de usuário):
+
+```
+mkdir fuji-aulas
+cd fuji-aulas
+```
+
+**O primeiro programa.** Ainda no terminal, abra um arquivo `ola.fj` no editor:
+
+- **Windows:** `notepad ola.fj` e responda **Sim** quando ele perguntar se quer
+  criar o arquivo. Aberto assim, o Bloco de Notas salva com o nome certo; pelo
+  menu "Salvar como", ele costuma salvar `ola.fj.txt`, e a Fuji não acha.
+- **Mac e Linux:** `nano ola.fj`. Para salvar, Ctrl+O e Enter; para sair,
+  Ctrl+X. (No Mac, evite o TextEdit: ele troca as aspas `"` por aspas curvas, e
+  a Fuji não entende.)
+
+Escreva esta linha e salve:
 
 ```fuji
 print("Olá, Fuji")       // → Olá, Fuji
 ```
 
-e rode no terminal:
+Volte ao terminal e rode:
 
 ```
 fuji ola.fj
 ```
+
+Da próxima vez que abrir o terminal, entre na pasta de novo com
+`cd fuji-aulas` antes de rodar. Se a Fuji disser "Arquivo não encontrado", ela
+mostra em que pasta procurou e o que achou lá.
 
 O que vem depois de `//` é comentário: a Fuji ignora. Nesta página ele mostra
 o que o programa imprime.
