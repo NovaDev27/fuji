@@ -94,7 +94,7 @@ Após a instalação, os comandos a seguir ficam disponíveis:
 | `fuji --repl` | Modo interativo (REPL) |
 | `fuji --tokens <arquivo.fj>` | Mostra os tokens do arquivo |
 | `fuji --ast <arquivo.fj>` | Mostra a AST do arquivo |
-| `fuji --test [<dir>]` | Roda todos os testes Fuji |
+| `fuji --test [<dir>]` | Roda os testes Fuji da pasta (sem pasta, a pasta atual) |
 | `fuji --check-types <arquivo.fj>` | Confere os tipos antes de rodar |
 | `fuji --version` | Mostra a versão instalada |
 | `python -m pytest tests/ -v` | Roda os testes do interpretador |
@@ -245,9 +245,13 @@ Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
 | `conferir_senha` com texto guardado adulterado | `ERRO INTERNO` ou programa travado | erro em português, com teto de iterações |
 | `hash_arquivo` sem permissão de leitura | `ERRO INTERNO` com `PermissionError` | erro em português; pasta é avisada como pasta |
 | Quem nunca programou | sem porta de entrada | [Primeiros passos](docs/primeiros-passos.md) e [referência em uma página](docs/referencia.md) |
+| `fuji arquivo.fj` que dá ERRO FUJI | terminava com código 0, como se tivesse dado certo | termina com código 1 (script e CI percebem) |
+| `fuji --test` sem pasta | testava `tests/examples` do código-fonte | testa a pasta atual; pasta sem teste nenhum é erro |
+| `import py.x` que não está instalado | linha do Python em inglês | tudo em português, dizendo qual módulo falta |
 
 Código que passava o mesmo nome duas vezes e contava com o último valor agora
-para com erro: deixe um só.
+para com erro: deixe um só. Quem rodava `fuji --test` na raiz do repositório
+agora precisa dizer a pasta: `fuji --test tests/examples`.
 
 ## Roadmap
 

@@ -5,15 +5,20 @@ Uso: fuji <arquivo.fj>
      fuji --tokens <arquivo.fj>
      fuji --ast   <arquivo.fj>
      fuji --repl
-     fuji --test  [<diretório>]
+     fuji --test  [<diretório>]     (sem diretório: a pasta atual)
      fuji --version
+
+Sai com código 1 quando dá erro (ERRO FUJI ou teste que falhou), pra script e
+CI saberem que não deu certo.
 """
 
 import sys
 from pathlib import Path
 
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+# Saída sempre em UTF-8, também com a saída redirecionada (pipe, arquivo).
+for _fluxo in (sys.stdout, sys.stderr):
+    if hasattr(_fluxo, "reconfigure"):
+        _fluxo.reconfigure(encoding="utf-8", errors="replace")
 
 from fuji.lexer        import Lexer, LexerError
 from fuji.parser       import Parser, ParseError
@@ -59,7 +64,7 @@ def run_file(path: str, show_tokens: bool = False, show_ast: bool = False, check
         print(f"╚════════════════════════════════════════════════════════════════════════")
         return False
 
-    run_source(source, show_tokens, show_ast, check_types=check_types, filename=path)
+    return run_source(source, show_tokens, show_ast, check_types=check_types, filename=path)
 
 
 def run_source(source: str, show_tokens: bool = False,
@@ -184,10 +189,8 @@ def main():
         return
 
     if "--test" in args:
-        directory = None
         rest = [a for a in args if a != "--test"]
-        if rest and not rest[0].startswith("--"):
-            directory = rest[0]
+        directory = rest[0] if rest and not rest[0].startswith("--") else "."
         success = run_tests(directory)
         sys.exit(0 if success else 1)
 
@@ -202,18 +205,23 @@ def main():
         print("     fuji --tokens <arquivo.fj>")
         print("     fuji --ast    <arquivo.fj>")
         print("     fuji --check-types <arquivo.fj>")
-        print("     fuji --test   [<diretório>]")
+        print("     fuji --test   [<diretório>]   (sem diretório: a pasta atual)")
         print("     fuji --version")
         sys.exit(1)
 
+    tudo_certo = True
     for path in files:
         try:
-            run_file(path, show_tokens, show_ast, check_types)
+            if run_file(path, show_tokens, show_ast, check_types) is False:
+                tudo_certo = False
         except Exception as e:
+            tudo_certo = False
             print(f"\n╔══ ERRO INTERNO FUJI ════════════════════════════════════════════════════")
             print(f"║  {type(e).__name__}: {e}")
             print(f"║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues")
             print(f"╚════════════════════════════════════════════════════════════════════════")
+    if not tudo_certo:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

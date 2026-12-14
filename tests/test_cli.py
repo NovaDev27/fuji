@@ -1,5 +1,6 @@
 """
-tests/test_cli.py — `fuji --version` e os scripts de instalação.
+tests/test_cli.py — `fuji --version`, os scripts de instalação, o código de
+saída, o `--test` sem pasta e a dica do `py.` no fuji.exe.
 
 O instalador usa `fuji --version` para conferir se deu certo, então a versão
 precisa responder e bater com a do pacote. Os scripts precisam instalar o
@@ -77,3 +78,104 @@ def test_pyproject_empacota_so_a_pasta_fuji():
     achar = d["tool"]["setuptools"]["packages"]["find"]
     assert achar["include"] == ["fuji", "fuji.*"]
     assert d["project"]["scripts"]["fuji"] == "fuji.cli:main"
+
+
+# ── código de saída, --test sem pasta, stderr em UTF-8, dica do py. ──────────
+# Achados da prova de conceito do fuji.exe (13/12/2026).
+
+def _rodar_em(pasta, *args):
+    """Roda `fuji` na pasta dada, SEM forçar UTF-8 por variável de ambiente
+    (do jeito que quem usa roda), e devolve a saída em bytes."""
+    env = {k: v for k, v in os.environ.items()
+           if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    env["PYTHONPATH"] = str(RAIZ)
+    return subprocess.run([sys.executable, "-m", "fuji", *args],
+                          cwd=pasta, capture_output=True, env=env)
+
+
+def _texto(r):
+    return (r.stdout + r.stderr).decode("utf-8")   # estrito: acento quebrado falha
+
+
+def test_programa_certo_sai_com_0(tmp_path):
+    (tmp_path / "ok.fj").write_text('print("oi")\n', encoding="utf-8")
+    r = _rodar_em(tmp_path, "ok.fj")
+    assert r.returncode == 0 and _texto(r).strip() == "oi"
+
+
+def test_erro_de_execucao_sai_com_1(tmp_path):
+    (tmp_path / "e.fj").write_text("let a = 2 m + 3 s\n", encoding="utf-8")
+    r = _rodar_em(tmp_path, "e.fj")
+    assert r.returncode == 1
+    assert "ERRO FUJI" in _texto(r) and "Não dá pra somar" in _texto(r)
+
+
+def test_erro_de_sintaxe_sai_com_1(tmp_path):
+    (tmp_path / "s.fj").write_text("print(1 +)\n", encoding="utf-8")
+    assert _rodar_em(tmp_path, "s.fj").returncode == 1
+
+
+def test_arquivo_que_nao_existe_sai_com_1(tmp_path):
+    r = _rodar_em(tmp_path, "nao_existe.fj")
+    assert r.returncode == 1 and "nao encontrado" in _texto(r)
+
+
+def test_varios_arquivos_um_com_erro_roda_os_outros_e_sai_com_1(tmp_path):
+    (tmp_path / "a.fj").write_text("let x = 1 +\n", encoding="utf-8")
+    (tmp_path / "b.fj").write_text('print("b rodou")\n', encoding="utf-8")
+    r = _rodar_em(tmp_path, "a.fj", "b.fj")
+    assert r.returncode == 1 and "b rodou" in _texto(r)
+
+
+def test_test_sem_pasta_usa_a_pasta_atual(tmp_path):
+    (tmp_path / "conta_tests.fj").write_text(
+        'test "soma" {\n    esperar(1 + 1).ser(2)\n}\n', encoding="utf-8")
+    r = _rodar_em(tmp_path, "--test")
+    assert r.returncode == 0
+    assert "1 suites, 1 casos, 0 falhas" in _texto(r)
+
+
+def test_test_em_pasta_sem_teste_e_erro(tmp_path):
+    (tmp_path / "ola.fj").write_text('print("oi")\n', encoding="utf-8")
+    r = _rodar_em(tmp_path, "--test")
+    assert r.returncode == 1
+    assert "Nenhum teste encontrado" in _texto(r)
+
+
+def test_erro_do_test_sai_em_utf8_com_saida_redirecionada(tmp_path):
+    # O erro que derruba a suíte vai pro stderr; antes saía como ╔ e
+    # acento quebrado quando a saída não era o terminal.
+    (tmp_path / "x_tests.fj").write_text(
+        'import fuji.nao_existe\ntest "t" {\n    esperar(1).ser(1)\n}\n',
+        encoding="utf-8")
+    r = _rodar_em(tmp_path, "--test", ".")
+    assert r.returncode == 1
+    erro = r.stderr.decode("utf-8")
+    assert "╔══ ERRO FUJI" in erro and "Módulo 'fuji.nao_existe' não encontrado" in erro
+    assert "\\u2554" not in erro
+
+
+def _erro_py_import(monkeypatch, congelado):
+    from fuji.bridges import python_bridge
+    if congelado:
+        monkeypatch.setattr(sys, "frozen", True, raising=False)
+    else:
+        monkeypatch.delattr(sys, "frozen", raising=False)
+    try:
+        python_bridge.import_py_module("modulo_que_nao_existe_xyz")
+    except RuntimeError as e:
+        return str(e)
+    raise AssertionError("devia ter dado erro")
+
+
+def test_py_import_que_falta_fala_portugues_e_manda_instalar(monkeypatch):
+    msg = _erro_py_import(monkeypatch, congelado=False)
+    assert "Módulo Python 'modulo_que_nao_existe_xyz' não encontrado" in msg
+    assert "pip install modulo_que_nao_existe_xyz" in msg
+    assert "No module named" not in msg
+
+
+def test_py_import_no_fuji_exe_nao_manda_usar_pip(monkeypatch):
+    msg = _erro_py_import(monkeypatch, congelado=True)
+    assert "fuji.exe traz só a biblioteca padrão" in msg
+    assert "pip install" not in msg and "No module named" not in msg

@@ -11,7 +11,6 @@ from fuji.parser import Parser, ParseError
 from fuji.interpreter import Interpreter, FujiOutput
 from fuji.ast import TestBlock
 
-EXAMPLES_DIR = Path(__file__).resolve().parent.parent / "tests" / "examples"
 
 
 def _count_tests(node) -> int:
@@ -31,13 +30,13 @@ def _count_tests(node) -> int:
 
 
 def run_tests(directory: str | Path | None = None) -> bool:
-    if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    """Roda os blocos `test` dos arquivos .fj da pasta (sem pasta: a atual).
+    Devolve False se algum teste falhou ou se a pasta não tem teste nenhum."""
+    for fluxo in (sys.stdout, sys.stderr):
+        if hasattr(fluxo, "reconfigure"):
+            fluxo.reconfigure(encoding="utf-8", errors="replace")
 
-    if directory is None:
-        directory = EXAMPLES_DIR
-    else:
-        directory = Path(directory)
+    directory = Path(directory) if directory is not None else Path.cwd()
 
     if not directory.is_dir():
         print(f"\n╔══ ERRO FUJI ══════════════════════════════")
@@ -88,6 +87,14 @@ def run_tests(directory: str | Path | None = None) -> bool:
 
         falhas = sum(1 for r in interp.test_results if not r)
         total_falhas += falhas
+
+    if total_suites == 0 and total_falhas == 0:
+        print(f"\n╔══ ERRO FUJI ══════════════════════════════")
+        print(f"║  Nenhum teste encontrado em '{directory}'.")
+        print(f"║  Dica: escreva blocos test \"nome\" {{ ... }} num arquivo .fj")
+        print(f"║  e rode fuji --test <pasta-dos-testes>.")
+        print(f"╚═══════════════════════════════════════════")
+        return False
 
     print(f"\n{total_suites} suites, {total_casos} casos, {total_falhas} falhas")
     return total_falhas == 0

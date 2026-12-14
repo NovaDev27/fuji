@@ -280,7 +280,7 @@ Se der para escolher, prefira `Result`: quem chama vê que pode falhar.
 
 ## Testes
 
-Teste mora no próprio arquivo ou em `*_tests.fj`, e roda com `fuji --test`.
+Teste mora no próprio arquivo ou em `*_tests.fj`, e roda com `fuji --test pasta` (sem pasta, a pasta atual).
 
 ```fuji
 fn velocidade_media(d, t) {

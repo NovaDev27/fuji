@@ -15,6 +15,7 @@ Uso no interpretador:
 """
 
 import importlib
+import sys
 
 
 # ── Lazy imports (evita circular: interpreter → bridge → interpreter) ───────
@@ -41,13 +42,28 @@ def import_py_module(name: str):
     try:
         return importlib.import_module(name)
     except ImportError as e:
-        raise RuntimeError(
-            f"\n╔══ ERRO FUJI — Bridge Python ════════════════\n"
-            f"║  Módulo Python '{name}' não encontrado.\n"
-            f"║  {e}\n"
-            f"║  Dica: instale com 'pip install {name.split('.')[0]}'.\n"
-            f"╚═══════════════════════════════════════════════"
-        ) from e
+        raise RuntimeError(_erro_import(name, e)) from e
+
+
+def _erro_import(name: str, e: ImportError) -> str:
+    """Mensagem em português para `import py.x` que não deu certo."""
+    falta = getattr(e, "name", None) or name
+    linhas = [f"Módulo Python '{name}' não encontrado."]
+    if not isinstance(e, ModuleNotFoundError):
+        linhas = [f"Módulo Python '{name}' existe, mas não carregou: {e}"]
+    elif falta.split(".")[0] != name.split(".")[0]:
+        linhas.append(f"Ele precisa do módulo '{falta}', que não está instalado.")
+    if getattr(sys, "frozen", False):
+        # fuji.exe (PyInstaller): só vem a biblioteca padrão do Python e não há pip.
+        linhas.append("O fuji.exe traz só a biblioteca padrão do Python.")
+        linhas.append("Dica: para usar bibliotecas como numpy ou pandas, instale a Fuji")
+        linhas.append("com Python (README, seção Instalação) e rode de lá.")
+    else:
+        linhas.append(f"Dica: instale com 'pip install {falta.split('.')[0]}'.")
+    corpo = "".join(f"║  {l}\n" for l in linhas)
+    return (f"\n╔══ ERRO FUJI — Bridge Python ════════════════\n"
+            f"{corpo}"
+            f"╚═══════════════════════════════════════════════")
 
 
 def build_py_module_tree(path: list[str]):
