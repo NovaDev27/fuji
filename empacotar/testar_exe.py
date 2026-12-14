@@ -111,6 +111,17 @@ def testar(exe: Path, tmp: Path) -> None:
     rc, out, err = rodar(exe, "erro.fj", pasta=tmp)
     conferir(rc == 1 and "ERRO FUJI" in out + err, "ERRO FUJI sai com código 1", out + err)
 
+    # Como os editores do Windows salvam: com BOM, em UTF-16 (echo > do PowerShell 5.1) e em ANSI.
+    for nome, codif in (("bom", "utf-8-sig"), ("utf16", "utf-16"), ("ansi", "cp1252")):
+        (tmp / f"ola_{nome}.fj").write_bytes('print("Olá, Fuji")\r\n'.encode(codif))
+        rc, out, err = rodar(exe, f"ola_{nome}.fj", pasta=tmp)
+        conferir(rc == 0 and "Olá, Fuji" in out, f"ola.fj salvo em {codif} roda", out + err)
+
+    vazia = tmp / "pasta-vazia"
+    vazia.mkdir()
+    rc, out, err = rodar(exe, "ola.fj", pasta=vazia)
+    conferir(rc == 1 and "Procurei em:" in out + err, "arquivo sumido mostra onde procurou", out + err)
+
 
 def main() -> None:
     if len(sys.argv) > 1:

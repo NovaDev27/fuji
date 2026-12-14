@@ -93,3 +93,25 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           if ((Contar) -ne 0) { Write-Host "A pasta ficou no PATH depois de desinstalar"; exit 1 }
           if (Test-Path $pasta) { Write-Host "A pasta ficou depois de desinstalar"; exit 1 }
+
+      - name: Instalador colado direto (Windows, politica padrao Restricted)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          # Como o aluno faz pelo README: "irm ... | iex" colado direto numa janela
+          # com a politica padrao do Windows. O arquivo deste commit entra no lugar
+          # do download do master. Na mesma janela, sem abrir outra, o fuji tem que
+          # funcionar depois de instalar e sumir depois de desinstalar.
+          $roteiro = @'
+          "politica: " + (Get-ExecutionPolicy)
+          Get-Content -Raw .\install.ps1 | iex
+          fuji tests/examples/hello.fj
+          if ($LASTEXITCODE -ne 0) { "FALHOU: fuji nao rodou na mesma janela" }
+          $env:FUJI_DESINSTALAR = "1"
+          Get-Content -Raw .\install.ps1 | iex
+          if (Get-Command fuji -ErrorAction SilentlyContinue) { "FALHOU: fuji ficou no PATH da janela" }
+          "JANELA VIVA"
+          '@
+          $saida = $roteiro | powershell -NoProfile -ExecutionPolicy Restricted -Command - 2>&1 | Out-String
+          Write-Host $saida
+          if ($saida -match "FALHOU" -or $saida -notmatch "JANELA VIVA" -or $saida -notmatch "Fuji instalada") { exit 1 }

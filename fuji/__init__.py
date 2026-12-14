@@ -8,6 +8,6 @@ from .interpreter import Interpreter
 from .token       import Token, TokenType
 from .type_checker import TypeChecker
 
-__version__ = "0.3.0rc1"
+__version__ = "0.3.0rc2"
 __all__ = ["Lexer", "Parser", "Interpreter", "LexerError", "ParseError",
            "Token", "TokenType", "TypeChecker"]

@@ -24,6 +24,7 @@ from fuji.lexer        import Lexer, LexerError
 from fuji.parser       import Parser, ParseError
 from fuji.interpreter  import Interpreter
 from fuji.test_runner  import run_tests
+from fuji.fonte        import ler_fonte
 from fuji              import __version__
 
 BANNER = f"""
@@ -83,7 +84,7 @@ def run_file(path: str, show_tokens: bool = False, show_ast: bool = False, check
         print(f"╚════════════════════════════════════════════════════════════════════════")
 
     try:
-        source = path_obj.read_text(encoding="utf-8")
+        source = ler_fonte(path_obj)
     except Exception as e:
         print(f"╔══ ERRO FUJI ════════════════════════════════════════════════════════════")
         print(f"║  Erro ao ler arquivo '{path}':")

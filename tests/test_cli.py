@@ -82,6 +82,22 @@ def test_install_ps1_sem_python_baixa_confere_e_nao_fecha_a_janela():
     # é o do fim, e só quando roda como arquivo.
     linhas_exit = [l.strip() for l in s.splitlines() if l.strip().startswith("exit") or " exit " in l]
     assert linhas_exit == ['if ($PSCommandPath -and -not $FujiOk) { exit 1 }']
+    # Rodando na própria janela, o fuji já funciona nela e some dela ao desinstalar.
+    assert s.count("$env:Path = ") == 2
+    assert "fuji --repl" not in s
+
+
+def test_readme_manda_colar_irm_iex_direto_no_windows():
+    # "powershell -ExecutionPolicy Bypass -c ..." deu erro de parse num
+    # Windows 11 real (simulado de 14/12/2026); colado direto funcionou,
+    # inclusive com a política padrão Restricted.
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    linha = "irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex"
+    assert f"```powershell\n{linha}\n```" in readme
+    assert "-ExecutionPolicy Bypass -c" not in readme
+    ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert "Get-Content -Raw .\\install.ps1 | iex" in ci
+    assert "-ExecutionPolicy Restricted" in ci
 
 
 def test_install_sh_sem_python_baixa_confere_e_nao_repete_o_path():
@@ -164,6 +180,34 @@ def test_arquivo_errado_lista_os_fj_da_pasta(tmp_path):
     (tmp_path / "outro.fj").write_text('print("oi")\n', encoding="utf-8")
     t = _texto(_rodar_em(tmp_path, "ola.fj"))
     assert "Arquivos .fj nesta pasta: outro.fj" in t
+
+
+LINHA_OLA = 'print("Olá, Fuji")\r\n'
+
+
+def test_ola_fj_salvo_em_qualquer_codificacao_do_windows_roda(tmp_path):
+    # Simulado de 14/12/2026: com BOM a Fuji via um caractere invisível na
+    # coluna 1; em ANSI e UTF-16 (o "echo > ola.fj" do PowerShell 5.1) saía
+    # um UnicodeDecodeError do Python, em inglês.
+    jeitos = {
+        "utf8_sem_bom": LINHA_OLA.encode("utf-8"),
+        "utf8_com_bom": LINHA_OLA.encode("utf-8-sig"),
+        "ansi_1252": LINHA_OLA.encode("cp1252"),
+        "utf16_echo_do_powershell": LINHA_OLA.encode("utf-16"),   # com BOM, little endian
+        "utf16_big_endian": b"\xfe\xff" + LINHA_OLA.encode("utf-16-be"),
+    }
+    for nome, dados in jeitos.items():
+        (tmp_path / f"{nome}.fj").write_bytes(dados)
+        r = _rodar_em(tmp_path, f"{nome}.fj")
+        assert r.returncode == 0, (nome, _texto(r))
+        assert "Olá, Fuji" in _texto(r), (nome, _texto(r))
+
+
+def test_test_runner_le_arquivo_com_bom(tmp_path):
+    (tmp_path / "conta_test.fj").write_bytes(
+        'test "soma" {\r\n    esperar(1 + 1).ser(2)\r\n}\r\n'.encode("utf-8-sig"))
+    r = _rodar_em(tmp_path, "--test", ".")
+    assert r.returncode == 0, _texto(r)
 
 
 def test_varios_arquivos_um_com_erro_roda_os_outros_e_sai_com_1(tmp_path):

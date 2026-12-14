@@ -6,8 +6,14 @@
     extrai em %LOCALAPPDATA%\Programs\Fuji e coloca essa pasta no PATH do
     usuario (sem pedir administrador). Rodar de novo atualiza.
 
-    Uso (uma linha, num PowerShell):
-        powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex"
+    Uso (uma linha, colada direto no PowerShell):
+        irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex
+
+    Colado direto (sem "powershell -c" em volta) o script roda na propria
+    janela: o "fuji" ja funciona nela, e a politica de execucao padrao
+    (Restricted) nao atrapalha, porque nada e rodado como arquivo .ps1.
+    A forma "powershell -ExecutionPolicy Bypass -c ..." falhou com erro de
+    parse num Windows 11 real (14/12/2026) e saiu do README.
 
     Opcoes, por variavel de ambiente (antes do comando acima):
         $env:FUJI_VERSAO = "v0.3.0"   instala essa versao (padrao: a ultima estavel;
@@ -82,6 +88,7 @@ function Install-Fuji {
         if ($env:FUJI_SEM_PATH -ne "1") {
             $partes = @((Get-PathUsuario) -split ";" | Where-Object { $_ -and -not (Test-MesmaPasta $_ $Pasta) })
             Set-PathUsuario ($partes -join ";")
+            $env:Path = (@($env:Path -split ";" | Where-Object { $_ -and -not (Test-MesmaPasta $_ $Pasta) })) -join ";"
         }
         Write-Host "Fuji removida de $Destino."
         return $true
@@ -229,8 +236,9 @@ function Install-Fuji {
     Write-Host ""
     Write-Host "  $Versao  (em $Pasta)"
     Write-Host ""
-    Write-Host "  Abra um terminal NOVO e rode:"
-    Write-Host "    fuji --repl"
+    Write-Host "  Confira nesta mesma janela:"
+    Write-Host "    fuji --version"
+    Write-Host "  Se o PowerShell disser que nao conhece 'fuji', feche e abra de novo."
     Write-Host ""
     Write-Host "  Para atualizar, rode este instalador de novo."
     Write-Host ""

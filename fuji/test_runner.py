@@ -10,6 +10,7 @@ from fuji.lexer import Lexer, LexerError
 from fuji.parser import Parser, ParseError
 from fuji.interpreter import Interpreter, FujiOutput
 from fuji.ast import TestBlock
+from fuji.fonte import ler_fonte
 
 
 
@@ -52,7 +53,7 @@ def run_tests(directory: str | Path | None = None) -> bool:
 
     for path in files:
         try:
-            source = path.read_text(encoding="utf-8")
+            source = ler_fonte(path)
         except FileNotFoundError:
             print(f"  ARQUIVO NAO ENCONTRADO: {path}")
             continue

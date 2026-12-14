@@ -49,18 +49,19 @@ arquivo e deixa o comando `fuji` funcionando no terminal. Não pede
 administrador.
 
 > Enquanto a 0.3.0 não sai, o instalador pega a versão de ensaio mais nova
-> (hoje a [0.3.0-rc1](https://github.com/NovaDev27/fuji/releases/tag/v0.3.0-rc1)).
+> (hoje a [0.3.0-rc2](https://github.com/NovaDev27/fuji/releases/tag/v0.3.0-rc2)).
 
 ### Windows
 
 Abra o **PowerShell** (menu Iniciar, digite "PowerShell") e cole:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex"
+irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex
 ```
 
-Feche o PowerShell, abra de novo e confira com `fuji --version`. A Fuji fica
-em `%LOCALAPPDATA%\Programs\Fuji`.
+Na mesma janela, confira com `fuji --version`. Se o PowerShell disser que não
+conhece `fuji`, feche e abra de novo. A Fuji fica em
+`%LOCALAPPDATA%\Programs\Fuji`.
 
 **Prefere não rodar script da internet?** Baixe o `fuji-...-windows-x64.zip` na
 [página de versões](https://github.com/NovaDev27/fuji/releases), extraia e use o
