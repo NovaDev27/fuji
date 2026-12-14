@@ -905,6 +905,14 @@ class Parser:
                 "A Fuji não tem '**'. Pra potência use fuji.math.pow(base, expoente).\n"
                 "║  Exemplo: import fuji.math  e depois  fuji.math.pow(2, 3)  // 8",
                 tok.line, tok.col)
+        antes, depois = self.tokens[self.pos - 1] if self.pos else tok, self._peek()
+        if (tok.type == TokenType.COMMA and antes.type == TokenType.INT
+                and depois.type == TokenType.INT and depois.line == tok.line
+                and antes.col + len(antes.value) == tok.col and tok.col + 1 == depois.col):
+            raise ParseError(
+                f"Número com vírgula: na Fuji o decimal é com ponto.\n"
+                f"║  Dica: escreva {antes.value}.{depois.value} em vez de {antes.value},{depois.value}",
+                tok.line, tok.col)
         raise ParseError(
             f"Não esperava {_legivel(tok)} aqui: isso não começa um valor.\n"
             f"║  Dica: confira se não sobrou ou faltou algo antes, na mesma linha.",

@@ -4,6 +4,7 @@ Fase 3: executa a AST diretamente (tree-walk interpreter).
 """
 
 import asyncio
+import difflib
 import inspect
 import types
 import re
@@ -211,6 +212,42 @@ def _erro_fuji(titulo: str, *linhas: str) -> RuntimeError:
     )
 
 
+def _erro_nome_indefinido(name: str, env: "Environment", chamada: bool = False) -> RuntimeError:
+    # Quem está começando erra o nome (Print, velocidde) ou esquece as aspas
+    # do texto (print(Ola)). A dica tenta adivinhar qual dos dois foi.
+    nomes: set[str] = set()
+    e = env
+    while e is not None:
+        nomes.update(e._vars)
+        e = e.parent
+    mesmo = sorted(n for n in nomes if n.lower() == name.lower())
+    if mesmo:
+        dica = (f"Dica: você quis dizer '{mesmo[0]}'? A Fuji diferencia maiúscula de minúscula.",)
+    else:
+        parecido = difflib.get_close_matches(name, sorted(nomes), n=1, cutoff=0.75)
+        if parecido:
+            dica = (f"Dica: você quis dizer '{parecido[0]}'?",)
+        elif chamada:
+            dica = (f"Dica: se a função é sua, crie antes com  fn {name}(...) {{ ... }}",
+                    "      Se vem de uma biblioteca, confira o import no começo do arquivo.")
+        else:
+            dica = (f'Dica: se é texto, ponha entre aspas: "{name}".',
+                    f"      Se é uma variável, crie antes com  let {name} = ...")
+    return _erro_fuji("Runtime", f"'{name}' não existe aqui: nenhuma variável ou função tem esse nome.", *dica)
+
+
+def _com_linha(e: RuntimeError) -> RuntimeError:
+    """Põe a linha do programa na caixa de um erro de execução que não tem."""
+    msg = str(e)
+    linha = getattr(e, "linha_fuji", 0)
+    partes = msg.rstrip().rsplit("\n", 1)
+    if not linha or "Linha " in msg or len(partes) < 2 or not partes[1].startswith("╚"):
+        return e
+    novo = RuntimeError(f"{partes[0]}\n║  Linha {linha}\n╚═══════════════════════════════════════════")
+    novo.linha_fuji = linha
+    return novo
+
+
 # ── Sinais de controle ────────────────────────────────────────────────────────
 
 class ReturnSignal(Exception):
@@ -237,17 +274,12 @@ class Environment:
         self._vars: dict[str, tuple] = {}
         self.parent = parent
 
-    def get(self, name: str) -> object:
+    def get(self, name: str, chamada: bool = False) -> object:
         if name in self._vars:
             return self._vars[name][0]
         if self.parent:
-            return self.parent.get(name)
-        raise RuntimeError(
-            f"\n╔══ ERRO FUJI — Runtime ════════════════════\n"
-            f"║  Variável '{name}' não foi definida.\n"
-            f"║  Dica: declare com 'let {name} = ...' antes de usar.\n"
-            f"╚═══════════════════════════════════════"
-        )
+            return self.parent.get(name, chamada)
+        raise _erro_nome_indefinido(name, self, chamada)
 
     def set(self, name: str, value: object, mutable: bool = True):
         self._vars[name] = (value, mutable)
@@ -260,7 +292,7 @@ class Environment:
                     f"\n╔══ ERRO FUJI — Runtime ════════════════════\n"
                     f"║  Variável '{name}' é imutável (declarada com 'let imut').\n"
                     f"║  Dica: remova 'imut' da declaração se quiser modificar.\n"
-                    f"╚═══════════════════════════════════════"
+                    f"╚═══════════════════════════════════════════"
                 )
             self._vars[name] = (value, mutable)
         elif self.parent:
@@ -270,7 +302,7 @@ class Environment:
                 f"\n╔══ ERRO FUJI — Runtime ════════════════════\n"
                 f"║  Variável '{name}' não definida para atribuição.\n"
                 f"║  Dica: declare com 'let {name} = ...' antes de modificar.\n"
-                f"╚═══════════════════════════════════════"
+                f"╚═══════════════════════════════════════════"
             )
 
 
@@ -340,8 +372,8 @@ class Interpreter:
                 self._exec(stmt, self.globals)
         except (ReturnSignal, BreakSignal, ContinueSignal, ResultPropagateSignal):
             raise
-        except RuntimeError:
-            raise
+        except RuntimeError as e:
+            raise _com_linha(e) from None
         except Exception as e:
             raise self._internal_error(e)
 
@@ -354,7 +386,13 @@ class Interpreter:
             if handler is None:
                 raise NotImplementedError(f"Nó não suportado: {cls.__name__}")
             self._exec_cache[cls] = handler
-        return handler(node, env)
+        try:
+            return handler(node, env)
+        except RuntimeError as e:
+            # A instrução mais de dentro marca a linha; as de fora não mexem.
+            if not getattr(e, "linha_fuji", 0) and getattr(node, "line", 0):
+                e.linha_fuji = node.line
+            raise
 
     def _exec_Program(self, node: Program, env: Environment):
         for stmt in node.body:
@@ -848,7 +886,10 @@ class Interpreter:
         return left
 
     def _eval_CallExpression(self, n: CallExpression, env: Environment):
-        callee = self._eval(n.callee, env)
+        if type(n.callee) is Identifier:
+            callee = env.get(n.callee.name, chamada=True)
+        else:
+            callee = self._eval(n.callee, env)
         args   = [self._eval(a, env) for a in n.args]
         kwargs = {}
         for kw in n.kwargs:

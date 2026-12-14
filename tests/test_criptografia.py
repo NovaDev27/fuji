@@ -77,8 +77,9 @@ def test_hash_arquivo_sem_leitura_explica(tmp_path, monkeypatch, falha, trecho):
     monkeypatch.setattr(mod, "open", recusa, raising=False)
     msg = erro(f'cripto.hash_arquivo("{arq.as_posix()}")')
     assert trecho in msg and "travado.bin" in msg
+    sem_linha = "\n".join(l for l in msg.splitlines() if not l.startswith("║  Linha "))
     for vazamento in ("Errno", "[", str(falha.errno), falha.strerror, type(falha).__name__):
-        assert vazamento not in msg.replace(arq.as_posix(), ""), vazamento
+        assert vazamento not in sem_linha.replace(arq.as_posix(), ""), vazamento
 
 
 def test_hash_arquivo_de_pasta_diz_que_e_pasta(tmp_path):

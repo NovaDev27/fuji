@@ -313,6 +313,20 @@ class Lexer:
         if ch in punct:
             return self._tok(punct[ch], ch, line, col)
 
+        if ch in "\u201c\u201d\u201e\u2018\u2019":
+            raise LexerError(
+                f"A aspa curva {ch} não funciona na Fuji: use a aspa reta \".\n"
+                f"║  Dica: ela aparece quando o texto passa pelo Word, WhatsApp ou corretor\n"
+                f"║        do celular. Apague e digite \" de novo no editor.",
+                line, col
+            )
+        if ch == "^":
+            raise LexerError(
+                "A Fuji não usa '^'.\n"
+                "║  Dica: nas unidades, o expoente vem colado: m/s2, m2, m3.\n"
+                "║        Pra potência de número: import fuji.math  e  fuji.math.pow(2, 3)",
+                line, col
+            )
         raise LexerError(
             f"Caractere '{ch}' não reconhecido pela linguagem Fuji.\n"
             f"║  Dica: verifique se não é um caractere especial colado por engano.",

@@ -103,7 +103,7 @@ def test_divisao_por_zero():
 def test_variavel_nao_definida():
     with pytest.raises(RuntimeError) as exc:
         run("print(naoExiste)")
-    assert "não foi definida" in str(exc.value)
+    assert "não existe aqui" in str(exc.value)
 
 def test_fibonacci():
     src = """
