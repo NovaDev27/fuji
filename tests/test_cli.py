@@ -100,6 +100,18 @@ def test_readme_manda_colar_irm_iex_direto_no_windows():
     assert "-ExecutionPolicy Restricted" in ci
 
 
+def test_instaladores_tem_plano_b_quando_a_api_do_github_recusa():
+    # Em 14/12/2026 o CI do macOS tomou 403 da API (limite de 60 consultas por
+    # hora por IP). Sem versão estável, a API não pode ser o único caminho.
+    for nome in ("install.sh", "install.ps1"):
+        s = (RAIZ / nome).read_text(encoding="utf-8")
+        api = s.index("api.github.com/repos/")
+        feed = s.index("/releases.atom")
+        assert api < feed, nome   # o feed é o último recurso
+    ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    assert ci.count("127.0.0.1 api.github.com") == 2
+
+
 def test_install_sh_sem_python_baixa_confere_e_nao_repete_o_path():
     s = (RAIZ / "install.sh").read_text(encoding="utf-8")
     assert s.startswith("#!/bin/sh") and "\r\n" not in s

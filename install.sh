@@ -112,8 +112,17 @@ if [ -z "$TAG" ]; then
     fi
     if [ -z "$TAG" ]; then
         # Sem versão estável ainda: pega a release mais nova (pode ser pré-release).
-        TAG="$(baixar "https://api.github.com/repos/$REPO/releases?per_page=10" - \
+        # 2º: a API, que só lista release já publicada.
+        TAG="$(baixar "https://api.github.com/repos/$REPO/releases?per_page=10" - 2>/dev/null \
                | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n 1 || true)"
+        if [ -z "$TAG" ]; then
+            # 3º: a API recusa (403) quem passou de 60 consultas por hora no mesmo
+            # IP, e no Brasil muita gente divide IP com a operadora. O feed
+            # releases.atom do site não tem esse limite e vem da mais nova para a
+            # mais velha.
+            TAG="$(baixar "https://github.com/$REPO/releases.atom" - 2>/dev/null \
+                   | sed -n 's|.*/releases/tag/\([^"/?#]*\)".*|\1|p' | head -n 1 || true)"
+        fi
         [ -n "$TAG" ] && echo "  Ainda não há versão estável; instalando a pré-release $TAG."
     fi
 fi

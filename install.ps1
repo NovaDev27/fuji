@@ -124,8 +124,19 @@ function Install-Fuji {
             } catch { }
             if (-not $Tag) {
                 # Sem versao estavel ainda: pega a release mais nova (pode ser pre-release).
-                $lista = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases?per_page=10"
-                $Tag = @($lista | Where-Object { -not $_.draft })[0].tag_name
+                # 2o: a API, que so lista release ja publicada.
+                try {
+                    $lista = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases?per_page=10"
+                    $Tag = @($lista | Where-Object { -not $_.draft })[0].tag_name
+                } catch { }
+                if (-not $Tag) {
+                    # 3o: a API recusa (403) quem passou de 60 consultas por hora no
+                    # mesmo IP, e no Brasil muita gente divide IP com a operadora. O
+                    # feed releases.atom do site nao tem esse limite e vem da mais
+                    # nova para a mais velha.
+                    $feed = (Invoke-WebRequest -UseBasicParsing "https://github.com/$Repo/releases.atom").Content
+                    if ($feed -match '/releases/tag/([^"/?#]+)"') { $Tag = [Uri]::UnescapeDataString($Matches[1]) }
+                }
                 if ($Tag) { Write-Host "  Ainda nao ha versao estavel; instalando a pre-release $Tag." }
             }
         }
