@@ -69,28 +69,50 @@ Write-Host "  -> Criando ambiente virtual..."
 
 # -- 4. Ativar e instalar dependencias ---------------------------------------
 
-Write-Host "  -> Ativando ambiente virtual..."
-$Activate = [System.IO.Path]::Combine($FujiDir, ".venv", "Scripts", "Activate.ps1")
-. $Activate
+# Usa o Python de dentro do .venv pelo caminho, para nao instalar no Python
+# do sistema por engano (o launcher "py" pode apontar para outro).
+$VenvPy   = [System.IO.Path]::Combine($FujiDir, ".venv", "Scripts", "python.exe")
+$FujiExe  = [System.IO.Path]::Combine($FujiDir, ".venv", "Scripts", "fuji.exe")
 
-Write-Host "  -> Instalando dependencias de desenvolvimento..."
-& $Python -m pip install --quiet pytest pytest-cov
+Write-Host "  -> Instalando o comando fuji..."
+& $VenvPy -m pip install --quiet -e .
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "== ERRO FUJI ================================="
+    Write-Host "  Nao deu para instalar o comando fuji."
+    Write-Host "  Confira a internet e rode o install.ps1 de novo."
+    Write-Host "=============================================="
+    exit 1
+}
 
-# -- 5. Mensagem final -------------------------------------------------------
+Write-Host "  -> Instalando o pytest (para quem mexe no codigo da Fuji)..."
+& $VenvPy -m pip install --quiet pytest pytest-cov
+
+# -- 5. Conferir -------------------------------------------------------------
+
+$Versao = & $FujiExe --version
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "== ERRO FUJI ================================="
+    Write-Host "  O comando fuji foi instalado mas nao respondeu."
+    Write-Host "  Reporte em https://github.com/NovaDev27/fuji/issues"
+    Write-Host "=============================================="
+    exit 1
+}
+
+# -- 6. Mensagem final -------------------------------------------------------
 
 Write-Host ""
 Write-Host "+----------------------------------------------+"
 Write-Host "|   Fuji Language instalada com sucesso!        |"
 Write-Host "+----------------------------------------------+"
 Write-Host ""
-Write-Host "  Ambiente virtual: .venv"
+Write-Host "  $Versao"
 Write-Host ""
-Write-Host "  Para ativar o ambiente:"
+Write-Host "  Em cada terminal novo, ative o ambiente antes:"
 Write-Host "    .\.venv\Scripts\Activate.ps1"
 Write-Host ""
-Write-Host "  Para executar um programa Fuji:"
-Write-Host "    python main.py tests/examples/hello.fj"
+Write-Host "  Depois e so rodar:"
+Write-Host "    fuji tests/examples/hello.fj"
 Write-Host ""
-Write-Host "  Para testar tudo:"
+Write-Host "  Para testar o interpretador:"
 Write-Host "    python -m pytest tests/ -v"
 Write-Host ""

@@ -39,3 +39,20 @@ jobs:
 
       - name: Run Trilha Criptografia tests
         run: python main.py --test trilhas/criptografia/exemplos
+
+      # Os scripts de instalação, do jeito que quem usa roda: criam o .venv,
+      # instalam o comando fuji e conferem com `fuji --version`.
+      - name: Instalador (Linux e macOS)
+        if: runner.os != 'Windows'
+        run: |
+          sh install.sh
+          .venv/bin/fuji tests/examples/hello.fj
+
+      - name: Instalador (Windows PowerShell)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          .\install.ps1
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          .\.venv\Scripts\fuji.exe tests/examples/hello.fj
+          if ($LASTEXITCODE -ne 0) { exit 1 }

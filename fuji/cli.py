@@ -6,6 +6,7 @@ Uso: fuji <arquivo.fj>
      fuji --ast   <arquivo.fj>
      fuji --repl
      fuji --test  [<diretório>]
+     fuji --version
 """
 
 import sys
@@ -174,6 +175,10 @@ def _print_ast(node, indent: int):
 def main():
     args = sys.argv[1:]
 
+    if "--version" in args:
+        print(f"Fuji {__version__}")
+        return
+
     if not args or "--repl" in args:
         repl()
         return
@@ -198,6 +203,7 @@ def main():
         print("     fuji --ast    <arquivo.fj>")
         print("     fuji --check-types <arquivo.fj>")
         print("     fuji --test   [<diretório>]")
+        print("     fuji --version")
         sys.exit(1)
 
     for path in files:

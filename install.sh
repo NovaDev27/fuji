@@ -55,30 +55,50 @@ fi
 echo "  → Criando ambiente virtual..."
 $PYTHON -m venv .venv
 
-# ── 4. Ativar e instalar dependências ────────────────────────────────────
+# ── 4. Instalar o comando fuji ───────────────────────────────────────────
 
-echo "  → Ativando ambiente virtual..."
-# shellcheck disable=SC1091
-. .venv/bin/activate
+# Usa o Python de dentro do .venv pelo caminho, para não instalar no Python
+# do sistema por engano.
+VENV_PY="$FUJI_DIR/.venv/bin/python"
+FUJI_BIN="$FUJI_DIR/.venv/bin/fuji"
 
-echo "  → Instalando dependências de desenvolvimento..."
-$PYTHON -m pip install --quiet pytest pytest-cov
+echo "  → Instalando o comando fuji..."
+if ! "$VENV_PY" -m pip install --quiet -e .; then
+    echo "╔══ ERRO FUJI ══════════════════════════════"
+    echo "║  Não deu para instalar o comando fuji."
+    echo "║  Confira a internet e rode o install.sh de novo."
+    echo "╚═══════════════════════════════════════════"
+    exit 1
+fi
 
-# ── 5. Mensagem final ────────────────────────────────────────────────────
+echo "  → Instalando o pytest (para quem mexe no código da Fuji)..."
+"$VENV_PY" -m pip install --quiet pytest pytest-cov
+
+# ── 5. Conferir ──────────────────────────────────────────────────────────
+
+if ! VERSAO="$("$FUJI_BIN" --version)"; then
+    echo "╔══ ERRO FUJI ══════════════════════════════"
+    echo "║  O comando fuji foi instalado mas não respondeu."
+    echo "║  Reporte em https://github.com/NovaDev27/fuji/issues"
+    echo "╚═══════════════════════════════════════════"
+    exit 1
+fi
+
+# ── 6. Mensagem final ────────────────────────────────────────────────────
 
 echo ""
 echo "╔════════════════════════════════════════════╗"
 echo "║     Fuji Language instalada com sucesso!   ║"
 echo "╚════════════════════════════════════════════╝"
 echo ""
-echo "  Ambiente virtual: .venv"
+echo "  $VERSAO"
 echo ""
-echo "  Para ativar o ambiente:"
+echo "  Em cada terminal novo, ative o ambiente antes:"
 echo "    . .venv/bin/activate"
 echo ""
-echo "  Para executar um programa Fuji:"
-echo "    python main.py tests/examples/hello.fj"
+echo "  Depois é só rodar:"
+echo "    fuji tests/examples/hello.fj"
 echo ""
-echo "  Para testar tudo:"
+echo "  Para testar o interpretador:"
 echo "    python -m pytest tests/ -v"
 echo ""

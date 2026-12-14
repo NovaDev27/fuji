@@ -95,6 +95,8 @@ Após a instalação, os comandos a seguir ficam disponíveis:
 | `fuji --tokens <arquivo.fj>` | Mostra os tokens do arquivo |
 | `fuji --ast <arquivo.fj>` | Mostra a AST do arquivo |
 | `fuji --test [<dir>]` | Roda todos os testes Fuji |
+| `fuji --check-types <arquivo.fj>` | Confere os tipos antes de rodar |
+| `fuji --version` | Mostra a versão instalada |
 | `python -m pytest tests/ -v` | Roda os testes do interpretador |
 | `python -m fuji` | Alternativa a `fuji` (idêntico) |
 
