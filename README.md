@@ -49,7 +49,7 @@ arquivo e deixa o comando `fuji` funcionando no terminal. Não pede
 administrador.
 
 > Enquanto a 0.3.0 não sai, o instalador pega a versão de ensaio mais nova
-> (hoje a [0.3.0-rc2](https://github.com/NovaDev27/fuji/releases/tag/v0.3.0-rc2)).
+> (hoje a [0.3.0-rc3](https://github.com/NovaDev27/fuji/releases/tag/v0.3.0-rc3)).
 
 ### Windows
 
