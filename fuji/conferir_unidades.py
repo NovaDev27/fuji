@@ -14,7 +14,8 @@ para a conferência de sempre, durante a execução. Por isso:
   - Dentro de função, só confia numa variável de fora se ela é criada uma
     única vez no programa (a função pode rodar depois de outro `let`).
   - O que está dentro de `try { ... }` não é conferido (ali o erro pode ser
-    de propósito).
+    de propósito). Nem o corpo de uma função que o try chama, direta ou
+    indiretamente: o erro dela também é pego pelo catch.
 """
 
 from dataclasses import fields, is_dataclass
@@ -84,7 +85,10 @@ class _Conferidor:
     def __init__(self, programa):
         self.quantos_lets: dict[str, int] = {}
         self.reatribuidas: set[str] = set()
+        self._funcoes: dict[str, list] = {}      # nome -> fn/lambda com esse nome
+        self._trys: list = []
         self._coletar(programa)
+        self._protegidas = self._chamadas_pelo_try()
         self.escopos: list[tuple[dict, bool]] = [({}, False)]   # (nomes, é função?)
         self._ja_vistos: dict[int, object] = {}
 
@@ -98,10 +102,41 @@ class _Conferidor:
             return
         if isinstance(no, A.LetStatement):
             self.quantos_lets[no.name] = self.quantos_lets.get(no.name, 0) + 1
+            if isinstance(no.value, A.LambdaExpression):
+                self._funcoes.setdefault(no.name, []).append(no.value)
         elif isinstance(no, A.AssignExpression) and isinstance(no.target, A.Identifier):
             self.reatribuidas.add(no.target.name)
+            if isinstance(no.value, A.LambdaExpression):
+                self._funcoes.setdefault(no.target.name, []).append(no.value)
+        elif isinstance(no, A.FnDeclaration):
+            self._funcoes.setdefault(no.name, []).append(no)
+        elif isinstance(no, A.TryCatchStatement):
+            self._trys.append(no.try_body)
         for _, valor in _campos(no):
             self._coletar(valor)
+
+    @staticmethod
+    def _nomes_usados(no):
+        """Nomes que aparecem num trecho (variável, função ou método chamado)."""
+        for x in _todos(no):
+            if isinstance(x, A.Identifier):
+                yield x.name
+            elif isinstance(x, A.MemberAccess):
+                yield x.member
+
+    def _chamadas_pelo_try(self):
+        """ids das funções que podem rodar dentro de um try (direto ou por outra)."""
+        pendentes = [n for corpo in self._trys for n in self._nomes_usados(corpo)]
+        vistos, protegidas = set(), set()
+        while pendentes:
+            nome = pendentes.pop()
+            if nome in vistos:
+                continue
+            vistos.add(nome)
+            for f in self._funcoes.get(nome, ()):
+                protegidas.add(id(f))
+                pendentes.extend(self._nomes_usados(f.body))
+        return protegidas
 
     # ── escopos ─────────────────────────────────────────────────────────
     def _abrir(self, funcao=False, nomes=()):
@@ -154,6 +189,8 @@ class _Conferidor:
         if isinstance(no, (A.FnDeclaration, A.LambdaExpression)):
             if isinstance(no, A.FnDeclaration):
                 self._definir(no.name, None)
+            if id(no) in self._protegidas:      # roda dentro de um try: o erro pode ser de propósito
+                return
             self._abrir(funcao=True, nomes=[p.name for p in no.params])
             for p in no.params:
                 self.conferir(getattr(p, "default", None))

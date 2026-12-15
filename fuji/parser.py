@@ -32,6 +32,10 @@ def _legivel(tok) -> str:
         return "o fim do arquivo"
     if tok.type == TokenType.NEWLINE:
         return "o fim da linha"
+    if tok.type == TokenType.INTERP:      # o valor é a lista de partes: mostra o texto como foi escrito
+        texto = "".join(p.replace("{", "{{").replace("}", "}}") if isinstance(p, str)
+                        else "{" + p["codigo"] + "}" for p in tok.value)
+        return f"'{texto}'"
     return f"'{tok.value}'"
 
 

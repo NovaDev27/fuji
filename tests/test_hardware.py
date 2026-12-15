@@ -204,6 +204,17 @@ def test_pino_em_uso_por_outro_programa(monkeypatch):
     assert "em uso por outro programa" in erro("let led = pinos.saida(17)")
 
 
+def test_pwm_recusado_nao_sugere_o_proprio_pino(monkeypatch):
+    PinPWMUnsupported = type("PinPWMUnsupported", (Exception,), {})
+    monkeypatch.setitem(sys.modules, "gpiozero", _gpiozero_falso(PinPWMUnsupported("no pwm")))
+    msg = erro("let m = pinos.pwm(18)")
+    assert "GPIO18" in msg
+    assert "GPIO12, 13 ou 19" in msg and "18 ou" not in msg and ", 18" not in msg
+    # num pino sem PWM por hardware, os quatro continuam sendo a sugestão
+    msg = erro("let m = pinos.pwm(17)")
+    assert "GPIO12, 13, 18 ou 19" in msg
+
+
 def test_sem_permissao(monkeypatch):
     monkeypatch.setitem(sys.modules, "gpiozero", _gpiozero_falso(PermissionError(13, "negado")))
     assert "grupo gpio" in erro("let led = pinos.saida(17)")

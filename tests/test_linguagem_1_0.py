@@ -225,3 +225,54 @@ def test_conferencia_nao_olha_dentro_de_try():
 def test_conferencia_nao_confia_em_global_redefinido_dentro_de_funcao():
     src = "let x = 1 m\nfn f() { return x + 1 s }\nlet x = 2 s\nprint(f())"
     assert run(src) == "3 s"
+
+
+# ── revisão da 0.3 (bugs achados) ───────────────────────────────────────────
+
+def test_interpolacao_com_nome_que_nao_existe_sugere_chave_dupla():
+    # "/produtos/{id}" sem variável id: a dica não pode mandar pôr entre aspas
+    m = erro('print("/produtos/{id}")')
+    assert "{{id}}" in m and "ponha entre aspas" not in m and "Linha 1" in m
+
+
+def test_interpolacao_com_barra_barra_explica_em_vez_de_apagar_a_conta():
+    # antes: "{x // 2}" mostrava 7 calado (o // virava comentário dentro da chave)
+    m = erro('let x = 7\nprint("{x // 2}")')
+    assert "comentário" in m and "div" in m
+
+
+def test_interpolacao_aceita_aspas_escapadas_dentro_da_chave():
+    assert run('let d = {"a": 1}\nprint("{d[\\"a\\"]}")') == "1"
+
+
+def test_texto_json_com_aspas_escapadas_sugere_chave_dupla():
+    # antes: "Faltou fechar a chave", mas a chave estava fechada
+    m = erro('print("{\\"a\\": 1}")')
+    assert "Faltou fechar" not in m and "{{" in m
+
+
+def test_erro_de_sintaxe_mostra_o_texto_e_nao_a_lista_interna():
+    m = erro('let x = 1\nprint([1 "a{x}"])')
+    assert "'a{x}'" in m and "codigo" not in m and "Token(" not in m
+
+
+def test_div_que_estoura_explica_em_vez_de_erro_interno():
+    m = erro("print(1e308 div 1e-10)")
+    assert "ERRO INTERNO" not in m and "infinito" in m
+
+
+def test_conferencia_nao_acusa_funcao_chamada_dentro_de_try():
+    src = ('fn f() {\n    return 2 m + 3 s\n}\n'
+           'fn g() { return f() }\n'
+           'try { g() } catch e { print("pegou") }')
+    assert run(src) == "pegou"
+
+
+def test_conferencia_nao_acusa_lambda_chamada_dentro_de_try():
+    src = 'let h = || 20 C * 2\ntry { h() } catch e { print("pegou") }'
+    assert run(src) == "pegou"
+
+
+def test_conferencia_ainda_acusa_funcao_fora_do_try():
+    m = erro('fn f() {\n    return 2 m + 3 s\n}\nprint("x")')
+    assert "antes de rodar" in m and "Linha 2" in m

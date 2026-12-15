@@ -339,6 +339,10 @@ class Medida:
         if outra._si == 0:
             raise _erro(f"Divisão por zero: a medida do divisor vale 0 {outra._unidade}.")
         q = self._si / outra._si
+        if not _math.isfinite(q):
+            raise _erro(f"O resultado de '{self} div {outra}' não é um número inteiro: "
+                        "a conta deu infinito (ou indefinido).",
+                        "Dica: confira se alguma das medidas não ficou grande demais.")
         perto = round(q)
         if _math.isclose(q, perto, rel_tol=1e-9, abs_tol=1e-12):
             return int(perto)

@@ -753,8 +753,26 @@ class Interpreter:
         return False
     def _eval_StringLiteral(self, n: StringLiteral, env): return n.value
     def _eval_InterpolatedString(self, n: InterpolatedString, env):
+        for p in n.parts:
+            # "/produtos/{id}" sem variável id: a dica de sempre ("ponha entre
+            # aspas") engana, porque o nome já está dentro do texto.
+            if isinstance(p, Identifier) and not self._existe(p.name, env):
+                raise _erro_fuji(
+                    "Runtime",
+                    f"'{p.name}' não existe aqui: dentro do texto, {{{p.name}}} mostra o valor "
+                    f"da variável {p.name}, e ela não foi criada.",
+                    f"Dica: pra escrever {{{p.name}}} mesmo (com as chaves), use {{{{{p.name}}}}}.",
+                    f"      Se é uma variável, crie antes com  let {p.name} = ...")
         return "".join(p if isinstance(p, str) else self._to_str(self._eval(p, env))
                        for p in n.parts)
+
+    @staticmethod
+    def _existe(nome, env) -> bool:
+        while env is not None:
+            if nome in env._vars:
+                return True
+            env = env.parent
+        return False
     def _eval_BoolLiteral(self, n: BoolLiteral, env): return n.value
     def _eval_NullLiteral(self, n: NullLiteral, env): return NULL
 
@@ -916,7 +934,14 @@ class Interpreter:
                              "Dica: verifique se o divisor pode ser zero antes de dividir.")
         if isinstance(l, int) and isinstance(r, int):
             return l // r
-        return _piso_sem_ruido(l / r)
+        import math
+        q = l / r
+        if not math.isfinite(q):
+            raise _erro_fuji("Runtime",
+                             f"O resultado de '{mostrar_dentro(l)} div {mostrar_dentro(r)}' não é um número "
+                             "inteiro: a conta deu infinito (ou indefinido).",
+                             "Dica: confira se algum dos números não ficou grande demais (ou é infinito).")
+        return _piso_sem_ruido(q)
 
     def _eval_UnaryOp(self, n: UnaryOp, env: Environment):
         v = self._eval(n.operand, env)

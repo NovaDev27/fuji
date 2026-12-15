@@ -194,6 +194,25 @@ class Lexer:
                 if self._cur() == '"':
                     src.append(self._advance())
                 continue
+            if ch == "\\" and self._peek() == '"':  # "{d[\"a\"]}": o \" abre um texto dentro da conta
+                self._advance(); self._advance()
+                src.append('"')
+                while not (self._cur() == "\\" and self._peek() == '"'):
+                    if self._cur() in ("\0", "\n", '"'):
+                        raise LexerError(
+                            "Faltou fechar o texto \\\" dentro da chave {...}.\n" + dica_chave,
+                            line, col)
+                    src.append(self._advance())
+                self._advance(); self._advance()
+                src.append('"')
+                continue
+            if ch == "/" and self._peek() in ("/", "*"):
+                raise LexerError(
+                    f"'{''.join(src).strip()} {ch}{self._peek()}...' dentro do texto: na Fuji, "
+                    f"{ch}{self._peek()} começa um comentário e apagaria o resto da conta.\n"
+                    "║  Dica: a divisão inteira na Fuji é div: \"{x div 2}\". "
+                    "Pra escrever a chave mesmo, use {{ e }}.",
+                    line, col)
             if ch == "{":
                 nivel += 1
             elif ch == "}":

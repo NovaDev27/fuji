@@ -196,8 +196,15 @@ def _traduzir(e, pinos_):
         return _erro(f"Este Raspberry Pi não aceitou o {qual}.",
                      "Confira o número GPIO (BCM) no desenho do conector: pinout.xyz")
     if nome in ("PinPWMUnsupported", "PinPWMError"):
+        outros = [p for p in (12, 13, 18, 19) if p not in pinos_]
+        lista = ", ".join(str(p) for p in outros[:-1]) + f" ou {outros[-1]}"
+        if len(outros) < 4:
+            # o próprio pino já é de PWM por hardware: sugerir ele de novo não ajuda
+            return _erro(f"O {qual} não faz PWM neste Raspberry Pi agora.",
+                         "Ele tem PWM por hardware: confira se o áudio ou outro programa",
+                         f"não está usando o PWM, ou tente o GPIO{lista}.")
         return _erro(f"O {qual} não faz PWM neste Raspberry Pi.",
-                     "Tente o GPIO12, 13, 18 ou 19, que têm PWM por hardware.")
+                     f"Tente o GPIO{lista}, que têm PWM por hardware.")
     if isinstance(e, PermissionError):
         return _erro("Sem permissão para mexer nos pinos.",
                      "Coloque seu usuário no grupo gpio: sudo usermod -a -G gpio $USER",
