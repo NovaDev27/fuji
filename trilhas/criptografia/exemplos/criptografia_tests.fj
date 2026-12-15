@@ -60,3 +60,54 @@ test "iguais compara texto" {
     esperar(cripto.iguais("abc", "abc")).ser(true)
     esperar(cripto.iguais("abc", "abd")).ser(false)
 }
+
+// ── Cifrar (AES-256-GCM) ────────────────────────────────────────────────────
+
+test "cifrar e decifrar com a mesma chave volta o texto" {
+    let chave = cripto.gerar_chave()
+    let c = cripto.cifrar("senha do wi-fi", chave)
+    esperar(cripto.decifrar(c, chave)).ser(Ok("senha do wi-fi"))
+}
+
+test "o cifrado não mostra o texto e muda a cada vez" {
+    let chave = cripto.gerar_chave()
+    let a = cripto.cifrar("segredo", chave)
+    esperar(a.contains("segredo")).ser(false)
+    esperar(a == cripto.cifrar("segredo", chave)).ser(false)
+}
+
+test "chave errada não decifra" {
+    let c = cripto.cifrar("segredo", cripto.gerar_chave())
+    esperar(type(cripto.decifrar(c, cripto.gerar_chave()))).ser("Err")
+}
+
+test "cifrado adulterado é recusado" {
+    let chave = cripto.gerar_chave()
+    let c = cripto.cifrar("frente", chave)
+    let mexido = c.replace("aesgcm$", "aesgcm$A")
+    esperar(type(cripto.decifrar(mexido, chave))).ser("Err")
+}
+
+// ── Par de chaves (Ed25519) ─────────────────────────────────────────────────
+
+test "assinatura com a privada confere com a pública" {
+    let par = cripto.gerar_par()
+    let sig = cripto.assinar_com_privada("firmware v2", par.privada)
+    esperar(cripto.conferir_com_publica("firmware v2", sig, par.publica)).ser(true)
+}
+
+test "assinatura de outra mensagem não confere" {
+    let par = cripto.gerar_par()
+    let sig = cripto.assinar_com_privada("firmware v2", par.privada)
+    esperar(cripto.conferir_com_publica("firmware v3", sig, par.publica)).ser(false)
+}
+
+test "pública de outro par não confere" {
+    let sig = cripto.assinar_com_privada("firmware v2", cripto.gerar_par().privada)
+    esperar(cripto.conferir_com_publica("firmware v2", sig, cripto.gerar_par().publica)).ser(false)
+}
+
+test "assinatura estragada dá false, não erro" {
+    let par = cripto.gerar_par()
+    esperar(cripto.conferir_com_publica("x", "não é assinatura", par.publica)).ser(false)
+}

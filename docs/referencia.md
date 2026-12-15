@@ -310,10 +310,26 @@ print(limitado)                                          // → 100
 | `fuji.robo` | Robô de duas rodas simulado, arena, sensores, animação. [Trilha Robótica](../trilhas/robotica/README.md) |
 | `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo. [Trilha Engenharia](../trilhas/engenharia/README.md) |
-| `fuji.criptografia` | Hash, assinatura (HMAC), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
+| `fuji.criptografia` | Hash, assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
 | `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round` |
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`) |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
+
+Esconder um texto e assinar com par de chaves:
+
+```fuji
+import fuji.criptografia as cripto
+
+let chave = cripto.gerar_chave()                         // 64 caracteres hex
+let cifrado = cripto.cifrar("senha do wi-fi", chave)     // "aesgcm$...", muda a cada vez
+print(cripto.decifrar(cifrado, chave))                   // → Ok("senha do wi-fi")
+print(type(cripto.decifrar(cifrado, cripto.gerar_chave())))   // → Err
+
+let par = cripto.gerar_par()                             // par.privada assina, par.publica confere
+let sig = cripto.assinar_com_privada("firmware v2", par.privada)
+print(cripto.conferir_com_publica("firmware v2", sig, par.publica))   // → true
+print(cripto.conferir_com_publica("firmware v3", sig, par.publica))   // → false
+```
 
 ## Um robô em 21 linhas
 

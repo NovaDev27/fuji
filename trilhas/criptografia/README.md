@@ -17,6 +17,13 @@ let chave = cripto.gerar_chave()                  // 256 bits aleatórios
 let sig = cripto.assinar("frente", chave)         // HMAC-SHA256
 print(cripto.conferir_assinatura("frente", sig, chave))   // true
 print(cripto.conferir_assinatura("girar", sig, chave))    // false: mexeram
+
+let cifrado = cripto.cifrar("senha do wi-fi", chave)       // AES-256-GCM
+print(cripto.decifrar(cifrado, chave))                     // Ok("senha do wi-fi")
+
+let par = cripto.gerar_par()                               // Ed25519
+let s = cripto.assinar_com_privada("firmware v2", par.privada)
+print(cripto.conferir_com_publica("firmware v2", s, par.publica))   // true
 ```
 
 ## O que tem aqui
@@ -24,7 +31,8 @@ print(cripto.conferir_assinatura("girar", sig, chave))    // false: mexeram
 | Arquivo | O que é |
 |---|---|
 | `exemplos/comando-assinado.fj` | Uma central comanda o robô simulado pelo rádio. O robô só obedece comando assinado e com contador novo: recusa o comando adulterado por um intruso e o comando antigo retransmitido (ataque de replay). |
-| `exemplos/criptografia_tests.fj` | 12 testes nativos: SHA-256 oficial, assinatura, chave, senha, Merkle. |
+| `exemplos/firmware-assinado.fj` | Atualização de firmware assinada com par de chaves (Ed25519). O robô só tem a chave pública: confere o anúncio do fabricante, o hash do firmware e a versão, e recusa firmware trocado, anúncio assinado por outro par e versão antiga (downgrade). Tem 5 testes nativos no fim. |
+| `exemplos/criptografia_tests.fj` | 20 testes nativos: SHA-256 oficial, assinatura, chave, senha, Merkle, cifrar e par de chaves. |
 
 ```bash
 fuji trilhas/criptografia/exemplos/comando-assinado.fj
@@ -34,8 +42,17 @@ fuji trilhas/criptografia/exemplos/comando-assinado.fj
 # recusado: contador 1 já foi usado: é uma mensagem repetida
 # aceito:   parar  -> robô em x = 1.1 m
 
+fuji trilhas/criptografia/exemplos/firmware-assinado.fj
+# instalado: versão 2
+# recusado:  o firmware não bate com o hash assinado: alguém mexeu nele
+# recusado:  assinatura não confere: não foi o fabricante que assinou
+# recusado:  versão 1 não é mais nova que a 2: downgrade
+# instalado: versão 3
+#   teste 'anúncio do fabricante passa' ... OK
+#   (e mais 4 testes)
+
 fuji --test trilhas/criptografia/exemplos
-# 1 suites, 12 casos, 0 falhas
+# 2 suites, 25 casos, 0 falhas
 ```
 
 ## A API (`import fuji.criptografia as cripto`)
@@ -51,6 +68,16 @@ fuji --test trilhas/criptografia/exemplos
 - `cripto.conferir_assinatura(mensagem, assinatura, chave)`: `true` ou `false`, em tempo constante.
 - Chave com menos de 16 caracteres dá erro. O certo é `cripto.gerar_chave()`.
 
+**Assinatura com par de chaves (Ed25519): "veio do fabricante?"**
+- `cripto.gerar_par()`: um par novo. `par.privada` assina e fica guardada; `par.publica` só confere e pode ser espalhada (gravada em todo robô, publicada no site). As duas têm 64 caracteres hex. `print(par)` mostra só a pública, de propósito.
+- `cripto.assinar_com_privada(mensagem, par.privada)`: assinatura com 128 caracteres hex.
+- `cripto.conferir_com_publica(mensagem, assinatura, par.publica)`: `true` ou `false`. Assinatura estragada ou de outra mensagem dá `false`, nunca erro. Chave pública com tamanho errado dá erro explicando.
+- **Quando usar qual:** HMAC (`assinar`) quando as duas pontas são suas e podem ter a mesma chave. Par de chaves quando muitos aparelhos conferem e só um pode assinar: abrir um robô e tirar a pública dele não deixa ninguém assinar.
+
+**Esconder: "só quem tem a chave lê"**
+- `cripto.cifrar(texto, chave)`: AES-256-GCM. A chave é a de `cripto.gerar_chave()` (64 caracteres hex = 32 bytes); outra coisa dá erro. Sai um texto `aesgcm$...` (nonce de 12 bytes sorteado na hora + texto cifrado + selo de 16 bytes, em base64 que pode ir em URL). Cifrar a mesma coisa duas vezes dá resultados diferentes.
+- `cripto.decifrar(cifrado, chave)`: `Ok(texto)` se a chave é a certa e ninguém mexeu; `Err(motivo)` se a chave está errada, se alguém mexeu em qualquer letra ou se o texto não veio de `cifrar`. O motivo não conta qual das duas primeiras foi: isso só ajudaria quem está atacando.
+
 **Segredos e senhas**
 - `cripto.gerar_chave()`: 256 bits do gerador seguro do sistema operacional.
 - `cripto.token(16)`: segredo aleatório (de 8 a 64 bytes).
@@ -59,16 +86,34 @@ fuji --test trilhas/criptografia/exemplos
 
 ## O que esta trilha NÃO faz (de frente)
 
-- **Ainda não cifra** (não esconde o conteúdo). Hash e assinatura provam que
-  ninguém mexeu na mensagem e quem mandou, mas **quem escuta lê tudo**. Cifrar
-  vai entrar usando uma biblioteca auditada (AES-GCM), não código próprio.
+- **Hash e assinatura não escondem nada.** Eles provam que ninguém mexeu e
+  quem mandou, mas quem escuta lê tudo. Pra esconder, use `cifrar`.
 - **Assinatura com chave compartilhada (HMAC):** quem confere também
-  consegue assinar. Pra muitos robôs ouvindo uma central, o certo é
-  assinatura com par de chaves (Ed25519), que também está no caminho.
-- **Guardar a chave é com você.** A Fuji gera e usa a chave, mas não tem
-  cofre: chave escrita no código, como no exemplo, serve só pra aprender.
+  consegue assinar. Pra muitos robôs ouvindo uma central, use o par de
+  chaves (`assinar_com_privada` e `conferir_com_publica`).
+- **Guardar a chave é com você.** A Fuji gera e usa as chaves, mas não tem
+  cofre de chaves: chave escrita no código, como nos exemplos, serve só pra
+  aprender. Quem tiver a chave do `cifrar` lê tudo; quem tiver a `privada`
+  assina como se fosse você.
+- **Não combina chave pela rede.** As duas pontas precisam receber a mesma
+  chave do `cifrar` antes (na fábrica, por cabo). Combinar chave por um canal
+  que alguém escuta (o que o HTTPS faz) não tem aqui.
+- **Cifrar não impede repetição.** Um cifrado gravado e reenviado decifra de
+  novo. Ponha um contador dentro do texto, como no `comando-assinado.fj`.
+- **Cifrar é pra texto.** Arquivo binário grande (um firmware inteiro, por
+  exemplo) não tem função própria; pra conferir arquivo, use
+  `hash_arquivo` e assine o hash, como no `firmware-assinado.fj`.
+- **Troque a chave do `cifrar` bem antes de 4 bilhões de mensagens.** O
+  nonce é sorteado, e o padrão (NIST SP 800-38D) limita quantas vezes a
+  mesma chave pode ser usada assim. Um robô mandando 10 mensagens por
+  segundo leva mais de 10 anos pra chegar lá.
+- **Cifrar e o par de chaves usam a biblioteca `cryptography`** (auditada,
+  a mais usada no Python). Se ela faltar, essas funções avisam como instalar;
+  o resto do módulo funciona sem ela.
 - **O contador contra repetição vive na memória.** No exemplo, se o robô
   reinicia, `ultimo_contador` volta a 0 e uma mensagem antiga gravada passa
   de novo. Robô de verdade guarda o último contador em memória que sobrevive
-  ao desligamento (EEPROM, flash, arquivo) e grava antes de obedecer.
+  ao desligamento (EEPROM, flash, arquivo) e grava antes de obedecer. O
+  mesmo vale pra `versao_instalada` do `firmware-assinado.fj`: sem guardar,
+  o downgrade passa depois de um reinício.
 - MD5 e SHA-1 não existem aqui de propósito: estão quebrados.

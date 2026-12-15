@@ -10,7 +10,7 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 |---|---|---|---|
 | **Robótica** | Quem quer programar robô sem ter o robô ainda: estudante de engenharia, maker, professor de robótica | Robô de duas rodas simulado com sensor de distância, bússola, batida e alvo, e animação no navegador (`fuji.robo`) | [`trilhas/robotica`](../trilhas/robotica/README.md) |
 | **Engenharia** (carros, drones, máquinas, energia) | Estudante de engenharia, técnico, quem mexe com Arduino/Raspberry | Unidade escrita direto no número e conferida pela linguagem (com ângulo e rotação), controlador PID com anti-windup (`fuji.controle`), simulação física passo a passo | [`trilhas/engenharia`](../trilhas/engenharia/README.md) |
-| **Criptografia** (sistemas conectados) | Quem faz robô, sensor ou placa que conversa por rádio ou rede | Hash (SHA-256) de texto e de arquivo, assinatura de comando (HMAC), senha guardada do jeito certo (PBKDF2), chave e token aleatórios, raiz de Merkle (`fuji.criptografia`) | [`trilhas/criptografia`](../trilhas/criptografia/README.md) |
+| **Criptografia** (sistemas conectados) | Quem faz robô, sensor ou placa que conversa por rádio ou rede | Hash (SHA-256) de texto e de arquivo, assinatura de comando (HMAC), assinatura com par de chaves (Ed25519) e atualização de firmware assinada, cifrar e decifrar (AES-256-GCM), senha guardada do jeito certo (PBKDF2), chave e token aleatórios, raiz de Merkle (`fuji.criptografia`) | [`trilhas/criptografia`](../trilhas/criptografia/README.md) |
 
 ## Por que essas três
 
@@ -24,9 +24,10 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
   programa na hora, com a explicação em português.
 - **Criptografia:** robô e sensor conectado são alvo fácil: qualquer um
   escuta o rádio e qualquer um transmite. A Fuji traz as peças certas
-  (assinatura, hash, senha, segredo aleatório), feitas com biblioteca
-  auditada e com erro que explica o que fazer, e um exemplo de robô que
-  recusa comando falso e comando repetido.
+  (assinatura, par de chaves, cifra, hash, senha, segredo aleatório), feitas
+  com biblioteca auditada e com erro que explica o que fazer, e exemplos de
+  robô que recusa comando falso, comando repetido e firmware que não veio do
+  fabricante.
 
 ## O que a Fuji NÃO faz (e a gente fala isso de frente)
 
@@ -51,13 +52,15 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
   ausência conhecida.
 
 **Criptografia**
-- **Ainda não cifra** (não esconde o conteúdo): hash e assinatura provam
-  integridade e origem, mas quem escuta lê a mensagem. Cifrar vai entrar com
-  uma biblioteca auditada (AES-GCM), nunca com cifra feita em casa.
-- A assinatura é com chave compartilhada (HMAC): quem confere também
-  consegue assinar. Assinatura com par de chaves (Ed25519) está no caminho.
-- A Fuji não tem cofre de chaves: guardar a chave com segurança é com quem
-  monta o sistema.
+- Cifrar (AES-256-GCM) e o par de chaves (Ed25519) vêm da biblioteca
+  auditada `cryptography`, nunca de cifra feita em casa. Cifrar é só pra
+  texto e não impede que um cifrado gravado seja reenviado (isso é com um
+  contador, como no exemplo do comando assinado).
+- A Fuji não tem cofre de chaves: guardar a chave (e a `privada` do par) com
+  segurança é com quem monta o sistema.
+- Não combina chave pela rede: as duas pontas precisam receber a chave do
+  `cifrar` antes. Combinar chave por canal escutado (o que o HTTPS faz) não
+  tem aqui.
 - MD5 e SHA-1 não são oferecidos de propósito (estão quebrados), e todo
   segredo vem do gerador seguro do sistema operacional. Os dois pontos são
   conferidos por teste (`tests/test_criptografia.py`).
@@ -68,6 +71,6 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 |---|---|---|---|
 | Robótica | Robô 2D simulado, sensores, missões "ir ao alvo" e "seguir parede", animação | Ruído de sensor e escorregamento (opcional), encoder por roda, mais missões (labirinto, estacionar) | Ponte com hardware de verdade: Raspberry Pi (GPIO) e Arduino pela serial |
 | Engenharia | Unidade na sintaxe (com ângulo), PID, exemplo do piloto automático | Temperatura; unidades checadas antes de rodar (no `--check`) | Ler dado de sensor de verdade (CSV de data logger) já com unidade |
-| Criptografia | Hash, HMAC, PBKDF2, chave e token, Merkle, comando assinado com proteção contra replay | Cifrar com AES-GCM (biblioteca `cryptography`, auditada) | Assinatura com par de chaves (Ed25519) e atualização de firmware assinada |
+| Criptografia | Hash, HMAC, PBKDF2, chave e token, Merkle, comando assinado com proteção contra replay, cifrar com AES-256-GCM, par de chaves (Ed25519) e atualização de firmware assinada | Guardar o último contador e a versão instalada em arquivo (sobreviver ao reinício) | Cofre de chaves; combinar chave pela rede (X25519) |
 
 Cada passo novo entra com testes e no CI, como o resto da linguagem.

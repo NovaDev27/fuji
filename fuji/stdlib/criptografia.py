@@ -22,27 +22,48 @@ Uso no Fuji:
     cripto.iguais(a, b)                        // compara sem vazar tempo
     cripto.raiz_merkle(["a", "b", "c"])        // uma impressão de vários itens
 
+    let cifrado = cripto.cifrar("senha do wi-fi", chave)   // AES-256-GCM
+    cripto.decifrar(cifrado, chave)                        // Ok("senha do wi-fi")
+
+    let par = cripto.gerar_par()                           // Ed25519
+    let s = cripto.assinar_com_privada("firmware v2", par.privada)
+    cripto.conferir_com_publica("firmware v2", s, par.publica)   // true
+
 Regras de projeto:
   - Só algoritmos padrão e bibliotecas auditadas (hashlib, hmac, secrets do
-    próprio Python). Nada de cifra inventada: criptografia feita em casa é o
-    jeito mais garantido de ter uma falha.
+    próprio Python; AES-GCM e Ed25519 vêm da biblioteca 'cryptography').
+    Nada de cifra inventada: criptografia feita em casa é o jeito mais
+    garantido de ter uma falha.
+  - A 'cryptography' só é carregada quando cifrar ou o par de chaves é usado.
+    Sem ela, o resto do módulo funciona e essas funções explicam como instalar.
   - MD5 e SHA-1 não são oferecidos de propósito: estão quebrados.
   - Toda comparação de segredo usa comparação de tempo constante.
   - Hash e assinatura NÃO escondem a mensagem: quem intercepta lê tudo. Elas
-    provam que ninguém mexeu nela e quem mandou. Esconder (cifrar) ainda não
-    tem: vai entrar usando uma biblioteca auditada, não código próprio.
+    provam que ninguém mexeu nela e quem mandou. Pra esconder, use cifrar.
+  - Decifrar e conferir não contam POR QUE falhou (chave errada ou texto
+    adulterado): esse detalhe só ajudaria quem está atacando.
 """
 
+import base64 as _base64
+import binascii as _binascii
 import hashlib as _hashlib
 import hmac as _hmac
 import os as _os
 import re as _re
 import secrets as _secrets
+import sys as _sys
+from types import SimpleNamespace as _SimpleNamespace
 
 _ITERACOES_SENHA = 600_000      # PBKDF2-SHA256, recomendação da OWASP (2023)
 _TAMANHO_MIN_CHAVE = 16
 _TETO_ITERACOES = 2_000_000      # texto guardado adulterado não trava o programa
 _FORMATO_GUARDADA = _re.compile(r"pbkdf2_sha256\$([0-9]{1,7})\$([0-9a-f]{16,64})\$([0-9a-f]{64})")
+_PREFIXO_CIFRADO = "aesgcm$"     # formato: aesgcm$ + base64url(nonce + cifra + tag)
+_TAMANHO_NONCE = 12             # bytes, o padrão do GCM
+_TAMANHO_TAG = 16               # bytes
+_HEX_64 = _re.compile(r"[0-9a-fA-F]{64}")
+_HEX_128 = _re.compile(r"[0-9a-fA-F]{128}")
+_BASE64_URL = _re.compile(r"[A-Za-z0-9_-]+")
 
 
 def _erro(*linhas):
@@ -215,6 +236,171 @@ def raiz_merkle(itens):
     return nivel[0]
 
 
+# ── Biblioteca auditada (cryptography), carregada só quando precisa ─────────
+
+def _cryptography():
+    """Carrega a biblioteca 'cryptography' na hora do uso.
+
+    Fica aqui dentro (e não no topo do arquivo) pra hash, HMAC, senha e
+    Merkle continuarem funcionando numa instalação que não tem ela.
+    """
+    try:
+        from cryptography.exceptions import InvalidSignature, InvalidTag
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+            Ed25519PrivateKey, Ed25519PublicKey)
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    except ImportError:
+        if getattr(_sys, "frozen", False):
+            raise _erro("Este fuji.exe foi montado sem a biblioteca 'cryptography',",
+                        "que a Fuji usa pra cifrar e pra assinar com par de chaves.",
+                        "Baixe a versão mais nova em https://github.com/NovaDev27/fuji/releases") from None
+        raise _erro("Pra cifrar e assinar com par de chaves, a Fuji usa a biblioteca",
+                    "auditada 'cryptography', que não está instalada neste Python.",
+                    "Instale com:  python -m pip install cryptography",
+                    "(hash, assinar com chave, senha e Merkle funcionam sem ela)") from None
+    return _SimpleNamespace(AESGCM=AESGCM, InvalidTag=InvalidTag,
+                            InvalidSignature=InvalidSignature, serialization=serialization,
+                            Ed25519PrivateKey=Ed25519PrivateKey,
+                            Ed25519PublicKey=Ed25519PublicKey)
+
+
+def _hex_de_32_bytes(valor, nome, exemplo, de_onde):
+    """Texto com exatamente 64 caracteres hexadecimais -> 32 bytes."""
+    v = _texto(valor, nome, exemplo)
+    if not _HEX_64.fullmatch(v):
+        raise _erro(f"A {nome} precisa ter 64 caracteres hexadecimais (0-9 e a-f),",
+                    f"mas veio um texto de {len(v)} caracteres"
+                    + ("." if len(v) != 64 else " com algum caractere que não é hexadecimal."),
+                    f"O certo é usar a que sai de {de_onde}.")
+    return bytes.fromhex(v)
+
+
+def _ok(valor):
+    from fuji.interpreter import FujiOk
+    return FujiOk(valor)
+
+
+def _err(motivo):
+    from fuji.interpreter import FujiErr
+    return FujiErr(motivo)
+
+
+# ── Cifrar (AES-256-GCM) ─────────────────────────────────────────────────────
+
+def cifrar(texto, chave):
+    """Esconde o texto com AES-256-GCM. Só quem tem a chave consegue ler.
+
+    Sai um texto "aesgcm$..." que dá pra guardar ou mandar pelo rádio. Cada
+    chamada sorteia um nonce novo (12 bytes), então cifrar a mesma coisa duas
+    vezes dá resultados diferentes e quem escuta não sabe que é repetida. O
+    GCM também põe um selo (tag): se alguém mexer no cifrado, decifrar recusa.
+    """
+    t = _texto(texto, "texto", "cripto.cifrar(\"senha do wi-fi\", chave)")
+    c = _cryptography()
+    k = _hex_de_32_bytes(chave, "chave", "cripto.cifrar(texto, cripto.gerar_chave())",
+                         "cripto.gerar_chave()")
+    nonce = _secrets.token_bytes(_TAMANHO_NONCE)
+    corpo = c.AESGCM(k).encrypt(nonce, t.encode("utf-8"), None)
+    return _PREFIXO_CIFRADO + _base64.urlsafe_b64encode(nonce + corpo).decode("ascii").rstrip("=")
+
+
+def decifrar(cifrado, chave):
+    """Ok(texto) se a chave é a certa e ninguém mexeu; senão Err(motivo)."""
+    s = _texto(cifrado, "cifrado", "cripto.decifrar(cifrado, chave)")
+    c = _cryptography()
+    k = _hex_de_32_bytes(chave, "chave", "cripto.decifrar(cifrado, chave)",
+                         "cripto.gerar_chave()")
+    formato_ruim = _err("Isso não é um texto de cripto.cifrar (falta o começo 'aesgcm$', "
+                        "ou foi cortado no meio).")
+    if not s.startswith(_PREFIXO_CIFRADO):
+        return formato_ruim
+    miolo = s[len(_PREFIXO_CIFRADO):]
+    if not _BASE64_URL.fullmatch(miolo):
+        return formato_ruim
+    try:
+        dados = _base64.urlsafe_b64decode(miolo + "=" * (-len(miolo) % 4))
+    except (ValueError, _binascii.Error):
+        return formato_ruim
+    # Só aceita a forma exata que cifrar escreve: a última letra do base64 tem
+    # bits que sobram, e sem esta conferência dois textos diferentes dariam os
+    # mesmos bytes.
+    if _base64.urlsafe_b64encode(dados).decode("ascii").rstrip("=") != miolo:
+        return formato_ruim
+    if len(dados) < _TAMANHO_NONCE + _TAMANHO_TAG:
+        return formato_ruim
+    try:
+        claro = c.AESGCM(k).decrypt(dados[:_TAMANHO_NONCE], dados[_TAMANHO_NONCE:], None)
+        return _ok(claro.decode("utf-8"))
+    except (c.InvalidTag, UnicodeDecodeError):
+        # Não dizemos qual dos dois: contar ajudaria quem está atacando.
+        return _err("Não deu pra decifrar: a chave está errada ou alguém mexeu no texto cifrado.")
+
+
+# ── Par de chaves (Ed25519) ──────────────────────────────────────────────────
+
+class ParDeChaves:
+    """Chave privada (assina, fica guardada) e pública (confere, pode espalhar)."""
+
+    __slots__ = ("privada", "publica")
+
+    def __init__(self, privada, publica):
+        self.privada = privada
+        self.publica = publica
+
+    def __str__(self):
+        # print(par) não mostra a privada: segredo não vai parar em log por acidente.
+        return f"ParDeChaves(publica={self.publica}, privada=escondida)"
+
+    __repr__ = __str__
+
+
+def gerar_par():
+    """Um par Ed25519 novo: par.privada e par.publica, 64 caracteres hex cada."""
+    c = _cryptography()
+    priv = c.Ed25519PrivateKey.generate()
+    bruto = c.serialization.Encoding.Raw
+    privada = priv.private_bytes(bruto, c.serialization.PrivateFormat.Raw,
+                                 c.serialization.NoEncryption()).hex()
+    publica = priv.public_key().public_bytes(bruto, c.serialization.PublicFormat.Raw).hex()
+    return ParDeChaves(privada, publica)
+
+
+def assinar_com_privada(mensagem, privada):
+    """Assinatura Ed25519 (128 caracteres hex). Só quem tem a privada consegue fazer."""
+    m = _texto(mensagem, "mensagem", "cripto.assinar_com_privada(mensagem, par.privada)")
+    c = _cryptography()
+    k = _hex_de_32_bytes(privada, "chave privada",
+                         "cripto.assinar_com_privada(mensagem, par.privada)",
+                         "cripto.gerar_par() (o .privada)")
+    return c.Ed25519PrivateKey.from_private_bytes(k).sign(m.encode("utf-8")).hex()
+
+
+def conferir_com_publica(mensagem, assinatura, publica):
+    """true se a assinatura é dessa mensagem e foi feita com a privada do par.
+
+    Assinatura estragada (tamanho errado, letra que não é hex) dá false, igual
+    a uma assinatura falsa: pra quem confere, as duas coisas são "não aceite".
+    """
+    ex = "cripto.conferir_com_publica(mensagem, assinatura, par.publica)"
+    m = _texto(mensagem, "mensagem", ex)
+    s = _texto(assinatura, "assinatura", ex)
+    c = _cryptography()
+    k = _hex_de_32_bytes(publica, "chave pública", ex, "cripto.gerar_par() (o .publica)")
+    try:
+        chave = c.Ed25519PublicKey.from_public_bytes(k)
+    except ValueError:
+        raise _erro("Essa chave pública tem o tamanho certo, mas não é uma chave Ed25519 válida.",
+                    "Use o .publica que saiu de cripto.gerar_par().") from None
+    if not _HEX_128.fullmatch(s):
+        return False
+    try:
+        chave.verify(bytes.fromhex(s), m.encode("utf-8"))
+        return True
+    except c.InvalidSignature:
+        return False
+
+
 MODULE = {
     "hash": hash,
     "hash_arquivo": hash_arquivo,
@@ -226,4 +412,9 @@ MODULE = {
     "guardar_senha": guardar_senha,
     "conferir_senha": conferir_senha,
     "raiz_merkle": raiz_merkle,
+    "cifrar": cifrar,
+    "decifrar": decifrar,
+    "gerar_par": gerar_par,
+    "assinar_com_privada": assinar_com_privada,
+    "conferir_com_publica": conferir_com_publica,
 }
