@@ -73,14 +73,22 @@ Saída esperada do último comando: `1 suites, 14 casos, 0 falhas`.
   O resultado vem no Sistema Internacional (use `.em(...)` para trocar).
   Se as unidades se cancelam (`m / m`), vira número comum.
 - Unidades: `mm cm m km`, `g kg t`, `ms s min h`, `Hz`, `m2 cm2 m3 L`,
-  `m/s km/h m/s2`, `N`, `J kJ Wh kWh`, `W kW cv`, `rad grau rad/s grau/s rpm`.
+  `m/s km/h m/s2`, `N`, `J kJ Wh kWh`, `W kW cv`, `rad grau rad/s grau/s rpm`,
+  `K °C C °F F`.
   Lista completa: `fuji.unidades.lista()`.
 - Ângulo: `fuji.unidades.sen(a)`, `cos(a)` e `tan(a)` recebem um ângulo
   (`medida(30, "grau")`), e `fuji.unidades.arco(angulo, raio)` dá o comprimento
   do arco. Ângulo é um tipo próprio: não dá pra somar com número solto.
 - `fuji.math.round(m, 1)` e `fuji.math.abs(m)` funcionam e mantêm a unidade.
-- Ainda **não tem temperatura** (Celsius tem deslocamento e o modelo de hoje só
-  multiplica). Está no caminho.
+- **Temperatura:** `25 °C` (ou `25 C`), `77 °F`, `298.15 K`. Converte com
+  `.em("K")`. Temperatura menos temperatura dá a diferença em `K`; para subir 5
+  graus some `5 K`. Somar duas temperaturas ou multiplicar `°C` é erro (0 °C não
+  é zero de calor): converta para `K` antes. Média: `fuji.unidades.media([t1, t2])`.
+- **Conferido antes de rodar:** uma conta com unidade que com certeza não fecha
+  (`2 m + 3 s`, `20 C * 2`) para o programa antes da primeira linha rodar,
+  com a linha do erro.
+- `a div b` é a divisão inteira; entre medidas do mesmo tipo diz quantas vezes
+  cabe: `10 m div 3 m` é `3`.
 
 ## `fuji.controle`
 

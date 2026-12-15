@@ -168,6 +168,12 @@ fn somar(a: int, b: int) -> int {
     return a + b
 }
 
+// Unidades na conta e valor dentro do texto
+let v = 80 km/h
+let agua = 25 °C
+print("v = {v.em("m/s")}, água a {agua.em("K")}")
+print([1, 2, 3].map(|x| x * 2), 7 div 2)
+
 // Null safety nativa
 let nome: str? = buscar_nome(id)
 let exibir = nome ?? "Anônimo"
@@ -294,6 +300,27 @@ Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
 Código que passava o mesmo nome duas vezes e contava com o último valor agora
 para com erro: deixe um só. Quem rodava `fuji --test` na raiz do repositório
 agora precisa dizer a pasta: `fuji --test tests/examples`.
+
+## Mudanças da 0.3.0
+
+| O quê | 0.2.1 | 0.3.0 |
+|---|---|---|
+| Instalar | só com Python | `fuji.exe` (e equivalentes no Mac e Linux) num comando, sem Python |
+| Valor dentro do texto | `"v = " + str(v)` | `"v = {v}"`, com qualquer conta dentro das chaves |
+| `{` dentro de texto | saía literal | abre um valor; pra escrever a chave mesmo use `{{` e `}}` |
+| Listas | só `for` e `push` | `l.map(\|x\| x * 2)` e `l.filter(\|x\| x > 0)` |
+| Dicionário no `for` | `for par in d.items()` e `par[0]` | `for chave, valor in d` |
+| Divisão inteira | `fuji.math.floor(a / b)` | `a div b` (e `10 m div 3 m` é `3`) |
+| Temperatura | não tinha | `K`, `°C` (ou `C`), `°F` (ou `F`), com o deslocamento tratado |
+| Erro de unidade | aparecia quando a linha rodava | aparece antes de a primeira linha rodar, quando é certo |
+| `-40 C .em("F")` | o `-` valia depois do `.em` | `-40 C` é um número só |
+| Criptografia | hash, HMAC, senha | também cifra (AES-256-GCM) e assina com par de chaves (Ed25519) |
+| Mensagens de erro | | dizem a linha e dão dica pra vírgula decimal, aspa curva, `^` e nome errado |
+
+Código que tinha `{` dentro de texto (JSON escrito à mão, por exemplo) troca
+por `{{` e `}}`: a Fuji para com erro explicando isso, em vez de mostrar errado.
+`div` virou palavra reservada, e `K`, `C` e `F` logo depois de um número agora
+são unidade.
 
 ## Roadmap
 

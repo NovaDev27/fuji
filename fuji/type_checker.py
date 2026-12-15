@@ -91,6 +91,7 @@ class TypeChecker:
         if isinstance(node, A.IntLiteral):    return INT
         if isinstance(node, A.FloatLiteral):  return FLOAT
         if isinstance(node, A.StringLiteral): return STR
+        if isinstance(node, A.InterpolatedString): return STR
         if isinstance(node, A.BoolLiteral):   return BOOL
         if isinstance(node, A.NullLiteral):   return NULL
         if isinstance(node, A.ListLiteral):
@@ -257,7 +258,8 @@ class TypeChecker:
         elif isinstance(stmt, A.ForStatement):
             iter_t = self._infer(stmt.iterable, env)
             inner_env = dict(env)
-            inner_env[stmt.variable] = ANY
+            for nome in (stmt.variables or [stmt.variable]):
+                inner_env[nome] = ANY
             self._check_block(stmt.body, inner_env, None)
 
         elif isinstance(stmt, A.WhileStatement):

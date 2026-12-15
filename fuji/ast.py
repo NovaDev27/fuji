@@ -63,6 +63,7 @@ class ForStatement:
     iterable: Any
     body:     Any
     label:    str | None = None
+    variables: list | None = None   # for chave, valor in ...  (2 nomes ou mais)
     line:     int = field(default=0, repr=False)
     col:      int = field(default=0, repr=False)
 
@@ -174,6 +175,13 @@ class UnitLiteral:
 @dataclass
 class StringLiteral:
     value: str
+    line:  int = field(default=0, repr=False)
+    col:   int = field(default=0, repr=False)
+
+@dataclass
+class InterpolatedString:
+    """Texto com valor dentro: "Olá, {nome}". parts = str ou expressão."""
+    parts: list
     line:  int = field(default=0, repr=False)
     col:   int = field(default=0, repr=False)
 

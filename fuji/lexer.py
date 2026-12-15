@@ -124,7 +124,14 @@ class Lexer:
     # ── Strings ───────────────────────────────────────────────────────────────
 
     def _read_string(self, line: int, col: int) -> Token:
+        """Lê um texto. `{conta}` dentro dele vira valor (interpolação).
+
+        Sem chaves, sai um STRING comum. Com chaves, sai um INTERP cujo valor
+        é a lista de partes: texto (str) ou expressão ({"codigo", "tokens", ...}).
+        `{{` e `}}` (ou `\\{` e `\\}`) escrevem a chave mesmo.
+        """
         self._advance()  # abre "
+        partes: list = []
         buf = []
         while True:
             ch = self._cur()
@@ -136,14 +143,81 @@ class Lexer:
             if ch == "\\":
                 self._advance()
                 esc = self._advance()
-                buf.append({"n": "\n", "t": "\t", "r": "\r",
-                            '"': '"', "\\": "\\"}.get(esc, f"\\{esc}"))
+                buf.append({"n": "\n", "t": "\t", "r": "\r", '"': '"', "\\": "\\",
+                            "{": "{", "}": "}"}.get(esc, f"\\{esc}"))
                 continue
             if ch == '"':
                 self._advance()
                 break
+            if ch == "{":
+                if self._peek() == "{":
+                    self._advance(); self._advance()
+                    buf.append("{")
+                    continue
+                if buf:
+                    partes.append("".join(buf))
+                    buf = []
+                partes.append(self._read_interpolacao())
+                continue
+            if ch == "}" and self._peek() == "}":
+                self._advance(); self._advance()
+                buf.append("}")
+                continue
             buf.append(self._advance())
-        return self._tok(TokenType.STRING, "".join(buf), line, col)
+        if not any(isinstance(p, dict) for p in partes):
+            return self._tok(TokenType.STRING, "".join(partes) + "".join(buf), line, col)
+        if buf:
+            partes.append("".join(buf))
+        return Token(TokenType.INTERP, partes, line, col)
+
+    def _read_interpolacao(self) -> dict:
+        """Lê `{conta}` dentro de um texto e já transforma a conta em tokens."""
+        line, col = self.line, self.col
+        self._advance()  # {
+        inicio_linha, inicio_col = self.line, self.col
+        dica_chave = ("║  Dica: dentro do texto, {nome} mostra o valor de nome. "
+                      "Pra escrever a chave mesmo, use {{ e }}.")
+        src = []
+        nivel = 0
+        while True:
+            ch = self._cur()
+            if ch in ("\0", "\n"):
+                raise LexerError(
+                    "Faltou fechar a chave '}' do valor dentro do texto.\n" + dica_chave,
+                    line, col)
+            if ch == '"':                       # texto dentro da conta: "{d["a"]}"
+                src.append(self._advance())
+                while self._cur() not in ('"', "\0", "\n"):
+                    if self._cur() == "\\":
+                        src.append(self._advance())
+                    src.append(self._advance())
+                if self._cur() == '"':
+                    src.append(self._advance())
+                continue
+            if ch == "{":
+                nivel += 1
+            elif ch == "}":
+                if nivel == 0:
+                    self._advance()
+                    break
+                nivel -= 1
+            src.append(self._advance())
+        codigo = "".join(src)
+        if not codigo.strip():
+            raise LexerError(
+                "Chaves vazias {} dentro do texto.\n"
+                "║  Dica: dentro das chaves vai o valor: \"Olá, {nome}\". "
+                "Pra escrever {} mesmo, use {{}}.",
+                line, col)
+        sub = Lexer(codigo)
+        sub.line, sub.col = inicio_linha, inicio_col
+        try:
+            tokens = sub.tokenize()
+        except LexerError:
+            raise LexerError(
+                f"'{{{codigo}}}' dentro do texto não é um valor que a Fuji entenda.\n" + dica_chave,
+                line, col) from None
+        return {"codigo": codigo, "tokens": tokens, "line": line, "col": col}
 
     # ── Números ───────────────────────────────────────────────────────────────
 

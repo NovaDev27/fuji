@@ -179,7 +179,7 @@ def test_io_e_json_em_portugues(tmp_path):
     falta = (tmp_path / "nao_existe.txt").as_posix()
     assert sem_python(run(f'import fuji.io\nprint(fuji.io.read_text("{falta}"))')) == \
         f'Err("read_text: arquivo não encontrado: {falta}")'
-    saida = sem_python(run('import fuji.json\nprint(fuji.json.parse("{a: 1}"))'))
+    saida = sem_python(run('import fuji.json\nprint(fuji.json.parse("{{a: 1}}"))'))
     assert "a chave precisa estar entre aspas duplas" in saida and "linha 1" in saida
 
 

@@ -153,7 +153,16 @@ def nome_do_tipo(v) -> str:
     return _NOMES_INTERNOS.get(nome, nome.lstrip("_") or "valor")
 
 
-_OPS_DE_NUMERO = {"+", "-", "*", "/", "%", "<", ">", "<=", ">="}
+def _piso_sem_ruido(q: float) -> int:
+    """floor que não cai no ruído do float: 0.3 / 0.1 = 2.9999999999999996 → 3."""
+    import math
+    perto = round(q)
+    if math.isclose(q, perto, rel_tol=1e-9, abs_tol=1e-12):
+        return int(perto)
+    return math.floor(q)
+
+
+_OPS_DE_NUMERO = {"+", "-", "*", "/", "%", "div", "<", ">", "<=", ">="}
 _TIPOS_FUJI = {"int", "float", "bool", "null", "Dict", "Ok", "Err", "fn", "Fatia"}
 
 _NOMES_INTERNOS = {"_Expectation": "Expectativa", "FujiNull": "null"}
@@ -367,6 +376,13 @@ class Interpreter:
                     + "\n".join(f"║  {e}" for e in errors)
                     + "\n╚═══════════════════════════════════════════"
                 )
+        from .conferir_unidades import conferir as _conferir_unidades
+        problema = _conferir_unidades(program)
+        if problema is not None:
+            e = _erro_fuji("Unidades", *problema.linhas,
+                           "(A Fuji achou isso antes de rodar: nenhuma linha do programa rodou.)")
+            e.linha_fuji = problema.linha
+            raise _com_linha(e) from None
         try:
             for stmt in program.body:
                 self._exec(stmt, self.globals)
@@ -507,10 +523,17 @@ class Interpreter:
                 f"║  Dica: use uma lista, string ou range no for.\n"
                 f"╚═══════════════════════════════════════════"
             )
+        nomes = node.variables
+        if nomes and isinstance(iterable, dict):
+            iterable = iterable.items()          # for chave, valor in dicionario
         for item in iterable:
             try:
                 body_env = Environment(env)
-                body_env.set(node.variable, item)
+                if nomes:
+                    for nome, valor in zip(nomes, self._desempacotar(item, nomes)):
+                        body_env.set(nome, valor)
+                else:
+                    body_env.set(node.variable, item)
                 self._exec_block(node.body, body_env)
             except BreakSignal as e:
                 if e.label and e.label != node.label:
@@ -520,6 +543,24 @@ class Interpreter:
                 if e.label and e.label != node.label:
                     raise
                 continue
+
+    def _desempacotar(self, item, nomes):
+        """for a, b in ...: cada item precisa ter exatamente len(nomes) partes."""
+        if isinstance(item, (tuple, list)) and len(item) == len(nomes):
+            return item
+        juntos = ", ".join(nomes)
+        if isinstance(item, (tuple, list)):
+            raise _erro_fuji(
+                "Runtime",
+                f"'for {juntos} in ...' pede {len(nomes)} partes em cada item, "
+                f"mas veio um item com {len(item)}: {mostrar_dentro(item)}.",
+                "Dica: confira quantos nomes você pôs antes do 'in'.")
+        raise _erro_fuji(
+            "Runtime",
+            f"'for {juntos} in ...' precisa de pares, mas o item é {nome_do_tipo(item)} "
+            f"({mostrar_dentro(item)}).",
+            "Dica: com dicionário, 'for chave, valor in d' já funciona. "
+            "Pra pegar a posição de uma lista, use 'for i in range(len(lista))'.")
 
     def _exec_WhileStatement(self, node: WhileStatement, env: Environment):
         while self._truthy(self._eval(node.condition, env)):
@@ -711,6 +752,9 @@ class Interpreter:
             env = env.parent
         return False
     def _eval_StringLiteral(self, n: StringLiteral, env): return n.value
+    def _eval_InterpolatedString(self, n: InterpolatedString, env):
+        return "".join(p if isinstance(p, str) else self._to_str(self._eval(p, env))
+                       for p in n.parts)
     def _eval_BoolLiteral(self, n: BoolLiteral, env): return n.value
     def _eval_NullLiteral(self, n: NullLiteral, env): return NULL
 
@@ -743,7 +787,7 @@ class Interpreter:
         tl, tr = nome_do_tipo(l), nome_do_tipo(r)
         verbo = {"+": "somar", "-": "subtrair", "*": "multiplicar", "/": "dividir",
                  "%": "tirar o resto (%) de", "<": "comparar", ">": "comparar",
-                 "<=": "comparar", ">=": "comparar"}.get(op, f"usar '{op}' com")
+                 "<=": "comparar", ">=": "comparar", "div": "fazer a divisão inteira (div) de"}.get(op, f"usar '{op}' com")
         linhas = [f"Não dá pra {verbo} {tl} com {tr} (em '{mostrar_dentro(l)} {op} {mostrar_dentro(r)}')."]
         if "str" in (tl, tr) and {tl, tr} & {"int", "float"}:
             linhas.append("Dica: se o texto é um número, converta antes: int(texto) ou float(texto).")
@@ -815,6 +859,8 @@ class Interpreter:
                 raise
             except Exception as e:
                 raise self._erro_de_operador(op, l, r, e)
+        if op == "div":
+            return self._divisao_inteira(l, r)
         if op == "==": return self._fuji_eq(l, r)
         if op == "!=": return not self._fuji_eq(l, r)
         if op == "<":
@@ -857,6 +903,20 @@ class Interpreter:
                 f"║  Dica: use um dos operadores: + - * / % == != < > <= >= and or in\n"
                 f"╚═══════════════════════════════════════════"
             )
+
+    def _divisao_inteira(self, l, r):
+        """7 div 2 == 3: quantas vezes r cabe inteiro em l (arredonda pra baixo)."""
+        from .stdlib.unidades import Medida
+        if isinstance(l, Medida) or isinstance(r, Medida):
+            return l // r
+        if not (isinstance(l, (int, float)) and isinstance(r, (int, float))):
+            raise self._erro_de_operador("div", l, r, TypeError())
+        if r == 0:
+            raise _erro_fuji("Runtime", "Divisão por zero não é permitida (div por 0).",
+                             "Dica: verifique se o divisor pode ser zero antes de dividir.")
+        if isinstance(l, int) and isinstance(r, int):
+            return l // r
+        return _piso_sem_ruido(l / r)
 
     def _eval_UnaryOp(self, n: UnaryOp, env: Environment):
         v = self._eval(n.operand, env)
@@ -1198,6 +1258,9 @@ class Interpreter:
                 "first": lambda: obj[0] if obj else NULL,
                 "last": lambda: obj[-1] if obj else NULL,
                 "contains": lambda v: v in obj,
+                "map": lambda f: [self._chamar_na_lista(f, x, "map") for x in obj],
+                "filter": lambda f: [x for x in obj
+                                     if self._truthy(self._chamar_na_lista(f, x, "filter"))],
             }
             if n.member in methods:
                 return _batizar(methods[n.member], n.member)
@@ -1230,6 +1293,14 @@ class Interpreter:
                    "║  Dica: verifique a ortografia do membro ou use println() para inspecionar o valor.\n")
                 + "╚═══════════════════════════════════════════"
             )
+
+    def _chamar_na_lista(self, f, item, metodo):
+        if not callable(f):
+            raise _erro_fuji(
+                "Tipos",
+                f".{metodo}() recebe uma função, mas veio {nome_do_tipo(f)} ({mostrar_dentro(f)}).",
+                f"Dica: lista.{metodo}(|x| x * 2)  — o |x| é o item da vez.")
+        return f(item)
 
     def _eval_IndexExpression(self, n: IndexExpression, env: Environment):
         obj = self._eval(n.obj, env)

@@ -161,9 +161,9 @@ def test_arco_com_raio_errado():
     assert "raio do arco" in msg
 
 
-def test_temperatura_ainda_nao_existe():
-    msg = erro('let x = medida(25, "C")')
-    assert "não existe" in msg
+def test_temperatura_existe_com_deslocamento():
+    assert run('print(medida(25, "C").em("K"))') == "298.15 K"
+    assert run('print(medida(25, "°C").em("°F"))') == "77 °F"
 
 
 def test_negativo():
@@ -326,3 +326,10 @@ def test_exemplo_piloto_automatico_chega_perto_de_80():
     assert ultima.startswith("60 s")
     kmh = float(ultima.split()[2])
     assert 79.5 < kmh < 80.5
+
+
+def test_exemplo_aquecedor_usa_temperatura_e_interpolacao():
+    saida = _rodar_arquivo("trilhas/engenharia/exemplos/aquecedor.fj")
+    assert "de 22 °C a 100 °C com 2 kW: 4.08135 min" in saida
+    assert "a água ferve a 212 °F" in saida
+    assert "cabem 13 chaleiras" in saida

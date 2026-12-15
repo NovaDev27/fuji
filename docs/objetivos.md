@@ -47,9 +47,9 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
   do robô e processar dados de sensor. Comandar um protótipo de verdade (pinos
   de um Raspberry Pi, Arduino pela serial) está no caminho, mas **ainda não tem
   exemplo rodando**: até ter, não conte com isso.
-- Ainda não tem **temperatura**. Celsius e Fahrenheit têm deslocamento (0 °C
-  não é "zero de calor") e o modelo de unidades de hoje só multiplica. É uma
-  ausência conhecida.
+- **Temperatura** tem deslocamento (0 °C não é "zero de calor"), e a Fuji
+  trata isso: diferença sai em K, somar duas temperaturas ou multiplicar °C é
+  erro com explicação. Unidade elétrica (volt, ampère) e pressão ainda não têm.
 
 **Criptografia**
 - Cifrar (AES-256-GCM) e o par de chaves (Ed25519) vêm da biblioteca
@@ -70,7 +70,7 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 | Trilha | Já tem | Próximo | Depois |
 |---|---|---|---|
 | Robótica | Robô 2D simulado, sensores, missões "ir ao alvo" e "seguir parede", animação | Ruído de sensor e escorregamento (opcional), encoder por roda, mais missões (labirinto, estacionar) | Ponte com hardware de verdade: Raspberry Pi (GPIO) e Arduino pela serial |
-| Engenharia | Unidade na sintaxe (com ângulo), PID, exemplo do piloto automático | Temperatura; unidades checadas antes de rodar (no `--check`) | Ler dado de sensor de verdade (CSV de data logger) já com unidade |
+| Engenharia | Unidade na sintaxe (com ângulo e temperatura), conferida antes de rodar, PID, exemplo do piloto automático | Ler dado de sensor de verdade (CSV de data logger) já com unidade | Pressão, tensão e corrente elétrica como unidades |
 | Criptografia | Hash, HMAC, PBKDF2, chave e token, Merkle, comando assinado com proteção contra replay, cifrar com AES-256-GCM, par de chaves (Ed25519) e atualização de firmware assinada | Guardar o último contador e a versão instalada em arquivo (sobreviver ao reinício) | Cofre de chaves; combinar chave pela rede (X25519) |
 
 Cada passo novo entra com testes e no CI, como o resto da linguagem.

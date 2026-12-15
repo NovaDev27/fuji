@@ -145,7 +145,7 @@ fn contar_itens() {
 
 // ─── Iniciar servidor ──────────────────────────────────────────────────────
 println("API concorrencia rodando em http://127.0.0.1:5001")
-println("  POST   /itens          { nome: str }")
+println("  POST   /itens          {{ nome: str }}")
 println("  GET    /itens")
 println("  GET    /itens/contagem")
 app.run(port = 5001)

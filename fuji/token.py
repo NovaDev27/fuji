@@ -7,6 +7,7 @@ class TokenType(Enum):
     INT        = auto()   # 42, 0, 999
     FLOAT      = auto()   # 3.14, 0.5
     STRING     = auto()   # "Olá, Fuji"
+    INTERP     = auto()   # "Olá, {nome}" — texto com valor dentro (value = lista de partes)
     BOOL       = auto()   # true, false
     NULL       = auto()   # null
     UNIT       = auto()   # unidade colada num número: 2 m/s, 500 ms, 90 grau
@@ -76,6 +77,8 @@ KEYWORDS: set[str] = {
     "true", "false", "null",
     # Lógica
     "and", "or", "not", "in",
+    # Divisão inteira (// é comentário)
+    "div",
     # Erros
     "Result", "Ok", "Err",
     # Testes

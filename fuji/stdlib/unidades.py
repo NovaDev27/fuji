@@ -26,96 +26,122 @@ Regras:
 Ângulo: "rad", "grau", "rad/s", "grau/s", "rpm". Funções sen, cos, tan
 recebem ângulo; arco(angulo, raio) dá o comprimento do arco.
 
-Ausência conhecida: temperatura. Celsius e Fahrenheit têm deslocamento
-(0 °C não é "zero de calor"), e o modelo daqui só multiplica. Fica para
-uma versão futura.
+Temperatura: "K", "°C" (ou "C") e "°F" (ou "F"). Celsius e Fahrenheit têm
+deslocamento (0 °C não é "zero de calor"), então:
+    t + 5 K        sobe 5 graus (5 K é a mesma diferença que 5 °C)
+    t2 - t1        dá a diferença, em K
+    t1 + t2        é erro: somar duas temperaturas não tem sentido físico
+    2 * t, t / 2   é erro com °C e °F: converta antes, t.em("K")
+    media([t1, t2]) faz a média certa.
 
 Internamente tudo é guardado no Sistema Internacional (m, kg, s, rad).
 """
 
 import math as _math
 
-# Dimensão = (comprimento, massa, tempo) em expoentes. Ex.: m/s2 = (1, 0, -2, 0)
+# Dimensão = expoentes de (comprimento, massa, tempo, ângulo, temperatura).
+# Ex.: m/s2 = (1, 0, -2, 0, 0)
 _UNIDADES = {
     # comprimento
-    "mm": (0.001, (1, 0, 0, 0)),
-    "cm": (0.01, (1, 0, 0, 0)),
-    "m": (1.0, (1, 0, 0, 0)),
-    "km": (1000.0, (1, 0, 0, 0)),
+    "mm": (0.001, (1, 0, 0, 0, 0)),
+    "cm": (0.01, (1, 0, 0, 0, 0)),
+    "m": (1.0, (1, 0, 0, 0, 0)),
+    "km": (1000.0, (1, 0, 0, 0, 0)),
     # massa
-    "g": (0.001, (0, 1, 0, 0)),
-    "kg": (1.0, (0, 1, 0, 0)),
-    "t": (1000.0, (0, 1, 0, 0)),
+    "g": (0.001, (0, 1, 0, 0, 0)),
+    "kg": (1.0, (0, 1, 0, 0, 0)),
+    "t": (1000.0, (0, 1, 0, 0, 0)),
     # tempo
-    "ms": (0.001, (0, 0, 1, 0)),
-    "s": (1.0, (0, 0, 1, 0)),
-    "min": (60.0, (0, 0, 1, 0)),
-    "h": (3600.0, (0, 0, 1, 0)),
+    "ms": (0.001, (0, 0, 1, 0, 0)),
+    "s": (1.0, (0, 0, 1, 0, 0)),
+    "min": (60.0, (0, 0, 1, 0, 0)),
+    "h": (3600.0, (0, 0, 1, 0, 0)),
     # frequência
-    "Hz": (1.0, (0, 0, -1, 0)),
+    "Hz": (1.0, (0, 0, -1, 0, 0)),
     # área e volume
-    "m2": (1.0, (2, 0, 0, 0)),
-    "cm2": (0.0001, (2, 0, 0, 0)),
-    "m3": (1.0, (3, 0, 0, 0)),
-    "L": (0.001, (3, 0, 0, 0)),
+    "m2": (1.0, (2, 0, 0, 0, 0)),
+    "cm2": (0.0001, (2, 0, 0, 0, 0)),
+    "m3": (1.0, (3, 0, 0, 0, 0)),
+    "L": (0.001, (3, 0, 0, 0, 0)),
     # velocidade e aceleração
-    "m/s": (1.0, (1, 0, -1, 0)),
-    "km/h": (1 / 3.6, (1, 0, -1, 0)),
-    "m/s2": (1.0, (1, 0, -2, 0)),
+    "m/s": (1.0, (1, 0, -1, 0, 0)),
+    "km/h": (1 / 3.6, (1, 0, -1, 0, 0)),
+    "m/s2": (1.0, (1, 0, -2, 0, 0)),
     # força, energia, potência
-    "N": (1.0, (1, 1, -2, 0)),
-    "J": (1.0, (2, 1, -2, 0)),
-    "kJ": (1000.0, (2, 1, -2, 0)),
-    "Wh": (3600.0, (2, 1, -2, 0)),
-    "kWh": (3_600_000.0, (2, 1, -2, 0)),
-    "W": (1.0, (2, 1, -3, 0)),
-    "kW": (1000.0, (2, 1, -3, 0)),
-    "cv": (735.49875, (2, 1, -3, 0)),
+    "N": (1.0, (1, 1, -2, 0, 0)),
+    "J": (1.0, (2, 1, -2, 0, 0)),
+    "kJ": (1000.0, (2, 1, -2, 0, 0)),
+    "Wh": (3600.0, (2, 1, -2, 0, 0)),
+    "kWh": (3_600_000.0, (2, 1, -2, 0, 0)),
+    "W": (1.0, (2, 1, -3, 0, 0)),
+    "kW": (1000.0, (2, 1, -3, 0, 0)),
+    "cv": (735.49875, (2, 1, -3, 0, 0)),
     # ângulo e rotação
-    "rad": (1.0, (0, 0, 0, 1)),
-    "grau": (_math.pi / 180, (0, 0, 0, 1)),
-    "rad/s": (1.0, (0, 0, -1, 1)),
-    "grau/s": (_math.pi / 180, (0, 0, -1, 1)),
-    "rpm": (2 * _math.pi / 60, (0, 0, -1, 1)),
+    "rad": (1.0, (0, 0, 0, 1, 0)),
+    "grau": (_math.pi / 180, (0, 0, 0, 1, 0)),
+    "rad/s": (1.0, (0, 0, -1, 1, 0)),
+    "grau/s": (_math.pi / 180, (0, 0, -1, 1, 0)),
+    "rpm": (2 * _math.pi / 60, (0, 0, -1, 1, 0)),
+    # temperatura: K é a escala absoluta (0 K = zero de calor) e vale em
+    # qualquer conta. °C e °F têm deslocamento (ver _DESLOCAMENTO); C e F são
+    # o mesmo sem o °, pra quem não acha o ° no teclado.
+    "K": (1.0, (0, 0, 0, 0, 1)),
+    "°C": (1.0, (0, 0, 0, 0, 1)),
+    "C": (1.0, (0, 0, 0, 0, 1)),
+    "°F": (5 / 9, (0, 0, 0, 0, 1)),
+    "F": (5 / 9, (0, 0, 0, 0, 1)),
+}
+
+# Quanto somar (em K) depois de multiplicar pela escala: 0 °C = 273,15 K e
+# 0 °F = 459,67 × 5/9 K. Só a temperatura tem isso.
+_DESLOCAMENTO = {
+    "°C": 273.15,
+    "C": 273.15,
+    "°F": 459.67 * 5 / 9,
+    "F": 459.67 * 5 / 9,
 }
 
 # Unidade SI usada quando uma conta cria uma dimensão nova
 _SI_DA_DIMENSAO = {
-    (1, 0, 0, 0): "m",
-    (0, 1, 0, 0): "kg",
-    (0, 0, 1, 0): "s",
-    (0, 0, -1, 0): "Hz",
-    (2, 0, 0, 0): "m2",
-    (3, 0, 0, 0): "m3",
-    (1, 0, -1, 0): "m/s",
-    (1, 0, -2, 0): "m/s2",
-    (1, 1, -2, 0): "N",
-    (2, 1, -2, 0): "J",
-    (2, 1, -3, 0): "W",
-    (0, 0, 0, 1): "rad",
-    (0, 0, -1, 1): "rad/s",
+    (1, 0, 0, 0, 0): "m",
+    (0, 1, 0, 0, 0): "kg",
+    (0, 0, 1, 0, 0): "s",
+    (0, 0, -1, 0, 0): "Hz",
+    (2, 0, 0, 0, 0): "m2",
+    (3, 0, 0, 0, 0): "m3",
+    (1, 0, -1, 0, 0): "m/s",
+    (1, 0, -2, 0, 0): "m/s2",
+    (1, 1, -2, 0, 0): "N",
+    (2, 1, -2, 0, 0): "J",
+    (2, 1, -3, 0, 0): "W",
+    (0, 0, 0, 1, 0): "rad",
+    (0, 0, -1, 1, 0): "rad/s",
+    (0, 0, 0, 0, 1): "K",
 }
 
 _NOME_DA_DIMENSAO = {
-    (1, 0, 0, 0): "comprimento",
-    (0, 1, 0, 0): "massa",
-    (0, 0, 1, 0): "tempo",
-    (0, 0, -1, 0): "frequência",
-    (2, 0, 0, 0): "área",
-    (3, 0, 0, 0): "volume",
-    (1, 0, -1, 0): "velocidade",
-    (1, 0, -2, 0): "aceleração",
-    (1, 1, -2, 0): "força",
-    (2, 1, -2, 0): "energia",
-    (2, 1, -3, 0): "potência",
-    (0, 0, 0, 1): "ângulo",
-    (0, 0, -1, 1): "velocidade angular",
+    (1, 0, 0, 0, 0): "comprimento",
+    (0, 1, 0, 0, 0): "massa",
+    (0, 0, 1, 0, 0): "tempo",
+    (0, 0, -1, 0, 0): "frequência",
+    (2, 0, 0, 0, 0): "área",
+    (3, 0, 0, 0, 0): "volume",
+    (1, 0, -1, 0, 0): "velocidade",
+    (1, 0, -2, 0, 0): "aceleração",
+    (1, 1, -2, 0, 0): "força",
+    (2, 1, -2, 0, 0): "energia",
+    (2, 1, -3, 0, 0): "potência",
+    (0, 0, 0, 1, 0): "ângulo",
+    (0, 0, -1, 1, 0): "velocidade angular",
+    (0, 0, 0, 0, 1): "temperatura",
 }
 
-_SEM_DIMENSAO = (0, 0, 0, 0)
-_TEMPO = (0, 0, 1, 0)
-_ANGULO = (0, 0, 0, 1)
-_COMPRIMENTO = (1, 0, 0, 0)
+_SEM_DIMENSAO = (0, 0, 0, 0, 0)
+_TEMPO = (0, 0, 1, 0, 0)
+_ANGULO = (0, 0, 0, 1, 0)
+_COMPRIMENTO = (1, 0, 0, 0, 0)
+_VELOCIDADE = (1, 0, -1, 0, 0)
+_TEMPERATURA = (0, 0, 0, 0, 1)
 
 
 def _erro(*linhas):
@@ -129,7 +155,7 @@ def _erro(*linhas):
 
 def _composta(dim):
     """Escreve uma dimensão sem nome conhecido, ex.: m2·kg/s3."""
-    simbolos = ("m", "kg", "s", "rad")
+    simbolos = ("m", "kg", "s", "rad", "K")
     cima, baixo = [], []
     for simb, exp in zip(simbolos, dim):
         if exp == 0:
@@ -160,18 +186,19 @@ def _eh_numero(x):
 class Medida:
     """Número com unidade. Guarda o valor em SI e a unidade de exibição."""
 
-    __slots__ = ("_si", "_dim", "_unidade", "_escala")
+    __slots__ = ("_si", "_dim", "_unidade", "_escala", "_desloc")
 
-    def __init__(self, si, dim, unidade, escala):
+    def __init__(self, si, dim, unidade, escala, desloc=0.0):
         self._si = float(si)
         self._dim = tuple(dim)
         self._unidade = unidade
         self._escala = escala
+        self._desloc = desloc      # só °C e °F: o SI (kelvin) = valor × escala + desloc
 
     # ── leitura ─────────────────────────────────────────────────────────
     @property
     def valor(self):
-        return self._si / self._escala
+        return (self._si - self._desloc) / self._escala
 
     @property
     def unidade(self):
@@ -190,7 +217,7 @@ class Medida:
                 "Dica: só dá pra converter entre unidades do mesmo tipo "
                 "(ex.: km/h em m/s, min em s).",
             )
-        return Medida(self._si, dim, unidade, escala)
+        return Medida(self._si, dim, unidade, escala, _DESLOCAMENTO.get(unidade, 0.0))
 
     def valor_em(self, unidade):
         return self.em(unidade).valor
@@ -220,7 +247,15 @@ class Medida:
 
     def __add__(self, outra):
         self._mesmo_tipo(outra, "somar")
-        return Medida(self._si + outra._si, self._dim, self._unidade, self._escala)
+        if self._desloc and outra._desloc:
+            raise _erro(
+                f"Não dá pra somar duas temperaturas ({self} + {outra}).",
+                "Dica: 0 °C não é zero de calor, então a soma não tem sentido. "
+                f"Pra subir a temperatura, some uma diferença em K: t + 5 K "
+                "(5 K é a mesma diferença que 5 °C). Pra média, use fuji.unidades.media([t1, t2]).",
+            )
+        base = outra if outra._desloc else self
+        return Medida(self._si + outra._si, self._dim, base._unidade, base._escala, base._desloc)
 
     def __radd__(self, outra):
         # Só chega aqui com número + medida (medida + medida usa __add__)
@@ -228,15 +263,36 @@ class Medida:
 
     def __sub__(self, outra):
         self._mesmo_tipo(outra, "subtrair")
-        return Medida(self._si - outra._si, self._dim, self._unidade, self._escala)
+        if self._desloc and outra._desloc:
+            # Diferença entre duas temperaturas: fica em K (1 K = 1 °C de diferença)
+            return Medida(self._si - outra._si, self._dim, "K", 1.0)
+        if outra._desloc:
+            raise _erro(
+                f"Não dá pra tirar a temperatura {outra} de {self}.",
+                "Dica: o que dá é temperatura - diferença (t - 5 K) ou "
+                "temperatura - temperatura (t2 - t1, que dá a diferença em K).",
+            )
+        return Medida(self._si - outra._si, self._dim, self._unidade, self._escala, self._desloc)
 
     def __rsub__(self, outra):
         self._mesmo_tipo(outra, "subtrair")
 
     def __neg__(self):
-        return Medida(-self._si, self._dim, self._unidade, self._escala)
+        # -10 °C é dez abaixo do zero da escala dela (não -10 × 273 K)
+        return Medida(2 * self._desloc - self._si, self._dim, self._unidade,
+                      self._escala, self._desloc)
+
+    def _sem_deslocamento(self, outra, verbo):
+        for m in (self, outra):
+            if isinstance(m, Medida) and m._desloc:
+                raise _erro(
+                    f"Não dá pra {verbo} a temperatura {m} direto: 0 {m._unidade} não é zero de calor.",
+                    "Dica: converta pra kelvin antes: t.em(\"K\"). "
+                    "Pra média, use fuji.unidades.media([t1, t2]).",
+                )
 
     def _combinar(self, outra, sinal):
+        self._sem_deslocamento(outra, "multiplicar" if sinal == 1 else "dividir")
         if _eh_numero(outra):
             fator = outra if sinal == 1 else 1 / outra
             return Medida(self._si * fator, self._dim, self._unidade, self._escala)
@@ -265,11 +321,34 @@ class Medida:
     def __rtruediv__(self, outra):
         if not _eh_numero(outra):
             return NotImplemented
+        self._sem_deslocamento(outra, "dividir por")
         if self._si == 0:
             raise _erro(f"Divisão por zero: a medida do divisor vale 0 {self._unidade}.")
         dim = tuple(-d for d in self._dim)
         unidade = _SI_DA_DIMENSAO.get(dim, _composta(dim))
         return Medida(outra / self._si, dim, unidade, 1.0)
+
+    def __floordiv__(self, outra):
+        """a div b: quantas vezes b cabe inteiro em a (10 m div 3 m == 3)."""
+        if not isinstance(outra, Medida) or outra._dim != self._dim or self._desloc or outra._desloc:
+            raise _erro(
+                f"div com medida só entre duas medidas do mesmo tipo ({self} div {_formatar(outra)}).",
+                "Dica: 10 m div 3 m dá 3 (quantas vezes cabe). "
+                "Pra dividir uma medida por um número, use /.",
+            )
+        if outra._si == 0:
+            raise _erro(f"Divisão por zero: a medida do divisor vale 0 {outra._unidade}.")
+        q = self._si / outra._si
+        perto = round(q)
+        if _math.isclose(q, perto, rel_tol=1e-9, abs_tol=1e-12):
+            return int(perto)
+        return _math.floor(q)
+
+    def __rfloordiv__(self, outra):
+        raise _erro(
+            f"div com medida só entre duas medidas do mesmo tipo ({_formatar(outra)} div {self}).",
+            "Dica: 10 m div 3 m dá 3 (quantas vezes cabe).",
+        )
 
     # ── comparação ──────────────────────────────────────────────────────
     def __lt__(self, outra):
@@ -325,11 +404,12 @@ class Medida:
                          "use int(m.valor_em(\"unidade\")).")
 
     def __abs__(self):
-        return Medida(abs(self._si), self._dim, self._unidade, self._escala)
+        return -self if self.valor < 0 else self
 
     def __round__(self, casas=None):
         v = round(self.valor, casas) if casas is not None else round(self.valor)
-        return Medida(v * self._escala, self._dim, self._unidade, self._escala)
+        return Medida(v * self._escala + self._desloc, self._dim, self._unidade,
+                      self._escala, self._desloc)
 
     def __hash__(self):
         return hash((round(self._si, 9), self._dim))
@@ -355,6 +435,8 @@ _NOMES_POR_EXTENSO = {
     "ms": "milissegundo", "s": "segundo", "min": "minuto", "h": "hora",
     "Hz": "hertz", "L": "litro", "N": "newton", "J": "joule", "W": "watt",
     "rad": "radiano", "grau": "grau", "rpm": "rotação por minuto",
+    "K": "kelvin", "°C": "grau Celsius", "C": "grau Celsius",
+    "°F": "grau Fahrenheit", "F": "grau Fahrenheit",
 }
 
 
@@ -371,7 +453,8 @@ def medida(valor, unidade):
             "Exemplo: fuji.unidades.medida(80, \"km/h\")",
         )
     escala, dim = _pegar_unidade(unidade)
-    return Medida(valor * escala, dim, unidade, escala)
+    desloc = _DESLOCAMENTO.get(unidade, 0.0)
+    return Medida(valor * escala + desloc, dim, unidade, escala, desloc)
 
 
 def _angulo_em_rad(angulo, funcao):
@@ -407,6 +490,27 @@ def arco(angulo, raio):
     return Medida(rad * raio._si, _COMPRIMENTO, raio._unidade, raio._escala)
 
 
+def media(itens):
+    """Média de números ou de medidas do mesmo tipo (temperatura também)."""
+    lista = list(itens) if isinstance(itens, (list, tuple)) else None
+    if not lista:
+        raise _erro(
+            "media() recebe uma lista com pelo menos um valor.",
+            "Exemplo: fuji.unidades.media([20 °C, 30 °C])",
+        )
+    if all(_eh_numero(x) for x in lista):
+        return sum(lista) / len(lista)
+    primeiro = lista[0]
+    for x in lista:
+        if not isinstance(x, Medida) or not isinstance(primeiro, Medida) or x._dim != primeiro._dim:
+            raise _erro(
+                "media() precisa de valores do mesmo tipo: só números, ou só medidas do mesmo tipo.",
+                f"Veio {_formatar(primeiro)} junto com {_formatar(x)}.",
+            )
+    si = sum(x._si for x in lista) / len(lista)
+    return Medida(si, primeiro._dim, primeiro._unidade, primeiro._escala, primeiro._desloc)
+
+
 def eh_medida(x):
     return isinstance(x, Medida)
 
@@ -422,5 +526,6 @@ MODULE = {
     "cos": cos,
     "tan": tan,
     "arco": arco,
+    "media": media,
     "lista": lista,
 }

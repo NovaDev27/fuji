@@ -56,10 +56,7 @@ import os as _os
 from fuji.interpreter import FujiOk, FujiErr
 from fuji.stdlib.unidades import Medida, medida as _medida
 
-_COMPRIMENTO = (1, 0, 0, 0)
-_TEMPO = (0, 0, 1, 0)
-_VELOCIDADE = (1, 0, -1, 0)
-_ANGULO = (0, 0, 0, 1)
+from fuji.stdlib.unidades import _COMPRIMENTO, _TEMPO, _VELOCIDADE, _ANGULO
 
 RAIO = 0.10            # m — o robô é um círculo de 20 cm
 ENTRE_RODAS = 0.18     # m

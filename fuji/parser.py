@@ -39,6 +39,7 @@ class Parser:
     def __init__(self, tokens: list[Token]):
         self.tokens = tokens
         self.pos    = 0
+        self._negativo = False   # um "-" colado num número literal (ver _parse_unary)
 
     # ── Utilitários ──────────────────────────────────────────────────────────
 
@@ -330,11 +331,14 @@ class Parser:
 
     def _parse_for(self) -> A.ForStatement:
         tok  = self._expect_kw("for")
-        var  = self._expect(TokenType.IDENT).value
+        nomes = [self._expect(TokenType.IDENT).value]
+        while self._match(TokenType.COMMA):          # for chave, valor in d
+            nomes.append(self._expect(TokenType.IDENT).value)
         self._expect_kw("in")
         it   = self._parse_expr()
         body = self._parse_block()
-        return A.ForStatement(variable=var, iterable=it, body=body,
+        return A.ForStatement(variable=nomes[0], iterable=it, body=body,
+                               variables=nomes if len(nomes) > 1 else None,
                                line=tok.line, col=tok.col)
 
     def _check_condition(self, cond, palavra: str) -> None:
@@ -684,6 +688,8 @@ class Parser:
         if tok.type in (TokenType.STAR, TokenType.SLASH,
                         TokenType.PERCENT):              return 6
         # keyword ops
+        if tok.type == TokenType.KEYWORD and tok.value == "div":
+            return 6
         if tok.type == TokenType.KEYWORD and tok.value in ("and", "or", "in"):
             return 2 if tok.value != "in" else 4
         return -1
@@ -691,6 +697,12 @@ class Parser:
     def _parse_unary(self) -> A.Expression:
         self._skip_newlines()
         tok = self._cur()
+        if tok.type == TokenType.MINUS and self._peek().type in (TokenType.INT, TokenType.FLOAT):
+            # -40 C é um número só: o "-" vem antes de .em(), não depois
+            # (com °C isso muda o resultado: (-40 C).em("F") ≠ -(40 C).em("F")).
+            self._advance()
+            self._negativo = True
+            return self._parse_postfix()
         if tok.type == TokenType.MINUS:
             self._advance()
             return A.UnaryOp(op="-", operand=self._parse_unary(),
@@ -798,6 +810,9 @@ class Parser:
         if tok.type in (TokenType.INT, TokenType.FLOAT):
             self._advance()
             valor = int(tok.value, 0) if tok.type == TokenType.INT else float(tok.value)
+            if self._negativo:
+                valor = -valor
+                self._negativo = False
             seguinte = self._cur()
             if seguinte.type == TokenType.UNIT:
                 self._advance()
@@ -829,6 +844,10 @@ class Parser:
         if tok.type == TokenType.STRING:
             self._advance()
             return A.StringLiteral(value=tok.value, line=tok.line, col=tok.col)
+
+        if tok.type == TokenType.INTERP:
+            self._advance()
+            return self._parse_interpolacao(tok)
 
         if tok.type == TokenType.BOOL:
             self._advance()
@@ -917,6 +936,29 @@ class Parser:
             f"Não esperava {_legivel(tok)} aqui: isso não começa um valor.\n"
             f"║  Dica: confira se não sobrou ou faltou algo antes, na mesma linha.",
             tok.line, tok.col)
+
+    def _parse_interpolacao(self, tok: Token) -> A.InterpolatedString:
+        """"Olá, {nome}": cada {conta} já veio em tokens do lexer."""
+        partes = []
+        for parte in tok.value:
+            if isinstance(parte, str):
+                partes.append(parte)
+                continue
+            codigo = parte["codigo"]
+            sub = Parser(parte["tokens"])
+            try:
+                expr = sub._parse_expr()
+                sub._skip_newlines()
+                if not sub._check(TokenType.EOF):
+                    raise ParseError("sobrou", parte["line"], parte["col"])
+            except ParseError:
+                raise ParseError(
+                    f"'{{{codigo.strip()}}}' dentro do texto não é um valor.\n"
+                    f"║  Dica: dentro do texto, {{nome}} mostra o valor de nome (uma variável ou conta).\n"
+                    f"║        Pra escrever a chave mesmo, use {{{{ e }}}}: \"{{{{{codigo}}}}}\"",
+                    parte["line"], parte["col"]) from None
+            partes.append(expr)
+        return A.InterpolatedString(parts=partes, line=tok.line, col=tok.col)
 
     def _parse_dict_literal(self) -> A.DictLiteral:
         tok = self._advance()  # consome {

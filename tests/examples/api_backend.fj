@@ -108,6 +108,6 @@ fn get_task(id: str) {
 // ─── Iniciar servidor ─────────────────────────────────────────────────────
 println("API rodando em http://127.0.0.1:5000")
 println("  GET    /tasks")
-println("  POST   /tasks  { title: str (obrigatorio), email: str (opcional) }")
+println("  POST   /tasks  {{ title: str (obrigatorio), email: str (opcional) }}")
 println("  GET    /tasks/<id>")
 app.run()

@@ -59,12 +59,17 @@ print(100 km/h > 20 m/s)       // → true
 print(v.tipo)                  // → velocidade
 ```
 
-Somar coisas que não combinam para o programa na hora:
+Somar coisas que não combinam para o programa, e antes de ele começar: a
+Fuji confere as unidades do código inteiro antes de rodar a primeira linha.
 
 ```fuji-erro
 print(1 m + 2 s)
 // erro: Não dá pra somar comprimento (m) com tempo (s)
 ```
+
+A conferência antes de rodar só acusa o que tem certeza (número escrito no
+código, variável de `let` que não muda). O resto continua sendo conferido
+durante a execução, conta por conta.
 
 Unidades que a Fuji conhece:
 
@@ -76,21 +81,50 @@ Unidades que a Fuji conhece:
 | velocidade, aceleração | `m/s` `km/h`, `m/s2` |
 | força, energia, potência | `N`, `J` `kJ` `Wh` `kWh`, `W` `kW` `cv` |
 | ângulo, rotação | `rad` `grau`, `rad/s` `grau/s` `rpm` |
+| temperatura | `K`, `°C` `C`, `°F` `F` |
 
 A unidade vai colada ou com um espaço (`2 m/s`), mas sem espaço dentro dela:
-`2 m / s` é erro. Ainda não tem temperatura. Seno, cosseno e arco com ângulo
-ficam em `fuji.unidades` (veja Módulos).
+`2 m / s` é erro. Seno, cosseno e arco com ângulo ficam em `fuji.unidades`
+(veja Módulos).
+
+### Temperatura
+
+`C` e `F` são o mesmo que `°C` e `°F`, para quem não acha o `°` no teclado.
+Celsius e Fahrenheit têm deslocamento (0 °C não é "zero de calor"), então:
+
+```fuji
+let agua = 25 °C
+print(agua.em("K"), agua.em("°F"))     // → 298.15 K 77 °F
+print(80 C - 20 C)                     // → 60 K
+print(agua + 5 K, agua - 5 K)          // → 30 °C 20 °C
+print(-10 C, 0 C == 32 F)              // → -10 C true
+```
+
+- Temperatura menos temperatura dá a diferença, em `K` (1 K de diferença é o
+  mesmo que 1 °C). Para subir 5 graus, some `5 K`.
+- Somar duas temperaturas (`20 C + 30 C`) é erro: não tem sentido físico. Para
+  a média, use `fuji.unidades.media([t1, t2])`.
+- Multiplicar ou dividir `°C`/`°F` é erro. Converta antes: `t.em("K") * 2`. Em
+  kelvin vale qualquer conta, ex.: calor `Q = m · c · ΔT`:
+
+```fuji
+let c = 4186 J / (1 kg * 1 K)          // calor específico da água
+print(2 kg * c * (80 C - 20 C))        // → 502320 J
+```
 
 ## Contas, comparações e lógica
 
 ```fuji
-print(7 / 2, 7 % 2, 2 * 3 - 1)      // → 3.5 1 5
+print(7 / 2, 7 div 2, 7 % 2)        // → 3.5 3 1
+print(2 * 3 - 1, -7 div 2)          // → 5 -4
 print(3 == 3, 3 != 4, 2 <= 1)       // → true true false
 print(true and not false, false or true)   // → true true
 print(2 in [1, 2, 3], "Fu" in "Fuji")      // → true true
 ```
 
-- `//` é comentário, não divisão inteira. Para arredondar use `fuji.math.floor`.
+- `div` é a divisão inteira: quantas vezes cabe, arredondando para baixo
+  (`-7 div 2` é `-4`, e `a == (a div b) * b + a % b`). Com medidas, só entre
+  duas do mesmo tipo: `10 m div 3 m` é `3`. `//` é comentário, não divisão.
 - `true` e `false` não são números: `true + 1` é erro e `1 == true` é `false`.
 
 ## Texto
@@ -107,8 +141,24 @@ print("a-b".replace("-", "+"))          // → a+b
 print("-".join(["x", "y", "z"]))        // → x-y-z
 ```
 
-Também tem `lower()` e `ends_with(x)`. Não tem interpolação: `"v = ${v}"`
-imprime literal. Junte com `+` e `str(v)`. Escapes: `\n`, `\t`, `\"`, `\\`.
+Também tem `lower()` e `ends_with(x)`. Escapes: `\n`, `\t`, `\"`, `\\`.
+
+### Valor dentro do texto
+
+Entre chaves, dentro do texto, vai qualquer valor: variável, conta ou
+chamada. A Fuji troca pelo valor na hora de rodar.
+
+```fuji
+let nome = "Fuji"
+let v = 80 km/h
+print("Olá, {nome}!")                  // → Olá, Fuji!
+print("v = {v.em("m/s")}, o dobro é {v * 2}")   // → v = 22.2222 m/s, o dobro é 160 km/h
+print("R$ {12.5 * 2}")                 // → R$ 25.0
+print("chave mesmo: {{x}}")            // → chave mesmo: {x}
+```
+
+Para escrever a chave de verdade, use `{{` e `}}` (ou `\{` e `\}`). Texto
+com JSON dentro, então, fica `"{{\"a\": 1}}"`.
 
 ## Listas, dicionários e tuplas
 
@@ -123,8 +173,8 @@ let d = {"kp": 0.5, "ki": 0.1}
 d["kd"] = 0.02
 print(d["kp"], len(d))          // → 0.5 3
 print(d.keys())                 // → ["kp", "ki", "kd"]
-for par in d.items() {
-    print(par[0], par[1])       // → kp 0.5
+for chave, valor in d {
+    print(chave, valor)         // → kp 0.5
     break
 }
 
@@ -136,12 +186,18 @@ print(notas)                    // → [1, 2, 3]
 notas.reverse()
 print(notas)                    // → [3, 2, 1]
 
+let dobro = notas.map(|x| x * 2)        // aplica em cada item
+let grandes = notas.filter(|x| x > 1)   // fica só com quem passa
+print(dobro, grandes)                   // → [6, 4, 2] [3, 2]
+
 let ponto = (1.5, 2.0)
 print(ponto[0])                 // → 1.5
 ```
 
 Lista e texto começam do 0; `-1` é o último. Fatia é `[inicio:fim:passo]`,
-sem o `fim`.
+sem o `fim`. `|x| x * 2` é uma função curta (o `x` é o item da vez); dá pra
+passar uma `fn` sua no lugar. `for a, b in ...` também abre pares, como os de
+`d.items()` ou uma lista de tuplas.
 
 Cuidado com três que devolvem `null` em vez de reclamar:
 
@@ -379,11 +435,8 @@ o robô desviando de obstáculo só com os sensores.
 
 ## O que (ainda) não tem
 
-- Divisão inteira com `//` (é comentário): use `fuji.math.floor(a / b)`.
-- `map` e `filter` em lista: use `for` e `push`.
-- `for chave, valor in ...`: use `for par in d.items()` e `par[0]`, `par[1]`.
-- Temperatura como unidade.
-- Interpolação de texto (`"${x}"` sai literal): use `"x = " + str(x)`.
+- Escolher as casas decimais dentro do texto (`{x:.2}`): arredonde antes, com
+  `fuji.math.round(x, 2)`.
 - Classes: dados ficam num `type` e o comportamento em funções que recebem esse
   `type`.
 - Rodar dentro de microcontrolador (Arduino, ESP32) ou em tempo real. Os
