@@ -8,7 +8,7 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 
 | Trilha | Para quem | O que a Fuji já faz | Onde começar |
 |---|---|---|---|
-| **Robótica** | Quem quer programar robô sem ter o robô ainda: estudante de engenharia, maker, professor de robótica | Robô de duas rodas simulado com sensor de distância, bússola, batida e alvo, e animação no navegador (`fuji.robo`) | [`trilhas/robotica`](../trilhas/robotica/README.md) |
+| **Robótica** | Quem quer programar robô sem ter o robô ainda: estudante de engenharia, maker, professor de robótica | Robô de duas rodas simulado com sensor de distância, bússola, batida e alvo, e animação no navegador (`fuji.robo`); pinos do Raspberry Pi (`fuji.pinos`) e Arduino pelo USB (`fuji.serial`), com modo simulado pra treinar no PC | [`trilhas/robotica`](../trilhas/robotica/README.md) |
 | **Engenharia** (carros, drones, máquinas, energia) | Estudante de engenharia, técnico, quem mexe com Arduino/Raspberry | Unidade escrita direto no número e conferida pela linguagem (com ângulo e rotação), controlador PID com anti-windup (`fuji.controle`), simulação física passo a passo | [`trilhas/engenharia`](../trilhas/engenharia/README.md) |
 | **Criptografia** (sistemas conectados) | Quem faz robô, sensor ou placa que conversa por rádio ou rede | Hash (SHA-256) de texto e de arquivo, assinatura de comando (HMAC), assinatura com par de chaves (Ed25519) e atualização de firmware assinada, cifrar e decifrar (AES-256-GCM), senha guardada do jeito certo (PBKDF2), chave e token aleatórios, raiz de Merkle (`fuji.criptografia`) | [`trilhas/criptografia`](../trilhas/criptografia/README.md) |
 
@@ -44,12 +44,18 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 - Ela **não é tempo real**: não serve para controlar freio, airbag ou qualquer
   coisa em que um atraso machuque alguém.
 - Serve para: aprender controle, **simular** antes de montar, testar a lógica
-  do robô e processar dados de sensor. Comandar um protótipo de verdade (pinos
-  de um Raspberry Pi, Arduino pela serial) está no caminho, mas **ainda não tem
-  exemplo rodando**: até ter, não conte com isso.
+  do robô e processar dados de sensor, e comandar um protótipo: pinos de um
+  Raspberry Pi (`fuji.pinos`: LED, botão, PWM, servo, motor por driver) e
+  Arduino pela serial (`fuji.serial`).
+- O hardware de verdade foi testado **só sem placa**: na placa simulada da
+  Fuji, com a placa de mentira do gpiozero (a biblioteca que mexe nos pinos
+  de verdade) e no loopback do pyserial. **Ainda não foi testado num
+  Raspberry Pi nem num Arduino de verdade.** Até alguém testar, trate como
+  protótipo: comece por um LED, não por um motor.
 - **Temperatura** tem deslocamento (0 °C não é "zero de calor"), e a Fuji
   trata isso: diferença sai em K, somar duas temperaturas ou multiplicar °C é
-  erro com explicação. Unidade elétrica (volt, ampère) e pressão ainda não têm.
+  erro com explicação. Unidade elétrica (volt, ampère) e pressão ainda não
+  existem.
 
 **Criptografia**
 - Cifrar (AES-256-GCM) e o par de chaves (Ed25519) vêm da biblioteca
@@ -69,7 +75,7 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 
 | Trilha | Já tem | Próximo | Depois |
 |---|---|---|---|
-| Robótica | Robô 2D simulado, sensores, missões "ir ao alvo" e "seguir parede", animação | Ruído de sensor e escorregamento (opcional), encoder por roda, mais missões (labirinto, estacionar) | Ponte com hardware de verdade: Raspberry Pi (GPIO) e Arduino pela serial |
+| Robótica | Robô 2D simulado, sensores, missões "ir ao alvo" e "seguir parede", animação; pinos do Raspberry Pi e Arduino pela serial, com modo simulado (testados sem placa) | Primeiro teste numa placa de verdade (Raspberry Pi e Arduino); ruído de sensor e escorregamento (opcional), encoder por roda, mais missões (labirinto, estacionar) | O mesmo controle rodando no robô simulado e no de verdade; sensores comuns prontos (ultrassom, encoder) |
 | Engenharia | Unidade na sintaxe (com ângulo e temperatura), conferida antes de rodar, PID, exemplo do piloto automático | Ler dado de sensor de verdade (CSV de data logger) já com unidade | Pressão, tensão e corrente elétrica como unidades |
 | Criptografia | Hash, HMAC, PBKDF2, chave e token, Merkle, comando assinado com proteção contra replay, cifrar com AES-256-GCM, par de chaves (Ed25519) e atualização de firmware assinada | Guardar o último contador e a versão instalada em arquivo (sobreviver ao reinício) | Cofre de chaves; combinar chave pela rede (X25519) |
 

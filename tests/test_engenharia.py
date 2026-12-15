@@ -305,8 +305,10 @@ def test_interpolar_reta_em_pe():
 
 def test_docs_nao_prometem_o_que_nao_existe():
     obj = open(os.path.join(RAIZ, "docs", "objetivos.md"), encoding="utf-8").read()
-    assert "ainda não tem" in obj.lower()          # Raspberry/Arduino ainda é futuro
-    assert "temperatura" in obj.lower()             # ausência conhecida registrada
+    baixo = " ".join(obj.lower().split())
+    # Raspberry/Arduino existem, mas sem teste em placa real: o texto diz isso
+    assert "ainda não foi testado num raspberry pi nem num arduino de verdade" in baixo
+    assert "pressão ainda não existem" in baixo     # ausência conhecida registrada
 
 
 # ── exemplos das trilhas rodam do começo ao fim ─────────────────────────────

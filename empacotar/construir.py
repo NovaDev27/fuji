@@ -62,6 +62,8 @@ def construir() -> Path:
         "--hidden-import", "cryptography.hazmat.primitives.asymmetric.ed25519",
         "--hidden-import", "cryptography.hazmat.primitives.serialization",
         "--hidden-import", "cryptography.exceptions",
+        # fuji.serial: o pyserial carrega o "loop://" e as portas por import dinâmico
+        "--collect-submodules", "serial",
         "--distpath", str(TRABALHO / "dist"),
         "--workpath", str(TRABALHO / "work"),
         "--specpath", str(TRABALHO),

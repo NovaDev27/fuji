@@ -1,0 +1,72 @@
+// arduino-serial.fj — Trilha Robótica: conversar com um Arduino pelo USB
+// Luz automática: a Fuji lê o sensor de luz do Arduino e, se estiver
+// escuro, manda acender o LED da placa.
+//
+// O Arduino precisa estar com o sketch ../arduino/fuji_serial/fuji_serial.ino
+// (grave pela IDE do Arduino e FECHE o Monitor Serial antes de rodar aqui).
+// Sensor (opcional): LDR do 5 V ao A0 e resistor de 10 kohm do A0 ao GND.
+//
+// No PC sem Arduino: deixe SIMULADO = true (um Arduino de mentira responde igual).
+// Com o Arduino no USB: SIMULADO = false e PORTA com o nome certo.
+
+import fuji.serial as serial
+
+let SIMULADO = true
+let PORTA = "COM3"             // Linux/Raspberry: "/dev/ttyACM0". Para ver: print(serial.portas())
+let ESCURO = 300               // abaixo disso (de 0 a 1023) acende o LED
+
+fn conectar() {
+    if SIMULADO {
+        return serial.simulado()
+    }
+    return serial.abrir(PORTA, 9600)    // espera 2 s: o Arduino reinicia ao abrir
+}
+
+// "SENSOR 512" -> Ok(512)
+fn ler_sensor(ard) {
+    let r = ard.perguntar("LER", 1 s)
+    if type(r) == "Err" {
+        return r
+    }
+    let partes = r.valor.split(" ")
+    if len(partes) != 2 or partes[0] != "SENSOR" {
+        return Err("resposta estranha: " + r.valor)
+    }
+    return Ok(int(partes[1]))
+}
+
+fn led(ard, ligado) {
+    let pedido = "LED 0"
+    if ligado {
+        pedido = "LED 1"
+    }
+    match ard.perguntar(pedido, 1 s) {
+        Ok(resposta) -> {
+            if resposta != "OK" {
+                print("o Arduino respondeu", resposta)
+            }
+        }
+        Err(motivo) -> print("o Arduino não respondeu:", motivo)
+    }
+}
+
+with conectar() as ard {
+    match ard.ler_linha(3 s) {
+        Ok(oi) -> print("Arduino:", oi)
+        Err(motivo) -> print("o Arduino não mandou PRONTO:", motivo)
+    }
+    for rodada in range(3) {
+        if SIMULADO and rodada == 2 {
+            ard.arduino.sensor = 120     // simulado: "apaga a luz da sala"
+        }
+        match ler_sensor(ard) {
+            Ok(luz) -> {
+                let escuro = luz < ESCURO
+                led(ard, escuro)
+                print("luz", luz, "-> LED", escuro)
+            }
+            Err(motivo) -> print("sem leitura:", motivo)
+        }
+    }
+    led(ard, false)
+}

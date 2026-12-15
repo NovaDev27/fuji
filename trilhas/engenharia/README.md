@@ -110,4 +110,5 @@ Saída esperada do último comando: `1 suites, 14 casos, 0 falhas`.
 A Fuji roda no computador (e num Raspberry Pi, que é um computador), não
 dentro de um Arduino ou da central de um carro, e não é tempo real. Use para
 aprender, simular e testar a lógica antes de montar. Comandar os pinos de um
-protótipo ainda não tem exemplo pronto. Mais em [`docs/objetivos.md`](../../docs/objetivos.md).
+protótipo já tem exemplo (`fuji.pinos` e `fuji.serial`, na
+[trilha de robótica](../robotica/README.md)), testado só sem placa. Mais em [`docs/objetivos.md`](../../docs/objetivos.md).

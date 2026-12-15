@@ -9,7 +9,8 @@ um robô simulado e ver ele andar no navegador.
 
 > **Limite, de frente:** o robô é **simulado**, com física ideal (sem ruído de
 > sensor nem escorregamento). A Fuji não roda em microcontrolador e não é tempo
-> real, e ligar num robô de verdade ainda não tem exemplo rodando. Detalhes em
+> real. Os pinos do Raspberry Pi e o Arduino pela serial têm exemplo e modo
+> simulado, mas ainda não foram testados numa placa de verdade. Detalhes em
 > [`docs/objetivos.md`](docs/objetivos.md).
 
 ```fuji
@@ -315,6 +316,7 @@ agora precisa dizer a pasta: `fuji --test tests/examples`.
 | Erro de unidade | aparecia quando a linha rodava | aparece antes de a primeira linha rodar, quando é certo |
 | `-40 C .em("F")` | o `-` valia depois do `.em` | `-40 C` é um número só |
 | Criptografia | hash, HMAC, senha | também cifra (AES-256-GCM) e assina com par de chaves (Ed25519) |
+| Robótica | só o robô simulado | também pinos do Raspberry Pi (`fuji.pinos`) e Arduino pela serial (`fuji.serial`), com modo simulado |
 | Mensagens de erro | | dizem a linha e dão dica pra vírgula decimal, aspa curva, `^` e nome errado |
 
 Código que tinha `{` dentro de texto (JSON escrito à mão, por exemplo) troca
@@ -333,12 +335,12 @@ trilhas sem tropeçar.
 | Funções, escopos, erros em português e `Result` | ✅ Pronto |
 | Unidades na sintaxe, testes nativos e as bibliotecas das três trilhas | ✅ Pronto |
 | Referência e primeiros passos, com cada exemplo testado no CI | ✅ Pronto |
-| Instalar sem precisar de Python (`fuji.exe` e equivalentes no Mac e Linux) | ⏳ Próximo |
-| Linguagem: valor dentro do texto (interpolação), `map` e `filter`, `for chave, valor`, divisão inteira | ⏳ Planejado |
-| Temperatura como unidade; unidades conferidas antes de rodar | ⏳ Planejado |
-| Criptografia: cifrar com AES-GCM e assinar com par de chaves (Ed25519) | ⏳ Planejado |
-| Robótica: comandar Raspberry Pi (pinos) e Arduino (serial) de verdade | ⏳ Planejado |
-| **1.0** | ⏳ Marco |
+| Instalar sem precisar de Python (`fuji.exe` e equivalentes no Mac e Linux) | ✅ Pronto (testado no CI dos 5 sistemas; falta alguém de fora instalar do zero) |
+| Linguagem: valor dentro do texto (interpolação), `map` e `filter`, `for chave, valor`, divisão inteira | ✅ Pronto |
+| Temperatura como unidade; unidades conferidas antes de rodar | ✅ Pronto |
+| Criptografia: cifrar com AES-GCM e assinar com par de chaves (Ed25519) | ✅ Pronto |
+| Robótica: comandar Raspberry Pi (pinos) e Arduino (serial) | ✅ Pronto no simulado (falta testar numa placa de verdade) |
+| **1.0** | ⏳ Falta publicar |
 
 Depois da 1.0, sem data: editor próprio, site, motor mais rápido que o de hoje
 (que roda em cima do Python). Nenhum deles muda o que a Fuji ensina, por isso

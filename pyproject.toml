@@ -10,7 +10,11 @@ readme      = "README.md"
 license     = "Apache-2.0"
 requires-python = ">=3.12"
 # cryptography: AES-GCM e Ed25519 do fuji.criptografia (biblioteca auditada).
-dependencies = ["cryptography>=42"]
+dependencies = ["cryptography>=42", "pyserial>=3.5"]
+
+[project.optional-dependencies]
+# Pinos do Raspberry Pi (fuji.pinos). No Raspberry Pi OS já vem instalado.
+raspberry = ["gpiozero>=2.0"]
 
 [project.scripts]
 fuji = "fuji.cli:main"
