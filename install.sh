@@ -142,9 +142,17 @@ if [ -z "$TAG" ]; then
             # 3º: a API recusa (403) quem passou de 60 consultas por hora no mesmo
             # IP, e no Brasil muita gente divide IP com a operadora. O feed
             # releases.atom do site não tem esse limite e vem da mais nova para a
-            # mais velha.
-            TAG="$(baixar "https://github.com/$REPO/releases.atom" - 2>/dev/null \
-                   | sed -n 's|.*/releases/tag/\([^"/?#]*\)".*|\1|p' | head -n 1 || true)"
+            # mais velha. Ele lista também tag que ainda não virou release (os
+            # minutos em que os pacotes estão sendo montados), então só vale a
+            # primeira que já tem o SHA256SUMS.txt publicado.
+            for CANDIDATA in $(baixar "https://github.com/$REPO/releases.atom" - 2>/dev/null \
+                               | sed -n 's|.*/releases/tag/\([^"/?#]*\)".*|\1|p' | head -n 5); do
+                if baixar "https://github.com/$REPO/releases/download/$CANDIDATA/SHA256SUMS.txt" - \
+                       > /dev/null 2>&1; then
+                    TAG="$CANDIDATA"
+                    break
+                fi
+            done
         fi
         [ -n "$TAG" ] && echo "  Ainda não há versão estável; instalando a pré-release $TAG."
     fi

@@ -133,9 +133,20 @@ function Install-Fuji {
                     # 3o: a API recusa (403) quem passou de 60 consultas por hora no
                     # mesmo IP, e no Brasil muita gente divide IP com a operadora. O
                     # feed releases.atom do site nao tem esse limite e vem da mais
-                    # nova para a mais velha.
+                    # nova para a mais velha. Ele lista tambem tag que ainda nao virou
+                    # release (os minutos em que os pacotes estao sendo montados),
+                    # entao so vale a primeira que ja tem o SHA256SUMS.txt publicado.
                     $feed = (Invoke-WebRequest -UseBasicParsing "https://github.com/$Repo/releases.atom").Content
-                    if ($feed -match '/releases/tag/([^"/?#]+)"') { $Tag = [Uri]::UnescapeDataString($Matches[1]) }
+                    $candidatas = [regex]::Matches($feed, '/releases/tag/([^"/?#]+)"') |
+                        ForEach-Object { [Uri]::UnescapeDataString($_.Groups[1].Value) } |
+                        Select-Object -Unique -First 5
+                    foreach ($c in $candidatas) {
+                        try {
+                            Invoke-WebRequest -UseBasicParsing -Method Head "https://github.com/$Repo/releases/download/$c/SHA256SUMS.txt" | Out-Null
+                            $Tag = $c
+                            break
+                        } catch { }
+                    }
                 }
                 if ($Tag) { Write-Host "  Ainda nao ha versao estavel; instalando a pre-release $Tag." }
             }
