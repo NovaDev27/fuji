@@ -310,7 +310,7 @@ ficam para depois.
 
 ## Licença
 
-Apache License 2.0 (declarada no `pyproject.toml`).
+[Apache License 2.0](LICENSE).
 
 ---
 
