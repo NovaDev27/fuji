@@ -33,6 +33,10 @@ esperando pra acontecer.
 | `exemplos/ir-ao-alvo.fj` | Missão 1: um PID aponta o robô pro alvo e os sensores dos lados desviam de duas caixas. |
 | `exemplos/seguir-parede.fj` | Missão 2: um corredor em U. O robô não sabe onde está o alvo, só segue a parede da esquerda com um PID no sensor da diagonal (só sensor, sem gabarito). |
 | `exemplos/robotica_tests.fj` | 12 testes nativos: unidade no número, movimento, sensor, batida, saturação e alvo. |
+| `exemplos/pinos-raspberry.fj` | Raspberry Pi: pisca LED, acende outro aos poucos (PWM), move um servo e espera o botão. No PC roda na placa simulada. |
+| `exemplos/arduino-serial.fj` | Arduino pelo USB: luz automática (lê o sensor, acende o LED se estiver escuro). No PC conversa com um Arduino de mentira. |
+| `arduino/fuji_serial/fuji_serial.ino` | O programa que vai DENTRO do Arduino (C++), o outro lado da conversa. |
+| `exemplos/hardware_tests.fj` | 9 testes nativos dos pinos e da serial, sem placa nenhuma. |
 
 Para rodar, na pasta `fuji` com o ambiente virtual ativado:
 
@@ -42,7 +46,7 @@ fuji trilhas/robotica/exemplos/ir-ao-alvo.fj
 # animação: .../ir-ao-alvo.html      <- abra no navegador
 
 fuji --test trilhas/robotica/exemplos
-# 1 suites, 12 casos, 0 falhas
+# 2 suites, 21 casos, 0 falhas
 ```
 
 A animação é um arquivo HTML que funciona sem internet. Tem play, pausa,
@@ -96,5 +100,118 @@ cima.
   graus e enxerga quina e obstáculo de lado que este não vê. Um robô de verdade erra mais, e um controle que só funciona na
   simulação limpa ainda não está pronto.
 - Ainda não tem câmera, lidar, encoder separado por roda nem vários robôs.
-- Ligar no hardware (Raspberry Pi, Arduino pela serial) está no caminho, mas
-  **ainda não tem exemplo rodando**.
+- Os módulos de hardware (`fuji.pinos` e `fuji.serial`) foram testados na
+  placa simulada, com a placa de mentira do gpiozero e no loopback do
+  pyserial. **Ainda não foram testados numa placa de verdade** (veja abaixo).
+
+## Do simulador pro hardware de verdade
+
+Dois módulos levam o seu programa pra fora da tela:
+
+- `fuji.pinos`: os pinos (GPIO) do **Raspberry Pi**. A Fuji roda no próprio Pi.
+- `fuji.serial`: um **Arduino** (ou ESP32, ou qualquer placa) ligado no USB.
+  A Fuji roda no PC ou no Pi e manda linhas de texto; quem obedece é o
+  sketch `.ino` gravado no Arduino.
+
+Os dois têm modo **simulado**, que roda em qualquer computador. É assim que
+os exemplos começam (`let SIMULADO = true`) e é assim que os testes rodam
+sem placa.
+
+> **De frente:** testado na placa simulada, com a placa de mentira do
+> gpiozero (a mesma biblioteca que mexe nos pinos de verdade) e no loopback
+> do pyserial. **Ainda não foi testado num Raspberry Pi nem num Arduino de
+> verdade.** Se você testar, conte o que aconteceu nas
+> [issues](https://github.com/NovaDev27/fuji/issues).
+
+### Segurança antes de ligar fio
+
+- **Pino do Raspberry é de 3,3 V.** Nunca ligue 5 V num pino (queima o Pi).
+  Sensor que devolve 5 V (o eco do ultrassom HC-SR04, por exemplo) precisa
+  de divisor de tensão.
+- **O pino dá pouca corrente.** LED sempre com resistor (330 ohm). Motor,
+  relé e solenoide **nunca direto no pino**: use driver (L298N, TB6612) ou
+  módulo de relé, com fonte própria e o GND ligado junto com o do Pi.
+- **Servo:** o pequeno (SG90) pode usar o 5 V do Pi; maior que isso, fonte
+  de 5 V separada.
+- **Desligue a placa para mexer nos fios.**
+- **Não é tempo real.** O Linux pode atrasar um comando em milissegundos e o
+  PWM é por software: o servo pode tremer um pouco. Serve para protótipo e
+  para aprender, não para nada que machuque se atrasar.
+
+### Raspberry Pi: `fuji.pinos`
+
+1. Use o Raspberry Pi OS (o gpiozero, que a Fuji usa pros pinos, já vem nele).
+2. Instale a Fuji no Pi (veja a instalação no [README](../../README.md)).
+3. Com o Pi desligado, monte o circuito do começo de `exemplos/pinos-raspberry.fj`.
+4. No arquivo, troque `let SIMULADO = true` por `false` e rode:
+   `fuji trilhas/robotica/exemplos/pinos-raspberry.fj`
+
+```fuji
+import fuji.pinos as pinos
+
+pinos.simulado()                    // no Raspberry de verdade, apague esta linha
+let led = pinos.saida(17)           // GPIO17
+let botao = pinos.entrada(27)       // botão entre o GPIO27 e o GND
+let motor = pinos.motor(23, 24)     // fios IN1 e IN2 do driver
+
+pinos.apertar(27)                   // só no simulado: o dedo de mentira
+if botao.apertado {
+    led.ligar()
+    motor.frente(0.6)               // 60% pra frente
+}
+print(pinos.estado())
+```
+
+O pino é sempre o **número GPIO** (BCM), de 2 a 27, e não a posição no
+conector: o GPIO17 fica na posição física 11. O desenho do conector está em
+[pinout.xyz](https://pinout.xyz).
+
+| O quê | Como |
+|---|---|
+| Saída (LED, relé por módulo) | `let led = pinos.saida(17)`, `led.ligar()`, `led.desligar()`, `led.alternar()`, `led.ligado` |
+| Entrada (botão, fim de curso) | `let b = pinos.entrada(27)`, `b.apertado`, `b.nivel` (1 ou 0). Padrão: botão no GND, sem resistor. Botão no 3,3 V: `pinos.entrada(27, resistor = "baixo")` |
+| PWM (brilho, velocidade) | `let luz = pinos.pwm(18)`, `luz.definir(0.5)` (de 0 a 1; 75% é 0.75), `luz.valor`. Motor: `pinos.pwm(18, frequencia = 1000 Hz)` |
+| Servo | `let braco = pinos.servo(12)`, `braco.mover(90 grau)` (de 0 a 180 grau), `braco.angulo`, `braco.soltar()`. Se zumbir nas pontas: `pinos.servo(12, pulso_min = 1 ms, pulso_max = 2 ms)` |
+| Motor por driver | `let m = pinos.motor(23, 24)`, `m.frente(0.6)`, `m.re(0.6)`, `m.parar()`, `m.velocidade` (de -1 a 1). Com pino de enable: `pinos.motor(23, 24, ativar = 25)` |
+| Esperar | `pinos.pausar(500 ms)`. No simulado o relógio é de mentira: não trava, só adianta `pinos.tempo()` |
+| Ver tudo | `print(pinos.estado())`, `pinos.historico()` (lista do que aconteceu, com o tempo) |
+| Só no simulado | `pinos.simulado()` no começo; `pinos.apertar(27)` e `pinos.soltar(27)` |
+| Terminar | `led.fechar()` ou `pinos.fechar()` (desliga e solta tudo). `with pinos.saida(17) as led { ... }` fecha sozinho |
+
+Sem `pinos.simulado()` num computador que não é Raspberry, a Fuji para com
+uma explicação (e diz como treinar no PC) em vez de fingir que ligou algo.
+
+### Arduino pelo USB: `fuji.serial`
+
+1. Abra `arduino/fuji_serial/fuji_serial.ino` na IDE do Arduino e grave na placa.
+2. **Feche o Monitor Serial** da IDE (só um programa usa a porta por vez).
+3. Descubra a porta: `print(serial.portas())`. No Windows é `COM3`, `COM4`...;
+   no Linux e no Raspberry, `/dev/ttyACM0` ou `/dev/ttyUSB0`.
+4. Em `exemplos/arduino-serial.fj`, troque `SIMULADO` para `false`, ponha a
+   porta em `PORTA` e rode.
+
+```fuji
+import fuji.serial as serial
+
+let ard = serial.simulado()          // de verdade: serial.abrir("COM3", 9600)
+print(ard.ler_linha(3 s))            // Ok("PRONTO"): o Arduino ligou
+match ard.perguntar("LER", 1 s) {
+    Ok(resposta) -> print(resposta)  // SENSOR 512
+    Err(motivo) -> print("nada:", motivo)
+}
+ard.fechar()
+```
+
+| O quê | Como |
+|---|---|
+| Abrir | `serial.abrir("COM3", 9600)`. A velocidade é a mesma do `Serial.begin(...)` do sketch. Espera 2 s depois de abrir, porque o Arduino reinicia quando a porta abre (`espera = 0 s` muda isso) |
+| Mandar | `ard.enviar("LED 1")`: só texto; a Fuji põe o fim de linha |
+| Receber | `ard.ler_linha(1 s)` devolve `Ok(texto)` ou `Err(motivo)` se nada chegar no tempo. Nunca trava pra sempre |
+| Mandar e esperar resposta | `ard.perguntar("LER", 1 s)` |
+| Jogar fora o que chegou | `ard.limpar()` |
+| Fechar | `ard.fechar()`, ou `with serial.abrir("COM3", 9600) as ard { ... }` |
+| Treinar sem placa | `serial.simulado()` finge o `fuji_serial.ino`; `ard.arduino.sensor = 700` muda a leitura de mentira e `ard.arduino.led` mostra o LED. `serial.abrir("loop://")` devolve tudo que você manda |
+
+Se a porta não existe, está ocupada ou sem permissão (Linux:
+`sudo usermod -a -G dialout $USER`), a Fuji explica o que fazer e lista as
+portas que existem agora.

@@ -1,0 +1,93 @@
+// hardware_tests.fj — testes dos pinos (Raspberry Pi) e da serial (Arduino)
+// Rodam sem placa nenhuma: placa simulada e Arduino de mentira.
+// Rode: fuji --test trilhas/robotica/exemplos
+
+import fuji.pinos as pinos
+import fuji.serial as serial
+
+test "LED liga, desliga e alterna" {
+    pinos.simulado()
+    let led = pinos.saida(17)
+    esperar(led.ligado).ser(false)
+    led.ligar()
+    esperar(led.ligado).ser(true)
+    led.alternar()
+    esperar(led.ligado).ser(false)
+}
+
+test "botão de mentira: solto, apertado, solto" {
+    pinos.simulado()
+    let botao = pinos.entrada(27)
+    esperar(botao.apertado).ser(false)
+    esperar(botao.nivel).ser(1)            // resistor pra cima: solto lê 1
+    pinos.apertar(27)
+    esperar(botao.apertado).ser(true)
+    esperar(botao.nivel).ser(0)
+    pinos.soltar(27)
+    esperar(botao.apertado).ser(false)
+}
+
+test "PWM de 0 a 1" {
+    pinos.simulado()
+    let luz = pinos.pwm(18)
+    luz.definir(0.25)
+    esperar(luz.valor).ser(0.25)
+    luz.ligar()
+    esperar(luz.valor).ser(1.0)
+}
+
+test "servo em graus" {
+    pinos.simulado()
+    let braco = pinos.servo(12)
+    esperar(braco.angulo).ser(null)        // ainda não foi mandado pra lugar nenhum
+    braco.mover(90 grau)
+    esperar(braco.angulo).ser(90 grau)
+    braco.mover(0.5 rad)                   // radiano também vale
+    esperar(braco.angulo > 28 grau).ser(true)
+}
+
+test "motor pelo driver: frente, ré e parado" {
+    pinos.simulado()
+    let m = pinos.motor(23, 24)
+    m.frente(0.6)
+    esperar(m.velocidade).ser(0.6)
+    m.re(0.5)
+    esperar(m.velocidade).ser(-0.5)
+    m.parar()
+    esperar(m.velocidade).ser(0.0)
+}
+
+test "no simulado o relógio é de mentira e o histórico guarda tudo" {
+    pinos.simulado()
+    let led = pinos.saida(17)
+    led.ligar()
+    pinos.pausar(500 ms)
+    led.desligar()
+    esperar(pinos.tempo()).ser(0.5 s)
+    esperar(pinos.historico()).ser(["0 s: GPIO17 ligado", "0.5 s: GPIO17 desligado"])
+    esperar(pinos.modo()).ser("simulado")
+}
+
+test "Arduino de mentira diz PRONTO e obedece" {
+    let ard = serial.simulado()
+    esperar(ard.ler_linha(1 s)).ser(Ok("PRONTO"))
+    esperar(ard.perguntar("LED 1")).ser(Ok("OK"))
+    esperar(ard.arduino.led).ser(1)
+    esperar(ard.perguntar("LER")).ser(Ok("SENSOR 512"))
+    esperar(ard.perguntar("PULA")).ser(Ok("ERRO comando desconhecido"))
+}
+
+test "sem resposta vem Err, não trava" {
+    let ard = serial.simulado()
+    ard.limpar()                           // joga fora o PRONTO
+    esperar(type(ard.ler_linha(200 ms))).ser("Err")
+}
+
+test "with fecha a porta no fim" {
+    let guardada = null
+    with serial.simulado() as ard {
+        guardada = ard
+        esperar(ard.aberta).ser(true)
+    }
+    esperar(guardada.aberta).ser(false)
+}

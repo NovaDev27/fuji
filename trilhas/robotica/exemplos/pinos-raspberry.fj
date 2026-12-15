@@ -1,0 +1,81 @@
+// pinos-raspberry.fj — Trilha Robótica: os pinos do Raspberry Pi
+// Pisca um LED, acende outro aos poucos (PWM), move um servo e espera o
+// botão. No PC roda na placa simulada; no Raspberry, mexe nos pinos de verdade.
+//
+// Ligação (número GPIO; entre parênteses, a posição no conector):
+//   LED 1:  GPIO17 (11) -> resistor de 330 ohm -> perna longa do LED; perna curta no GND (9)
+//   LED 2:  GPIO18 (12) -> resistor de 330 ohm -> LED -> GND (14)
+//   Botão:  GPIO27 (13) -> botão -> GND (20). Sem resistor: a Fuji liga o interno.
+//   Servo:  sinal (laranja) no GPIO12 (32), vermelho no 5 V (2), marrom no GND (6).
+//           Servo maior que um SG90: fonte de 5 V separada, com o GND junto do Pi.
+//
+// No PC:        fuji trilhas/robotica/exemplos/pinos-raspberry.fj
+// No Raspberry: troque SIMULADO para false e rode do mesmo jeito.
+
+import fuji.pinos as pinos
+
+let SIMULADO = true
+
+fn piscar(led, vezes, intervalo) {
+    for i in range(vezes) {
+        led.ligar()
+        pinos.pausar(intervalo)
+        led.desligar()
+        pinos.pausar(intervalo)
+    }
+}
+
+fn acender_aos_poucos(luz, passos, duracao) {
+    for i in range(passos + 1) {
+        luz.definir(i / passos)
+        pinos.pausar(duracao / passos)
+    }
+}
+
+// Espera o botão até o limite de tempo. Devolve true se apertaram.
+fn esperar_botao(botao, limite) {
+    let inicio = pinos.tempo()
+    while not botao.apertado {
+        if pinos.tempo() - inicio > limite {
+            return false
+        }
+        pinos.pausar(20 ms)
+    }
+    return true
+}
+
+if SIMULADO {
+    pinos.simulado()
+}
+
+let led = pinos.saida(17)
+let luz = pinos.pwm(18)
+let braco = pinos.servo(12)
+let botao = pinos.entrada(27)
+
+print("1) LED do GPIO17 pisca 3 vezes")
+piscar(led, 3, 250 ms)
+
+print("2) LED do GPIO18 acende aos poucos em 1 s")
+acender_aos_poucos(luz, 10, 1 s)
+
+print("3) servo vai a 0, 90 e 180 grau e fica solto")
+for angulo in [0 grau, 90 grau, 180 grau] {
+    braco.mover(angulo)
+    pinos.pausar(500 ms)
+}
+braco.soltar()
+
+print("4) aperte o botão do GPIO27 (até 10 s)")
+if SIMULADO {
+    pinos.apertar(27)          // na placa simulada, o dedo é este comando
+}
+if esperar_botao(botao, 10 s) {
+    led.ligar()
+    print("apertou: LED do GPIO17 ligado")
+} else {
+    print("ninguém apertou")
+}
+
+print(pinos.estado())
+pinos.fechar()                 // desliga e solta todos os pinos

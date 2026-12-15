@@ -308,6 +308,8 @@ print(limitado)                                          // → 100
 | Módulo | Para quê |
 |---|---|
 | `fuji.robo` | Robô de duas rodas simulado, arena, sensores, animação. [Trilha Robótica](../trilhas/robotica/README.md) |
+| `fuji.pinos` | Pinos do Raspberry Pi: LED, botão, PWM, servo em graus e motor por driver; `pinos.simulado()` treina no PC. [Trilha Robótica](../trilhas/robotica/README.md#do-simulador-pro-hardware-de-verdade) |
+| `fuji.serial` | Conversa com Arduino pelo USB (linha de texto, `Ok`/`Err` com tempo limite); `serial.simulado()` é um Arduino de mentira |
 | `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.criptografia` | Hash, assinatura (HMAC), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
@@ -347,6 +349,29 @@ Com `r.animar("robo.html")` no fim, o percurso abre no navegador. O
 `angulo_ate_alvo` é gabarito da simulação, que robô de verdade não tem: a
 [Trilha Robótica](../trilhas/robotica/README.md) explica a diferença e mostra
 o robô desviando de obstáculo só com os sensores.
+
+## Raspberry Pi e Arduino
+
+No PC, a placa é simulada; no Raspberry, apague a linha do `simulado()`.
+
+```fuji
+import fuji.pinos as pinos
+import fuji.serial as serial
+
+pinos.simulado()
+let led = pinos.saida(17)              // GPIO17
+led.ligar()
+pinos.pausar(500 ms)
+print(led.ligado, pinos.tempo())       // → true 0.5 s
+
+let ard = serial.simulado()            // de verdade: serial.abrir("COM3", 9600)
+print(ard.ler_linha(1 s))              // → Ok("PRONTO")
+print(ard.perguntar("LED 1"))          // → Ok("OK")
+```
+
+`ler_linha` nunca trava pra sempre: se nada chegar no tempo, devolve `Err`.
+Ligação, sketch do Arduino e avisos de segurança estão na
+[Trilha Robótica](../trilhas/robotica/README.md#do-simulador-pro-hardware-de-verdade).
 
 ## Funções embutidas
 
