@@ -88,8 +88,10 @@ Abra um terminal novo e confira com `fuji --version`. A Fuji fica em
   notarizada pela Apple; baixado pelo terminal, ele roda.
 - **Raspberry Pi:** precisa do Raspberry Pi OS de **64 bits**. No de 32 bits,
   use a instalação com Python, logo abaixo. Para mexer nos **pinos**
-  (`fuji.pinos`), use também a instalação com Python: o pacote sem Python
-  ainda não leva o gpiozero, a biblioteca dos pinos.
+  (`fuji.pinos`), o pacote do Raspberry Pi (`linux-arm64`) leva o gpiozero e
+  o lgpio a partir da próxima versão publicada depois da 0.3.0-rc4; até lá,
+  use a instalação com Python (veja a
+  [Trilha Robótica](trilhas/robotica/README.md#raspberry-pi-fujipinos)).
 
 ### Conferir o download na mão
 
@@ -113,9 +115,10 @@ não valer na próxima vez que você rodar o instalador.
 ### Instalação com Python (para desenvolver)
 
 A Fuji sem Python traz a biblioteca padrão do Python, a `cryptography` (para
-cifrar e assinar com par de chaves) e o `pyserial` (para o Arduino). Use esta
-instalação se você vai **mexer no código da Fuji**, mexer nos pinos do
-Raspberry Pi ou precisa de `py.numpy`, `py.pandas`, `fuji.ml` ou Postgres.
+cifrar e assinar com par de chaves) e o `pyserial` (para o Arduino); o pacote
+do Raspberry Pi traz também o gpiozero e o lgpio (pinos). Use esta instalação
+se você vai **mexer no código da Fuji** ou precisa de `py.numpy`,
+`py.pandas`, `fuji.ml` ou Postgres.
 Precisa de Python 3.12+ e do git.
 
 ```bash

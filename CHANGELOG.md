@@ -11,6 +11,12 @@ As versões de ensaio (`-rc`) estão na
 
 Nada de novo na linguagem desde a 0.3.0-rc4. Falta publicar a 1.0.
 
+- Pacote sem Python do Raspberry Pi (`linux-arm64`): leva o gpiozero e o
+  lgpio, e o `fuji.pinos` funciona sem instalar Python (conferido no build
+  com a placa de mentira do gpiozero; numa placa de verdade, ainda não).
+- `fuji.pinos` no pacote sem Python: os erros do Raspberry não mandam mais
+  usar `apt`, que não serve para ele.
+
 ## 0.3.0-rc4 (15/12/2026)
 
 **⚠ Quebra código antigo**
