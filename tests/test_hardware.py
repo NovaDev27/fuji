@@ -183,6 +183,21 @@ def test_gpiozero_sem_placa(monkeypatch):
     assert run("pinos.simulado()\nlet led = pinos.saida(17)\nprint(led.ligado)") == "false"
 
 
+def test_fuji_sem_python_no_raspberry_nao_manda_usar_apt(monkeypatch):
+    # O fuji do instalador não enxerga o Python do sistema: apt install não resolve.
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(pinos_mod, "_eh_raspberry", lambda: True)
+    monkeypatch.setitem(sys.modules, "gpiozero", None)
+    msg = erro("let led = pinos.saida(17)")
+    assert "linux-arm64" in msg and "apt install" not in msg
+
+    BadPinFactory = type("BadPinFactory", (ImportError,), {})
+    monkeypatch.setitem(sys.modules, "gpiozero",
+                        _gpiozero_falso(BadPinFactory("Unable to load any default pin factory!")))
+    msg = erro("let led = pinos.saida(17)")
+    assert "grupo gpio" in msg and "apt install" not in msg
+
+
 def test_pino_em_uso_por_outro_programa(monkeypatch):
     GPIOPinInUse = type("GPIOPinInUse", (Exception,), {})
     monkeypatch.setitem(sys.modules, "gpiozero", _gpiozero_falso(GPIOPinInUse("pin 17 in use")))

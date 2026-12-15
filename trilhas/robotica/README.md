@@ -140,10 +140,16 @@ sem placa.
 
 ### Raspberry Pi: `fuji.pinos`
 
-1. Use o Raspberry Pi OS (o gpiozero, que a Fuji usa pros pinos, já vem nele).
-2. Instale a Fuji no Pi pelo Python, que enxerga o gpiozero do sistema:
-   clone o repositório e, dentro dele, rode `pip install -e ".[raspberry]"`.
-   O `fuji` do instalador sem Python ainda não leva o gpiozero junto.
+1. Use o Raspberry Pi OS de **64 bits** (Bookworm ou mais novo).
+2. Instale a Fuji no Pi com o instalador sem Python (README, seção
+   [Instalação](../../README.md#macos-e-linux-inclusive-raspberry-pi)): o
+   pacote `linux-arm64` já leva o gpiozero e o lgpio, que mexem nos pinos e
+   fazem PWM (no Pi 5 também). O build confere isso com a placa de mentira
+   do gpiozero; num Pi de verdade ainda não foi testado.
+   Prefere pelo Python, ou está no Raspberry Pi OS de 32 bits? Clone o
+   repositório e, dentro dele, rode `pip install -e ".[raspberry]"`.
+   Nos dois jeitos, seu usuário precisa estar no grupo `gpio` (no Raspberry
+   Pi OS ele já vem nesse grupo).
 3. Com o Pi desligado, monte o circuito do começo de `exemplos/pinos-raspberry.fj`.
 4. No arquivo, troque `let SIMULADO = true` por `false` e rode:
    `fuji trilhas/robotica/exemplos/pinos-raspberry.fj`
