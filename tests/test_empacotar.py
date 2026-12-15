@@ -3,10 +3,12 @@ tests/test_empacotar.py — o script que gera a Fuji sem Python.
 
 O build de verdade (PyInstaller) roda no .github/workflows/release.yml, que
 testa o pacote com empacotar/testar_exe.py. Aqui fica o que dá pra conferir
-sem PyInstaller: nome do pacote e a conferência da tag com a versão.
+sem PyInstaller: nome do pacote, a conferência da tag com a versão e o
+gpiozero/lgpio (fuji.pinos) indo só no pacote linux-arm64.
 """
 import importlib.util
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -44,3 +46,44 @@ def test_release_testa_o_pacote_e_publica_so_em_tag():
     assert "if: startsWith(github.ref, 'refs/tags/v')" in yml
     for runner in ("windows-latest", "macos-latest", "macos-15-intel", "ubuntu-22.04", "ubuntu-22.04-arm"):
         assert f"runner: {runner}," in yml
+
+
+@pytest.mark.parametrize("sistema, arq", [("windows", "x64"), ("macos", "arm64"), ("macos", "x64"),
+                                          ("linux", "x64")])
+def test_pinos_nao_mexe_nos_outros_sistemas(sistema, arq):
+    assert construir.extras_pinos(sistema, arq) == []
+
+
+def test_pinos_vao_junto_no_linux_arm64():
+    extras = " ".join(construir.extras_pinos("linux", "arm64"))
+    # import dinâmico das fábricas + entry points (GPIOZERO_PIN_FACTORY) + a extensão do lgpio
+    for trecho in ("--collect-submodules gpiozero", "--copy-metadata gpiozero", "--hidden-import lgpio"):
+        assert trecho in extras
+
+
+def test_pinos_sem_gpiozero_para_o_build_do_linux_arm64(monkeypatch):
+    monkeypatch.setattr(construir, "alvo", lambda: ("linux", "arm64"))
+    monkeypatch.setitem(sys.modules, "lgpio", None)
+    with pytest.raises(SystemExit) as exc:
+        construir.conferir_pinos()
+    assert "lgpio" in str(exc.value) and "pip install" in str(exc.value)
+
+
+def test_pinos_conferir_nao_exige_nada_fora_do_linux_arm64(monkeypatch):
+    monkeypatch.setattr(construir, "alvo", lambda: ("windows", "x64"))
+    monkeypatch.setitem(sys.modules, "gpiozero", None)
+    construir.conferir_pinos()      # não sai
+
+
+def test_release_instala_gpiozero_e_lgpio_so_no_linux_arm64():
+    yml = (RAIZ / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    passo = re.search(r"- name: Pinos do Raspberry Pi.*?\n(?=\n|\s*- )", yml, flags=re.S).group(0)
+    assert "if: matrix.nome == 'linux-arm64'" in passo
+    assert "gpiozero==" in passo and "lgpio==" in passo and "--only-binary lgpio" in passo
+    # instala antes de construir (o construir.py confere e para se faltar)
+    assert yml.index("- name: Pinos do Raspberry Pi") < yml.index("run: python empacotar/construir.py\n")
+
+
+def test_testar_exe_confere_os_pinos_no_linux_arm64():
+    src = (RAIZ / "empacotar" / "testar_exe.py").read_text(encoding="utf-8")
+    assert "testar_pinos(exe, tmp)" in src and '"GPIOZERO_PIN_FACTORY": "mock"' in src

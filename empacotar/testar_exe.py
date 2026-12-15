@@ -6,9 +6,12 @@ empacotar/testar_exe.py — testa o PACOTE gerado (zip/tar.gz), não o código-f
 Extrai o pacote numa pasta nova (com espaço e acento no nome) e roda o
 executável com um ambiente sem variáveis do Python: versão, cada módulo da
 biblioteca padrão da Fuji, as 4 suítes nativas, os blocos das páginas da
-documentação, REPL, robô animado, ponte py. e código de saída.
+documentação, REPL, robô animado, ponte py., fuji.pinos e código de saída.
+No Linux arm64 (pacote do Raspberry Pi) confere também que o gpiozero e o
+lgpio foram junto, usando a placa de mentira do gpiozero.
 """
 import os
+import platform
 import re
 import shutil
 import subprocess
@@ -42,8 +45,9 @@ def ambiente() -> dict:
     return env
 
 
-def rodar(exe: Path, *args, pasta: Path, entrada: str | None = None):
-    r = subprocess.run([str(exe), *args], cwd=pasta, env=ambiente(), capture_output=True,
+def rodar(exe: Path, *args, pasta: Path, entrada: str | None = None, env_extra: dict | None = None):
+    env = {**ambiente(), **(env_extra or {})}
+    r = subprocess.run([str(exe), *args], cwd=pasta, env=env, capture_output=True,
                        input=entrada.encode("utf-8") if entrada is not None else None, timeout=120)
     return r.returncode, r.stdout.decode("utf-8", "replace"), r.stderr.decode("utf-8", "replace")
 
@@ -121,6 +125,57 @@ def testar(exe: Path, tmp: Path) -> None:
     vazia.mkdir()
     rc, out, err = rodar(exe, "ola.fj", pasta=vazia)
     conferir(rc == 1 and "Procurei em:" in out + err, "arquivo sumido mostra onde procurou", out + err)
+
+    testar_pinos(exe, tmp)
+
+
+def eh_linux_arm64() -> bool:
+    return sys.platform.startswith("linux") and platform.machine().lower() in ("aarch64", "arm64")
+
+
+PINOS_MOCK = """import fuji.pinos as pinos
+
+let led = pinos.saida(17)
+led.ligar()
+let luz = pinos.pwm(18)
+luz.definir(0.25)
+let braco = pinos.servo(12)
+braco.mover(90 grau)
+print(pinos.modo())
+print(led.ligado)
+print(luz.valor)
+print(braco.angulo)
+pinos.fechar()
+"""
+
+
+def testar_pinos(exe: Path, tmp: Path) -> None:
+    """fuji.pinos no pacote. O runner não é um Raspberry: não há pino de verdade aqui."""
+    # Em todo sistema: pino de verdade sem Raspberry = ERRO FUJI em português, sem traceback.
+    (tmp / "pino_real.fj").write_text("import fuji.pinos as pinos\nlet led = pinos.saida(17)\n",
+                                      encoding="utf-8")
+    rc, out, err = rodar(exe, "pino_real.fj", pasta=tmp)
+    conferir(rc == 1 and "ERRO FUJI — Pinos" in out + err and "Traceback" not in out + err,
+             "fuji.pinos sem Raspberry: erro claro", out + err)
+
+    if not eh_linux_arm64():
+        return      # só o pacote linux-arm64 (Raspberry Pi) leva o gpiozero e o lgpio
+
+    # O lgpio é extensão em C: carregar prova que a .so (e o que ela usa) foi junto.
+    for mod in ("gpiozero", "lgpio"):
+        (tmp / f"py_{mod}.fj").write_text(f'import py.{mod} as m\nprint("ok")\n', encoding="utf-8")
+        rc, out, err = rodar(exe, f"py_{mod}.fj", pasta=tmp)
+        conferir(rc == 0 and out.strip() == "ok", f"linux-arm64: {mod} vai junto e carrega", out + err)
+
+    # O caminho do Raspberry de verdade (gpiozero), com a placa de mentira do gpiozero.
+    # GPIOZERO_PIN_FACTORY só acha a fábrica pelos entry points: prova o --copy-metadata.
+    (tmp / "pinos_mock.fj").write_text(PINOS_MOCK, encoding="utf-8")
+    rc, out, err = rodar(exe, "pinos_mock.fj", pasta=tmp,
+                         env_extra={"GPIOZERO_PIN_FACTORY": "mock",
+                                    "GPIOZERO_MOCK_PIN_CLASS": "mockpwmpin"})
+    linhas = [l.strip() for l in out.splitlines() if l.strip()]
+    conferir(rc == 0 and linhas == ["raspberry", "true", "0.25", "90 grau"],
+             "linux-arm64: fuji.pinos pelo gpiozero (placa de mentira, com PWM e servo)", out + err)
 
 
 def main() -> None:

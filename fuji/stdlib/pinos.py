@@ -31,6 +31,7 @@ O que NÃO é:
 """
 
 import math as _math
+import sys as _sys
 import time as _time
 import warnings as _warnings
 
@@ -153,10 +154,19 @@ def _sem_raspberry():
                  "A Fuji finge a placa e você vê tudo com print(pinos.estado()).")
 
 
+def _sem_python():
+    """True no fuji do instalador (PyInstaller): ele não enxerga o Python do sistema."""
+    return bool(getattr(_sys, "frozen", False))
+
+
 def _gpiozero():
     try:
         import gpiozero
     except ImportError:
+        if _eh_raspberry() and _sem_python():
+            raise _erro("Este fuji (instalado sem Python) não trouxe o gpiozero dos pinos.",
+                        "Só o pacote linux-arm64 leva: use o Raspberry Pi OS de 64 bits",
+                        "e reinstale com o instalador, ou instale a Fuji pelo Python.")
         if _eh_raspberry():
             raise _erro("Falta o gpiozero, a biblioteca que a Fuji usa pra mexer nos pinos.",
                         "No Raspberry Pi OS: sudo apt install python3-gpiozero",
@@ -169,6 +179,11 @@ def _traduzir(e, pinos_):
     nome = type(e).__name__
     qual = "/".join(f"GPIO{p}" for p in pinos_)
     if nome == "BadPinFactory":
+        if _eh_raspberry() and _sem_python():
+            # o lgpio já vem no pacote: o que costuma faltar é a permissão
+            return _erro("A Fuji não conseguiu acessar os pinos deste Raspberry Pi.",
+                         "Confira se o seu usuário está no grupo gpio:",
+                         "sudo usermod -a -G gpio $USER  (depois saia e entre de novo)")
         if _eh_raspberry():
             return _erro("A Fuji não conseguiu acessar os pinos deste Raspberry Pi.",
                          "Instale a biblioteca dos pinos: sudo apt install python3-lgpio",

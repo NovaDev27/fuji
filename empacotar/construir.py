@@ -8,7 +8,12 @@ empacotar/construir.py — gera a Fuji sem Python (PyInstaller, modo pasta).
 A Fuji precisa estar instalada (pip install .) antes: o PyInstaller procura
 os módulos da biblioteca padrão da Fuji (fuji.stdlib.*) antes de olhar o
 caminho do código, e sem isso o executável sai sem fuji.math, fuji.robo etc.
+
+No Linux arm64 (o pacote do Raspberry Pi) o fuji.pinos vai junto com o
+gpiozero e o lgpio, que precisam estar instalados antes:
+    python -m pip install gpiozero==2.0.1.post3 lgpio==0.2.2.0 --only-binary lgpio
 """
+import importlib
 import platform
 import shutil
 import subprocess
@@ -40,6 +45,39 @@ def nome_do_pacote() -> str:
     return f"fuji-{versao()}-{sistema}-{arq}.{ext}"
 
 
+def extras_pinos(sistema: str, arq: str) -> list[str]:
+    """O que o PyInstaller precisa a mais pro fuji.pinos (só no pacote do Raspberry Pi).
+
+    O gpiozero escolhe a "fábrica" de pinos por import dinâmico
+    (gpiozero.pins.lgpio, .native, .mock...) e, com GPIOZERO_PIN_FACTORY,
+    pelos entry points do metadado do pacote: sem o --copy-metadata o
+    GPIOZERO_PIN_FACTORY=lgpio (ou mock) não acha nada. O lgpio é o que faz
+    PWM e roda no Pi 5; o modo native do gpiozero não faz nenhum dos dois.
+    """
+    if (sistema, arq) != ("linux", "arm64"):
+        return []
+    return [
+        "--collect-submodules", "gpiozero",
+        "--collect-data", "gpiozero",
+        "--copy-metadata", "gpiozero",
+        "--hidden-import", "lgpio",
+    ]
+
+
+def conferir_pinos() -> None:
+    """No Linux arm64 o gpiozero e o lgpio têm que estar instalados (e carregar)."""
+    if not extras_pinos(*alvo()):
+        return
+    for mod in ("gpiozero", "lgpio"):
+        try:
+            importlib.import_module(mod)
+        except Exception as e:      # o lgpio é extensão em C: pode falhar ao carregar
+            sys.exit(f"O pacote linux-arm64 leva o {mod} (fuji.pinos), mas ele não carregou: {e}\n"
+                     "Instale antes: python -m pip install gpiozero==2.0.1.post3 "
+                     "lgpio==0.2.2.0 --only-binary lgpio")
+    print("fuji.pinos: gpiozero e lgpio vão junto no pacote.")
+
+
 def conferir_tag(tag: str) -> None:
     """A tag v0.3.0-rc1 tem que bater com version = "0.3.0rc1" (ou "0.3.0-rc1")."""
     v = versao()
@@ -49,6 +87,7 @@ def conferir_tag(tag: str) -> None:
 
 
 def construir() -> Path:
+    conferir_pinos()
     shutil.rmtree(TRABALHO, ignore_errors=True)
     shutil.rmtree(SAIDA, ignore_errors=True)
     subprocess.run([
@@ -64,6 +103,8 @@ def construir() -> Path:
         "--hidden-import", "cryptography.exceptions",
         # fuji.serial: o pyserial carrega o "loop://" e as portas por import dinâmico
         "--collect-submodules", "serial",
+        # fuji.pinos: só no Linux arm64 (Raspberry Pi); nos outros sistemas, nada
+        *extras_pinos(*alvo()),
         "--distpath", str(TRABALHO / "dist"),
         "--workpath", str(TRABALHO / "work"),
         "--specpath", str(TRABALHO),
