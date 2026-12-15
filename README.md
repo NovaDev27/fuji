@@ -35,9 +35,9 @@ r.animar("robo.html")         // abra no navegador
 
 | Trilha | O que a Fuji traz | Onde começar |
 |---|---|---|
-| **Robótica** | Robô de duas rodas simulado, com sensor de distância, bússola, batida e alvo, animação no navegador (`fuji.robo`) | [`trilhas/robotica`](trilhas/robotica/README.md) |
-| **Engenharia** (carros, drones, máquinas, energia) | Unidade escrita direto no número e conferida pela linguagem, controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
-| **Criptografia** (sistemas conectados) | Hash de texto e de arquivo, comando assinado (HMAC), senha guardada do jeito certo, chave aleatória (`fuji.criptografia`) | [`trilhas/criptografia`](trilhas/criptografia/README.md) |
+| **Robótica** | Robô de duas rodas simulado, com sensor de distância, bússola, batida e alvo, animação no navegador (`fuji.robo`); pinos do Raspberry Pi (`fuji.pinos`) e Arduino pelo USB (`fuji.serial`), com modo simulado | [`trilhas/robotica`](trilhas/robotica/README.md) |
+| **Engenharia** (carros, drones, máquinas, energia) | Unidade escrita direto no número (inclusive temperatura) e conferida antes de rodar, controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
+| **Criptografia** (sistemas conectados) | Hash de texto e de arquivo, comando assinado (HMAC), assinatura com par de chaves (Ed25519), cifrar (AES-256-GCM), senha guardada do jeito certo, chave aleatória (`fuji.criptografia`) | [`trilhas/criptografia`](trilhas/criptografia/README.md) |
 
 O que cada trilha faz, o que não faz e os próximos passos: [`docs/objetivos.md`](docs/objetivos.md).
 
@@ -87,7 +87,9 @@ Abra um terminal novo e confira com `fuji --version`. A Fuji fica em
   bloqueia o arquivo baixado pelo navegador, porque a Fuji ainda não é
   notarizada pela Apple; baixado pelo terminal, ele roda.
 - **Raspberry Pi:** precisa do Raspberry Pi OS de **64 bits**. No de 32 bits,
-  use a instalação com Python, logo abaixo.
+  use a instalação com Python, logo abaixo. Para mexer nos **pinos**
+  (`fuji.pinos`), use também a instalação com Python: o pacote sem Python
+  ainda não leva o gpiozero, a biblioteca dos pinos.
 
 ### Conferir o download na mão
 
@@ -110,9 +112,11 @@ não valer na próxima vez que você rodar o instalador.
 
 ### Instalação com Python (para desenvolver)
 
-A Fuji sem Python traz só a biblioteca padrão do Python. Use esta instalação
-se você vai **mexer no código da Fuji** ou precisa de `py.numpy`,
-`py.pandas`, `fuji.ml` ou Postgres. Precisa de Python 3.12+ e do git.
+A Fuji sem Python traz a biblioteca padrão do Python, a `cryptography` (para
+cifrar e assinar com par de chaves) e o `pyserial` (para o Arduino). Use esta
+instalação se você vai **mexer no código da Fuji**, mexer nos pinos do
+Raspberry Pi ou precisa de `py.numpy`, `py.pandas`, `fuji.ml` ou Postgres.
+Precisa de Python 3.12+ e do git.
 
 ```bash
 git clone https://github.com/NovaDev27/fuji.git
@@ -175,11 +179,13 @@ let agua = 25 °C
 print("v = {v.em("m/s")}, água a {agua.em("K")}")
 print([1, 2, 3].map(|x| x * 2), 7 div 2)
 
-// Null safety nativa
-let nome: str? = buscar_nome(id)
-let exibir = nome ?? "Anônimo"
+// Null safety nativa: ?? usa o da direita quando o da esquerda é null
+let apelidos = {"ana": "Aninha"}
+let exibir = apelidos.get("bruno") ?? "Anônimo"
+print(exibir)
 
 // Pattern matching
+let status = 404
 match status {
     200 -> print("OK")
     404 -> print("Não encontrado")
@@ -192,6 +198,8 @@ type Usuario {
     email: str
     idade: int?
 }
+let u = Usuario(nome = "Ana", email = "ana@exemplo.com")
+print(u.nome, u.idade)
 
 // Testes nativos
 test "somar deve funcionar" {
@@ -207,7 +215,9 @@ test "somar deve funcionar" {
 fuji/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml             # CI: Linux / Windows / macOS
+│       ├── ci.yml             # CI: Linux / Windows / macOS
+│       ├── release.yml        # Gera e publica a Fuji sem Python (5 sistemas)
+│       └── repetir-sem-maquina.yml  # Repete o job que o GitHub cancelou sem rodar
 ├── fuji/
 │   ├── __init__.py            # Pacote principal
 │   ├── __main__.py            # Suporte a `python -m fuji`
@@ -217,6 +227,7 @@ fuji/
 │   ├── ast.py                 # Fase 2: nós da AST
 │   ├── parser.py              # Fase 2: Parser
 │   ├── interpreter.py         # Fase 3: Interpretador
+│   ├── conferir_unidades.py   # Confere as unidades antes de rodar
 │   ├── test_runner.py         # Runner de testes Fuji
 │   └── stdlib/
 │       ├── __init__.py
@@ -225,6 +236,8 @@ fuji/
 │       ├── controle.py        # fuji.controle: PID (engenharia)
 │       ├── criptografia.py    # fuji.criptografia (hash, HMAC, senha)
 │       ├── robo.py            # fuji.robo: robô simulado (robótica)
+│       ├── pinos.py           # fuji.pinos: pinos do Raspberry Pi
+│       ├── serial.py          # fuji.serial: Arduino pelo USB
 │       └── ...                # validar, json, db, http, ml, ...
 ├── tests/
 │   ├── test_lexer.py
@@ -238,7 +251,7 @@ fuji/
 │       ├── backend_pedidos.fj
 │       ├── data_stats.fj
 │       ├── game_score.fj
-│       └── ... (11 arquivos .fj ao todo)
+│       └── ... (29 arquivos .fj ao todo)
 ├── trilhas/
 │   ├── robotica/              # Robô simulado: missões, testes e animação
 │   ├── engenharia/            # Unidades e PID: exemplos e testes
@@ -248,6 +261,7 @@ fuji/
 │   ├── primeiros-passos.md    # Da conta no papel ao programa, para quem não programa
 │   ├── spec.md
 │   └── objetivos.md           # As trilhas da Fuji e o que ela não faz
+├── CHANGELOG.md                # O que mudou em cada versão
 ├── pyproject.toml              # Configuração do pacote Python
 ├── install.sh                  # Instala a Fuji sem Python (Linux/macOS)
 ├── install.ps1                 # Instala a Fuji sem Python (Windows)
@@ -260,69 +274,12 @@ fuji/
 
 ---
 
-## Mudanças da 0.2.0 (quebram código da 0.1)
+## Mudanças
 
-A 0.2.0 tirou a cara de Python da Fuji: quem programa nela não vê mais nome
-de classe, aspas nem erro de Python. Algumas saídas mudaram:
-
-| O quê | 0.1 | 0.2 |
-|---|---|---|
-| `type()` de resultado | `"FujiOk"`, `"FujiErr"` | `"Ok"`, `"Err"` |
-| `type()` de outros valores | `"NoneType"`, `"list"`, `"dict"`, `"tuple"`, `"FujiFunction"`, `"FujiInstance"` | `"null"`, `"List"`, `"Dict"`, `"Tuple"`, `"fn"`, o nome do `type` |
-| Texto dentro de `Ok`, `Err`, campos, listas e dicionários | `Ok('oi')`, `[a, b]` | `Ok("oi")`, `["a", "b"]` |
-| Número com expoente | `1e-05`, `1e+20` | `1e-5`, `1e20` |
-| `d.keys()`, `d.values()`, `d.items()` | objeto do Python | lista |
-| `len()` de número | `null` | erro explicando |
-| `range()` com número quebrado (`range(2.5)`) | arredondava pra baixo | erro (`range(4 / 2)` continua valendo) |
-| `true` e `false` em conta (`true + 1`) | viravam 1 e 0 | erro; `1 == true` é `false` |
-| Função chamada com valores a mais ou a menos | ignorava ou dava "variável não definida" | erro dizendo quantos ela espera |
-| Recursão funda | parava em ~150 níveis, em inglês | vai a alguns milhares de níveis e explica em português |
-| `fuji.io` e `fuji.json` | `Err` com texto do Python (`[Errno 2]...`) | `Err` em português (`arquivo não encontrado: ...`) |
-| Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
-| Trilhas | iniciante, cripto (criptomoeda) | robótica, engenharia, criptografia |
-
-Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
-
-## Mudanças da 0.2.1
-
-| O quê | 0.2.0 | 0.2.1 |
-|---|---|---|
-| Argumento pelo nome em função Fuji (`f(n = 1)`) | era ignorado | funciona, e explica nome errado ou repetido |
-| Mesmo nome duas vezes (`f(a = 1, a = 2)`) | o último valia, sem aviso | erro em português, em função e em `type` |
-| `match` com `Ok(v)` / `Err(e)` | não criava `v` nem `e` | desembrulha o valor, inclusive `Ok([a, b])` |
-| Conteúdo de `Ok`/`Err` | só `.value` | `.valor` (o `.value` continua funcionando) |
-| `conferir_senha` com texto guardado adulterado | `ERRO INTERNO` ou programa travado | erro em português, com teto de iterações |
-| `hash_arquivo` sem permissão de leitura | `ERRO INTERNO` com `PermissionError` | erro em português; pasta é avisada como pasta |
-| Quem nunca programou | sem porta de entrada | [Primeiros passos](docs/primeiros-passos.md) e [referência em uma página](docs/referencia.md) |
-| `fuji arquivo.fj` que dá ERRO FUJI | terminava com código 0, como se tivesse dado certo | termina com código 1 (script e CI percebem) |
-| `fuji --test` sem pasta | testava `tests/examples` do código-fonte | testa a pasta atual; pasta sem teste nenhum é erro |
-| `import py.x` que não está instalado | linha do Python em inglês | tudo em português, dizendo qual módulo falta |
-
-Código que passava o mesmo nome duas vezes e contava com o último valor agora
-para com erro: deixe um só. Quem rodava `fuji --test` na raiz do repositório
-agora precisa dizer a pasta: `fuji --test tests/examples`.
-
-## Mudanças da 0.3.0
-
-| O quê | 0.2.1 | 0.3.0 |
-|---|---|---|
-| Instalar | só com Python | `fuji.exe` (e equivalentes no Mac e Linux) num comando, sem Python |
-| Valor dentro do texto | `"v = " + str(v)` | `"v = {v}"`, com qualquer conta dentro das chaves |
-| `{` dentro de texto | saía literal | abre um valor; pra escrever a chave mesmo use `{{` e `}}` |
-| Listas | só `for` e `push` | `l.map(\|x\| x * 2)` e `l.filter(\|x\| x > 0)` |
-| Dicionário no `for` | `for par in d.items()` e `par[0]` | `for chave, valor in d` |
-| Divisão inteira | `fuji.math.floor(a / b)` | `a div b` (e `10 m div 3 m` é `3`) |
-| Temperatura | não tinha | `K`, `°C` (ou `C`), `°F` (ou `F`), com o deslocamento tratado |
-| Erro de unidade | aparecia quando a linha rodava | aparece antes de a primeira linha rodar, quando é certo |
-| `-40 C .em("F")` | o `-` valia depois do `.em` | `-40 C` é um número só |
-| Criptografia | hash, HMAC, senha | também cifra (AES-256-GCM) e assina com par de chaves (Ed25519) |
-| Robótica | só o robô simulado | também pinos do Raspberry Pi (`fuji.pinos`) e Arduino pela serial (`fuji.serial`), com modo simulado |
-| Mensagens de erro | | dizem a linha e dão dica pra vírgula decimal, aspa curva, `^` e nome errado |
-
-Código que tinha `{` dentro de texto (JSON escrito à mão, por exemplo) troca
-por `{{` e `}}`: a Fuji para com erro explicando isso, em vez de mostrar errado.
-`div` virou palavra reservada, e `K`, `C` e `F` logo depois de um número agora
-são unidade.
+O que mudou em cada versão, com o que quebra código antigo destacado, está no
+[CHANGELOG](CHANGELOG.md). Quem vem da 0.2: `{` dentro de texto agora abre um
+valor (para a chave mesmo, use `{{` e `}}`), `div` virou palavra reservada, e
+`K`, `C` e `F` logo depois de um número são unidade.
 
 ## Roadmap
 
@@ -350,7 +307,7 @@ ficam para depois.
 
 ## Licença
 
-Apache License 2.0 — veja [LICENSE](LICENSE)
+Apache License 2.0 (declarada no `pyproject.toml`).
 
 ---
 

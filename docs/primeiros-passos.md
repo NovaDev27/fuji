@@ -93,9 +93,9 @@ print(massa + 5)
 // erro: Não dá pra somar massa (kg) com um número sem unidade (5)
 ```
 
-Isso é bom. O erro aparece na hora, com o motivo, em vez de virar um número
-errado que ninguém percebe. Leia a mensagem inteira: a última linha quase
-sempre diz o que fazer.
+Isso é bom. O erro aparece antes de o programa começar, com o motivo e a
+linha, em vez de virar um número errado que ninguém percebe. Leia a mensagem
+inteira: a última linha quase sempre diz o que fazer.
 
 ## 3. Decidir: `if`
 
@@ -194,13 +194,15 @@ você tem certeza da resposta, não depois que o programa ficou grande.
 - [Trilha Robótica](../trilhas/robotica/README.md): o robô de duas rodas
   simulado. É a mesma ideia do item 5 com sensores e motores, e você vê o
   percurso no navegador. É simulação: a física é ideal (sem escorregar,
-  sem ruído de sensor) e o programa ainda não roda dentro de um robô real.
-  Serve para aprender a lógica de controle; um robô de verdade erra mais.
+  sem ruído de sensor). Serve para aprender a lógica de controle; um robô de
+  verdade erra mais. A trilha também mostra como acender um LED num
+  Raspberry Pi e conversar com um Arduino (com modo simulado, ainda não
+  testado numa placa de verdade).
 - [Trilha Engenharia](../trilhas/engenharia/README.md): unidades, PID e
   controle.
 - [Trilha Criptografia](../trilhas/criptografia/README.md): proteger o comando
-  que o robô recebe. A assinatura usa uma chave que os dois lados compartilham;
-  não é a assinatura de chave pública dos certificados. Ali as funções que
+  que o robô recebe, assinar o firmware com par de chaves (a chave pública fica
+  no robô) e esconder um texto com cifra. Ali as funções que
   podem falhar devolvem `Ok` ou `Err`: veja antes a seção
   [Result da referência](referencia.md#erros-sem-susto-result).
 - [Fuji em uma página](referencia.md): tudo o que a linguagem tem, para deixar

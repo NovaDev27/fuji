@@ -102,6 +102,46 @@ def test_links_da_pagina_existem(pagina):
             assert ancora in slugs, (alvo, ancora)
 
 
+def test_unidade_errada_para_antes_de_rodar(tmp_path):
+    """O bloco de erro de unidade promete que nem o print de antes aparece."""
+    bloco = next(b for b in _blocos("fuji-erro") if 'print("começou")' in b)
+    out = io.StringIO()
+    antes = os.getcwd()
+    os.chdir(tmp_path)
+    try:
+        with pytest.raises(RuntimeError) as exc:
+            Interpreter(output=FujiOutput(file=out)).run(Parser(Lexer(bloco).tokenize()).parse())
+    finally:
+        os.chdir(antes)
+    assert out.getvalue() == ""
+    assert "nenhuma linha do programa rodou" in str(exc.value)
+
+
+# Cada recurso novo da 0.3 aparece pelo menos uma vez num bloco testado.
+RECURSOS_03 = {
+    "valor dentro do texto": r'"[^"\n]*\{[a-z]',
+    "chave literal {{ }}": r"\{\{",
+    "map": r"\.map\(\|",
+    "filter": r"\.filter\(\|",
+    "for chave, valor": r"\bfor \w+, \w+ in\b",
+    "div": r"\bdiv\b",
+    "temperatura": r"°C",
+    "cifrar": r"\bcifrar\(",
+    "decifrar": r"\bdecifrar\(",
+    "gerar_par": r"\bgerar_par\(",
+    "assinar com par de chaves": r"\bassinar_com_privada\(",
+    "conferir com par de chaves": r"\bconferir_com_publica\(",
+    "fuji.pinos": r"import fuji\.pinos",
+    "fuji.serial": r"import fuji\.serial",
+}
+
+
+@pytest.mark.parametrize("recurso", RECURSOS_03)
+def test_recurso_da_03_tem_exemplo_testado(recurso):
+    blocos = "\n".join(_blocos("fuji"))
+    assert re.search(RECURSOS_03[recurso], blocos), recurso
+
+
 def test_robo_tem_as_linhas_que_o_titulo_promete():
     texto = open(PAGINA, encoding="utf-8").read()
     n, bloco = re.search(r"## Um robô em (\d+) linhas\n.*?```fuji\n(.*?)```", texto, flags=re.S).groups()

@@ -15,7 +15,7 @@ de `// →`.
 
 ```
 fuji programa.fj                 # roda
-fuji --test pasta                # roda os testes (arquivos *_tests.fj)
+fuji --test pasta                # roda os blocos test dos arquivos .fj da pasta
 fuji --check-types programa.fj   # confere as anotações de tipo antes de rodar
 ```
 
@@ -61,10 +61,14 @@ print(v.tipo)                  // → velocidade
 
 Somar coisas que não combinam para o programa, e antes de ele começar: a
 Fuji confere as unidades do código inteiro antes de rodar a primeira linha.
+Aqui nem o primeiro `print` aparece:
 
 ```fuji-erro
-print(1 m + 2 s)
+print("começou")
+let distancia = 1 m
+print(distancia + 2 s)
 // erro: Não dá pra somar comprimento (m) com tempo (s)
+// (e avisa: nenhuma linha do programa rodou)
 ```
 
 A conferência antes de rodar só acusa o que tem certeza (número escrito no
@@ -367,9 +371,9 @@ print(limitado)                                          // → 100
 | `fuji.pinos` | Pinos do Raspberry Pi: LED, botão, PWM, servo em graus e motor por driver; `pinos.simulado()` treina no PC. [Trilha Robótica](../trilhas/robotica/README.md#do-simulador-pro-hardware-de-verdade) |
 | `fuji.serial` | Conversa com Arduino pelo USB (linha de texto, `Ok`/`Err` com tempo limite); `serial.simulado()` é um Arduino de mentira |
 | `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
-| `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo. [Trilha Engenharia](../trilhas/engenharia/README.md) |
+| `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo, `media` (de temperaturas também) e `lista()` das unidades. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.criptografia` | Hash, assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
-| `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round` |
+| `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round`, `PI` e `E` |
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`) |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
 

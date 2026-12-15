@@ -108,8 +108,9 @@ fuji --test trilhas/criptografia/exemplos
   mesma chave pode ser usada assim. Um robô mandando 10 mensagens por
   segundo leva mais de 10 anos pra chegar lá.
 - **Cifrar e o par de chaves usam a biblioteca `cryptography`** (auditada,
-  a mais usada no Python). Se ela faltar, essas funções avisam como instalar;
-  o resto do módulo funciona sem ela.
+  a mais usada no Python), que já vem no pacote sem Python e na instalação
+  com Python. Se ela faltar, essas funções avisam como instalar; o resto do
+  módulo funciona sem ela.
 - **O contador contra repetição vive na memória.** No exemplo, se o robô
   reinicia, `ultimo_contador` volta a 0 e uma mensagem antiga gravada passa
   de novo. Robô de verdade guarda o último contador em memória que sobrevive

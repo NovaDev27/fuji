@@ -1,0 +1,136 @@
+# Mudanças da Fuji
+
+Do mais novo para o mais velho. **⚠ Quebra código antigo** marca o que faz um
+programa que rodava na versão anterior parar ou mostrar outra coisa.
+
+As versões de ensaio (`-rc`) estão na
+[página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
+0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
+
+## Não lançado / 1.0
+
+Nada de novo na linguagem desde a 0.3.0-rc4. Falta publicar a 1.0.
+
+## 0.3.0-rc4 (15/12/2026)
+
+**⚠ Quebra código antigo**
+
+- **`{` dentro de texto abre um valor.** `"v = {v}"` mostra o valor de `v`.
+  Texto com chave de verdade (JSON escrito à mão, por exemplo) troca `{` e `}`
+  por `{{` e `}}` (ou `\{` e `\}`); sem isso a Fuji para com erro explicando.
+- **`div` virou palavra reservada** (divisão inteira). Variável ou função
+  chamada `div` precisa de outro nome.
+- **`K`, `C` e `F` logo depois de um número são unidade** (temperatura).
+  `2 C` é 2 graus Celsius; conta com variável leva `*` (`2 * C`).
+- **`-40 C .em("F")`**: o `-` agora faz parte do número (antes valia depois do
+  `.em`).
+- **Erro de unidade aparece antes de rodar** quando é certo: um
+  `print` que vinha antes da conta errada não aparece mais.
+
+**Novidades**
+
+- Linguagem: valor dentro do texto (`"Olá, {nome}"`, com qualquer conta),
+  `lista.map(|x| ...)` e `lista.filter(|x| ...)`, `for chave, valor in d`,
+  `a div b` (entre medidas: `10 m div 3 m` é `3`).
+- Temperatura: `K`, `°C`/`C`, `°F`/`F`, com o deslocamento tratado. Diferença
+  sai em `K`; somar duas temperaturas ou multiplicar `°C` é erro com dica;
+  `fuji.unidades.media`. Exemplo `trilhas/engenharia/exemplos/aquecedor.fj`.
+- Unidades conferidas no código inteiro antes da primeira linha rodar.
+- Criptografia: `cifrar`/`decifrar` (AES-256-GCM) e `gerar_par`,
+  `assinar_com_privada`, `conferir_com_publica` (Ed25519). Exemplo
+  `firmware-assinado.fj`, com proteção contra downgrade.
+- Robótica: `fuji.pinos` (Raspberry Pi: LED, botão, PWM, servo, motor) e
+  `fuji.serial` (Arduino pelo USB), com modo simulado para treinar no PC.
+  Ainda não testados numa placa de verdade.
+- O pacote sem Python passa a levar a `cryptography` e o `pyserial`. Os pinos
+  do Raspberry Pi continuam pela instalação com Python (gpiozero).
+- Instalador: ignora tag que ainda não tem pacote publicado.
+- Conserto: o REPL travava esperando mais linhas quando a mensagem de erro
+  tinha `}`.
+
+## 0.3.0-rc3 (14/12/2026)
+
+- Mensagens de erro para quem nunca programou: vírgula decimal pede ponto,
+  nome parecido sugere o certo, palavra solta sugere aspas, aspas curvas e `^`
+  explicam o jeito da Fuji, e todo erro de execução mostra a linha.
+- Instaladores: plano B pelo `releases.atom` quando a API do GitHub recusa, e
+  desvio do `curl` do snap no Ubuntu.
+
+## 0.3.0-rc2 (14/12/2026)
+
+- Windows: instala colando direto `irm ... | iex` no PowerShell (a linha
+  antiga dava erro num Windows 11 real).
+- `.fj` salvo com BOM, em UTF-16 ou em ANSI abre normal (Bloco de Notas,
+  `echo >` do PowerShell).
+- Arquivo não encontrado: a Fuji mostra a pasta onde procurou e avisa do
+  `ola.fj.txt`.
+- Primeiros passos: como criar o `ola.fj` sem tropeçar.
+
+## 0.3.0-rc1 (13/12/2026)
+
+Primeira Fuji sem Python: `fuji.exe` (e equivalentes no Mac e no Linux),
+gerado e testado no CI em 5 sistemas, com `SHA256SUMS.txt`.
+
+**⚠ Quebra código antigo**
+
+- `fuji arquivo.fj` que dá ERRO FUJI termina com código 1 (antes, 0).
+- `fuji --test` sem pasta testa a pasta atual, e pasta sem teste nenhum é
+  erro. Quem rodava na raiz do repositório agora diz a pasta:
+  `fuji --test tests/examples`.
+
+**Novidades**
+
+- `fuji --version`.
+- `install-dev.sh` e `install-dev.ps1` instalam o comando `fuji` de verdade
+  (antes só o pytest) e `pip install -e .` voltou a funcionar.
+- `import py.x` que não está instalado explica tudo em português.
+
+## 0.2.1 (13/12/2026, commit 03d8a84)
+
+- [Fuji em uma página](docs/referencia.md) e
+  [Primeiros passos](docs/primeiros-passos.md), com cada exemplo testado.
+- Argumento pelo nome em função Fuji (`f(n = 1)`) funciona; antes era
+  ignorado.
+- `match` com `Ok(v)` / `Err(e)` cria `v` e `e`, inclusive `Ok([a, b])`.
+- `.valor` em `Ok`/`Err` (o `.value` continua funcionando).
+- `conferir_senha` com texto adulterado e `hash_arquivo` sem permissão dão erro
+  em português, em vez de `ERRO INTERNO`.
+
+**⚠ Quebra código antigo:** o mesmo nome duas vezes (`f(a = 1, a = 2)`) é erro,
+em função e em `type`; antes valia o último, sem aviso.
+
+## 0.2.0 (12/12/2026, commit 001bad4)
+
+Foco em robótica, engenharia e criptografia.
+
+- Unidade na sintaxe: `2 m/s`, `500 ms`, `90 grau`, `1200 kg`.
+- `fuji.robo` (robô de duas rodas simulado, com animação no navegador),
+  `fuji.controle` (PID), `fuji.unidades` e `fuji.criptografia` (hash, HMAC,
+  senha com PBKDF2, chave, token, Merkle).
+- Sai o público iniciante (Skill #1 e #2) e a trilha de criptomoeda
+  (`fuji.cripto`). Ficam no histórico do git.
+
+**⚠ Quebra código antigo** (a Fuji tirou a cara de Python):
+
+| O quê | 0.1 | 0.2 |
+|---|---|---|
+| `type()` de resultado | `"FujiOk"`, `"FujiErr"` | `"Ok"`, `"Err"` |
+| `type()` de outros valores | `"NoneType"`, `"list"`, `"dict"`, `"tuple"`, `"FujiFunction"`, `"FujiInstance"` | `"null"`, `"List"`, `"Dict"`, `"Tuple"`, `"fn"`, o nome do `type` |
+| Texto dentro de `Ok`, `Err`, campos, listas e dicionários | `Ok('oi')`, `[a, b]` | `Ok("oi")`, `["a", "b"]` |
+| Número com expoente | `1e-05`, `1e+20` | `1e-5`, `1e20` |
+| `d.keys()`, `d.values()`, `d.items()` | objeto do Python | lista |
+| `len()` de número | `null` | erro explicando |
+| `range()` com número quebrado (`range(2.5)`) | arredondava pra baixo | erro (`range(4 / 2)` continua valendo) |
+| `true` e `false` em conta (`true + 1`) | viravam 1 e 0 | erro; `1 == true` é `false` |
+| Função chamada com valores a mais ou a menos | ignorava ou dava "variável não definida" | erro dizendo quantos ela espera |
+| Recursão funda | parava em ~150 níveis, em inglês | vai a alguns milhares de níveis e explica em português |
+| `fuji.io` e `fuji.json` | `Err` com texto do Python (`[Errno 2]...`) | `Err` em português (`arquivo não encontrado: ...`) |
+| Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
+
+Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
+
+## 0.1.0 (10/12/2026, commit d22d301)
+
+Primeiro commit do repositório: lexer, parser, interpretador, checagem de
+tipos, CLI com REPL e `--test`, biblioteca padrão, ponte com o Python
+(`py.numpy` e afins), exemplos e testes.

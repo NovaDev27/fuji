@@ -34,12 +34,16 @@ criar uma medida quando a unidade vem de uma variável.
 > dividir por uma variável `s`, e a Fuji para e pergunta. Se era mesmo a
 > divisão, use parênteses: `(2 m) / s`.
 
-A última linha para o programa:
+Por causa da última linha, esse programa nem começa: a Fuji confere as
+unidades do arquivo inteiro antes de rodar, e nem o `print` do `40 km`
+aparece. Apague a linha do `errado` e ele roda.
 
 ```
 ╔══ ERRO FUJI — Unidades ═══════════════════
 ║  Não dá pra somar velocidade (km/h) com tempo (min).
 ║  Dica: só dá pra fazer isso com medidas do mesmo tipo. Confira se a conta faz sentido.
+║  (A Fuji achou isso antes de rodar: nenhuma linha do programa rodou.)
+║  Linha 5
 ╚═══════════════════════════════════════════
 ```
 
@@ -48,17 +52,19 @@ A última linha para o programa:
 | Arquivo | O que é |
 |---|---|
 | `exemplos/piloto-automatico.fj` | Um carro de 1200 kg sai parado e um controlador PID leva ele a 80 km/h, com resistência do ar. Toda a física com unidade. |
+| `exemplos/aquecedor.fj` | Quanto tempo a chaleira e o chuveiro levam pra esquentar a água (Q = m · c · ΔT), com temperatura em °C, °F e K, e `div`. Tem 5 testes nativos no fim. |
 | `exemplos/engenharia_tests.fj` | 14 testes nativos das unidades, do ângulo e do PID. |
 
-Para rodar, na pasta `fuji` com o ambiente virtual ativado:
+Para rodar, na pasta do código da Fuji (`git clone https://github.com/NovaDev27/fuji.git`):
 
 ```bash
 cd trilhas/engenharia
 fuji exemplos/piloto-automatico.fj
+fuji exemplos/aquecedor.fj
 fuji --test exemplos
 ```
 
-Saída esperada do último comando: `1 suites, 14 casos, 0 falhas`.
+Saída esperada do último comando: `2 suites, 19 casos, 0 falhas`.
 
 ## `fuji.unidades`
 
