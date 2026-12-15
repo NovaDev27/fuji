@@ -167,7 +167,7 @@ def repl():
         except LexerError as e:
             print(e); buf = []
         except ParseError as e:
-            if "EOF" in str(e) or "}" in str(e):
+            if "o fim do arquivo" in str(e):    # bloco ou parêntese ainda aberto
                 continue
             print(e); buf = []
         except RuntimeError as e:

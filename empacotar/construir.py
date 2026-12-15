@@ -56,6 +56,12 @@ def construir() -> Path:
         "--onedir", "--console", "--name", "fuji",
         "--collect-submodules", "fuji.stdlib",
         "--collect-submodules", "fuji.bridges",
+        # fuji.criptografia carrega a cryptography só na hora do uso: o
+        # PyInstaller não enxerga esse import sozinho.
+        "--hidden-import", "cryptography.hazmat.primitives.ciphers.aead",
+        "--hidden-import", "cryptography.hazmat.primitives.asymmetric.ed25519",
+        "--hidden-import", "cryptography.hazmat.primitives.serialization",
+        "--hidden-import", "cryptography.exceptions",
         "--distpath", str(TRABALHO / "dist"),
         "--workpath", str(TRABALHO / "work"),
         "--specpath", str(TRABALHO),
