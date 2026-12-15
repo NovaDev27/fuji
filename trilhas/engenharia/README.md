@@ -92,7 +92,8 @@ Saída esperada do último comando: `2 suites, 19 casos, 0 falhas`.
   é zero de calor): converta para `K` antes. Média: `fuji.unidades.media([t1, t2])`.
 - **Conferido antes de rodar:** uma conta com unidade que com certeza não fecha
   (`2 m + 3 s`, `20 C * 2`) para o programa antes da primeira linha rodar,
-  com a linha do erro.
+  com a linha do erro. Dentro de um `try` (e nas funções chamadas de lá) a
+  conta é conferida só na hora, pro `catch` poder pegar o erro.
 - `a div b` é a divisão inteira; entre medidas do mesmo tipo diz quantas vezes
   cabe: `10 m div 3 m` é `3`.
 

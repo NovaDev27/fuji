@@ -73,7 +73,9 @@ print(distancia + 2 s)
 
 A conferência antes de rodar só acusa o que tem certeza (número escrito no
 código, variável de `let` que não muda). O resto continua sendo conferido
-durante a execução, conta por conta.
+durante a execução, conta por conta. O que fica dentro de um `try` (e as
+funções chamadas de lá) também só é conferido na hora, porque o `catch` pode
+estar ali justamente pra pegar esse erro.
 
 Unidades que a Fuji conhece:
 
@@ -162,7 +164,10 @@ print("chave mesmo: {{x}}")            // → chave mesmo: {x}
 ```
 
 Para escrever a chave de verdade, use `{{` e `}}` (ou `\{` e `\}`). Texto
-com JSON dentro, então, fica `"{{\"a\": 1}}"`.
+com JSON dentro, então, fica `"{{\"a\": 1}}"`. Dentro da chave vale `\"` pra
+texto (`"{d[\"nome\"]}"`), mas não vale comentário: `//` ali dá erro (a
+divisão inteira é `div`). Casas decimais não têm formato próprio na chave:
+use `"{fuji.math.round(x, 2)}"`.
 
 ## Listas, dicionários e tuplas
 
