@@ -123,6 +123,16 @@ def test_install_sh_desvia_do_curl_do_snap():
     assert "/snap/bin/curl" in ci
 
 
+def test_ci_repete_so_job_que_ficou_sem_maquina():
+    # actions/runner-images#15291: macOS cancelado em 15 min sem rodar nada.
+    # Repetir só esse caso; falha de verdade e cancelamento manual, nunca.
+    s = (RAIZ / ".github" / "workflows" / "repetir-sem-maquina.yml").read_text(encoding="utf-8")
+    assert "workflows: [CI, Release]" in s
+    assert 'grep -q "not acquired by Runner"' in s and '[ "$passos" = 0 ]' in s
+    assert 'grep -q "canceled by"' in s and "falha-de-verdade" in s
+    assert '"$tentativa" -ge 4' in s
+
+
 def test_install_sh_sem_python_baixa_confere_e_nao_repete_o_path():
     s = (RAIZ / "install.sh").read_text(encoding="utf-8")
     assert s.startswith("#!/bin/sh") and "\r\n" not in s

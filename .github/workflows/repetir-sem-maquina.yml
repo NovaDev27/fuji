@@ -1,0 +1,72 @@
+name: Repetir job sem máquina
+
+# Desde novembro de 2026 o GitHub às vezes não acha máquina macOS
+# (https://github.com/actions/runner-images/issues/15291): o job fica 15 minutos
+# na fila e é cancelado sem rodar nenhum passo, com a anotação "The job was not
+# acquired by Runner". Isso não é falha da Fuji. Aqui só esses jobs rodam de
+# novo, até a 4ª tentativa do run (sugestão da Aeri, 14/12/2026).
+#
+# Nunca repete:
+#   - falha de teste de verdade (o job rodou passos);
+#   - job cancelado por alguém ("The run was canceled by ...");
+#   - run que tem falha de verdade junto: aí alguém precisa olhar.
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: repetir-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  repetir:
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Repetir os jobs que o GitHub não conseguiu começar
+        run: |
+          # Escreve "sem-maquina N", "falha-de-verdade" ou "nada".
+          diagnostico() {
+            sem=0
+            for job in $(gh run view "$RUN" -R "$REPO" --json jobs \
+                -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .databaseId'); do
+              passos=$(gh api "repos/$REPO/actions/jobs/$job" -q '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length')
+              avisos=$(gh api "repos/$REPO/check-runs/$job/annotations" -q '.[].message')
+              if [ "$passos" = 0 ] && echo "$avisos" | grep -q "not acquired by Runner"; then
+                sem=$((sem + 1))
+              elif echo "$avisos" | grep -q "canceled by"; then
+                :   # cancelado por alguém: deixa como está
+              else
+                echo "falha-de-verdade"; return
+              fi
+            done
+            if [ "$sem" -gt 0 ]; then echo "sem-maquina $sem"; else echo "nada"; fi
+          }
+
+          while :; do
+            estado=$(diagnostico)
+            tentativa=$(gh run view "$RUN" -R "$REPO" --json attempt -q .attempt)
+            echo "Tentativa $tentativa: $estado"
+            case "$estado" in
+              nada) echo "Nada para repetir."; exit 0 ;;
+              falha-de-verdade) echo "Tem falha de teste de verdade neste run; não repito nada."; exit 0 ;;
+            esac
+            if [ "$tentativa" -ge 4 ]; then
+              echo "::error::O GitHub ficou sem máquina em $tentativa tentativas seguidas. Rode de novo mais tarde (Re-run failed jobs)."
+              exit 1
+            fi
+            gh run rerun "$RUN" -R "$REPO" --failed
+            sleep 30
+            gh run watch "$RUN" -R "$REPO" > /dev/null 2>&1 || true
+          done
