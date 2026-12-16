@@ -50,7 +50,7 @@ arquivo e deixa o comando `fuji` funcionando no terminal. Não pede
 administrador.
 
 > O instalador pega a versão mais nova (hoje a
-> [1.0.0](https://github.com/NovaDev27/fuji/releases/tag/v1.0.0)). O que mudou
+> [1.0.1](https://github.com/NovaDev27/fuji/releases/tag/v1.0.1)). O que mudou
 > em cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ### Windows
