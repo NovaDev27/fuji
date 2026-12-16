@@ -49,8 +49,9 @@ O que cada trilha faz, o que não faz e os próximos passos: [`docs/objetivos.md
 arquivo e deixa o comando `fuji` funcionando no terminal. Não pede
 administrador.
 
-> Enquanto a 0.3.0 não sai, o instalador pega a versão de ensaio mais nova
-> (hoje a [0.3.0-rc4](https://github.com/NovaDev27/fuji/releases/tag/v0.3.0-rc4)).
+> O instalador pega a versão mais nova (hoje a
+> [1.0.0](https://github.com/NovaDev27/fuji/releases/tag/v1.0.0)). O que mudou
+> em cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ### Windows
 
@@ -88,9 +89,8 @@ Abra um terminal novo e confira com `fuji --version`. A Fuji fica em
   notarizada pela Apple; baixado pelo terminal, ele roda.
 - **Raspberry Pi:** precisa do Raspberry Pi OS de **64 bits**. No de 32 bits,
   use a instalação com Python, logo abaixo. Para mexer nos **pinos**
-  (`fuji.pinos`), o pacote do Raspberry Pi (`linux-arm64`) leva o gpiozero e
-  o lgpio a partir da próxima versão publicada depois da 0.3.0-rc4; até lá,
-  use a instalação com Python (veja a
+  (`fuji.pinos`), o pacote do Raspberry Pi (`linux-arm64`) já leva o gpiozero
+  e o lgpio: não precisa instalar Python (veja a
   [Trilha Robótica](trilhas/robotica/README.md#raspberry-pi-fujipinos)).
 
 ### Conferir o download na mão
@@ -300,7 +300,7 @@ trilhas sem tropeçar.
 | Temperatura como unidade; unidades conferidas antes de rodar | ✅ Pronto |
 | Criptografia: cifrar com AES-GCM e assinar com par de chaves (Ed25519) | ✅ Pronto |
 | Robótica: comandar Raspberry Pi (pinos) e Arduino (serial) | ✅ Pronto no simulado (falta testar numa placa de verdade) |
-| **1.0** | ⏳ Falta publicar |
+| **1.0** | ✅ Publicada em 15/12/2026 |
 
 Depois da 1.0, sem data: editor próprio, site, motor mais rápido que o de hoje
 (que roda em cima do Python). Nenhum deles muda o que a Fuji ensina, por isso

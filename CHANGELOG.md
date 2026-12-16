@@ -7,15 +7,37 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
-## Não lançado / 1.0
+## 1.0.0 (15/12/2026)
 
-Nada de novo na linguagem desde a 0.3.0-rc4. Falta publicar a 1.0.
+A 1.0.0 é a 0.3.0-rc4 com os consertos abaixo. Não houve 0.3.0 final: quem
+vem da 0.2.1 encontra as quebras e novidades da 0.3.0 nas seções de ensaio
+logo abaixo. Nada de novo na linguagem desde a 0.3.0-rc4.
+
+Ainda não testado: os pinos e a serial numa placa de verdade (Raspberry Pi e
+Arduino), e alguém de fora instalando do zero.
+
+**Novidades**
 
 - Pacote sem Python do Raspberry Pi (`linux-arm64`): leva o gpiozero e o
   lgpio, e o `fuji.pinos` funciona sem instalar Python (conferido no build
   com a placa de mentira do gpiozero; numa placa de verdade, ainda não).
-- `fuji.pinos` no pacote sem Python: os erros do Raspberry não mandam mais
-  usar `apt`, que não serve para ele.
+- Arquivo `LICENSE` com o texto da Apache 2.0 (a licença já declarada).
+
+**Consertos**
+
+- Conferência de unidades: não recusa mais um programa certo quando a conta
+  errada está numa função que só roda dentro de um `try`.
+- `"{x // 2}"` mostrava `x` sem avisar (o `//` virava comentário dentro da
+  chave); agora para com erro e indica `div`.
+- `\"` dentro da chave (`"{d[\"a\"]}"`) funciona; antes dava "faltou fechar
+  a chave" com a chave fechada.
+- Nome que não existe dentro do texto (`"/produtos/{id}"`) não manda mais
+  "pôr entre aspas"; sugere `{{id}}`.
+- Erro de sintaxe perto de um texto com `{valor}` mostra o texto escrito, e
+  não a estrutura interna da Fuji.
+- `div` que estoura (`1e308 div 1e-10`) dava ERRO INTERNO; agora explica.
+- `fuji.pinos`: o PWM recusado num pino não sugere mais o próprio pino; os
+  erros do Raspberry no pacote sem Python não mandam mais usar `apt`.
 
 ## 0.3.0-rc4 (15/12/2026)
 
