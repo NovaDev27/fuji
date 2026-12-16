@@ -34,6 +34,16 @@ print(cripto.conferir_com_publica("firmware v2", s, par.publica))   // true
 | `exemplos/firmware-assinado.fj` | Atualização de firmware assinada com par de chaves (Ed25519). O robô só tem a chave pública: confere o anúncio do fabricante, o hash do firmware e a versão, e recusa firmware trocado, anúncio assinado por outro par e versão antiga (downgrade). Tem 5 testes nativos no fim. |
 | `exemplos/criptografia_tests.fj` | 20 testes nativos: SHA-256 oficial, assinatura, chave, senha, Merkle, cifrar e par de chaves. |
 
+Os exemplos vêm junto com a Fuji. Pegue uma vez só e entre na pasta:
+
+```bash
+fuji exemplos
+cd fuji-exemplos
+```
+
+(Se você clonou o código da Fuji do GitHub, rode da pasta dele: os caminhos
+são os mesmos.) Depois:
+
 ```bash
 fuji trilhas/criptografia/exemplos/comando-assinado.fj
 # aceito:   frente  -> robô em x = 0.8 m

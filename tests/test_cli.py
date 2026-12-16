@@ -302,3 +302,67 @@ def test_py_import_no_fuji_exe_nao_manda_usar_pip(monkeypatch):
     msg = _erro_py_import(monkeypatch, congelado=True)
     assert "sem Python traz só a biblioteca padrão" in msg
     assert "pip install" not in msg and "No module named" not in msg
+
+
+# ── fuji exemplos ────────────────────────────────────────────────────────────
+
+def _rodar_ex(pasta, *args):
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    return subprocess.run(
+        [sys.executable, "-m", "fuji", *args],
+        cwd=pasta, capture_output=True, text=True, encoding="utf-8", env=env,
+    )
+
+
+def test_exemplos_copia_as_trilhas_com_os_caminhos_da_trilha(tmp_path):
+    r = _rodar_ex(tmp_path, "exemplos")
+    assert r.returncode == 0, r.stdout + r.stderr
+    ex = tmp_path / "fuji-exemplos" / "trilhas"
+    for arq in ("robotica/exemplos/ir-ao-alvo.fj", "robotica/arduino/fuji_serial/fuji_serial.ino",
+                "engenharia/exemplos/aquecedor.fj", "criptografia/exemplos/comando-assinado.fj"):
+        assert (ex / arq).is_file(), arq
+    assert "cd fuji-exemplos" in r.stdout
+    assert "fuji trilhas/robotica/exemplos/ir-ao-alvo.fj" in r.stdout
+
+
+def test_exemplos_a_missao_1_roda_de_dentro_da_pasta(tmp_path):
+    _rodar_ex(tmp_path, "exemplos")
+    ex = tmp_path / "fuji-exemplos"
+    r = _rodar_ex(ex, "trilhas/robotica/exemplos/ir-ao-alvo.fj")
+    assert r.returncode == 0 and "Chegou no alvo" in r.stdout, r.stdout + r.stderr
+    assert (ex / "ir-ao-alvo.html").is_file()
+
+
+def test_exemplos_nao_apaga_o_que_o_aluno_mudou(tmp_path):
+    _rodar_ex(tmp_path, "exemplos")
+    arq = tmp_path / "fuji-exemplos" / "trilhas" / "robotica" / "exemplos" / "ir-ao-alvo.fj"
+    arq.write_text("// meu robô\n", encoding="utf-8")
+    r = _rodar_ex(tmp_path, "exemplos")
+    assert r.returncode == 0 and "nada foi apagado" in r.stdout
+    assert arq.read_text(encoding="utf-8") == "// meu robô\n"
+
+
+def test_exemplos_em_outra_pasta(tmp_path):
+    r = _rodar_ex(tmp_path, "exemplos", "aula1")
+    assert r.returncode == 0
+    assert (tmp_path / "aula1" / "trilhas" / "robotica" / "exemplos" / "ir-ao-alvo.fj").is_file()
+    assert "cd aula1" in r.stdout
+
+
+def test_exemplos_com_arquivo_no_lugar_da_pasta_e_erro(tmp_path):
+    (tmp_path / "fuji-exemplos").write_text("x", encoding="utf-8")
+    r = _rodar_ex(tmp_path, "exemplos")
+    assert r.returncode == 1 and "ERRO FUJI" in r.stdout and "outra-pasta" in r.stdout
+
+
+def test_exemplos_sem_trilhas_manda_pro_github(monkeypatch, capsys, tmp_path):
+    from fuji import exemplos
+    monkeypatch.setattr(exemplos, "pasta_das_trilhas", lambda: None)
+    assert exemplos.copiar_exemplos(str(tmp_path / "x")) is False
+    assert "github.com/NovaDev27/fuji/tree/master/trilhas" in capsys.readouterr().out
+
+
+def test_pacote_sem_python_leva_as_trilhas():
+    texto = (RAIZ / "empacotar" / "construir.py").read_text(encoding="utf-8")
+    assert "--add-data" in texto and "trilhas" in texto
+    assert '"exemplos"' in (RAIZ / "empacotar" / "testar_exe.py").read_text(encoding="utf-8")

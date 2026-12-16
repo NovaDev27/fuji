@@ -6,6 +6,7 @@ Uso: fuji <arquivo.fj>
      fuji --ast   <arquivo.fj>
      fuji --repl
      fuji --test  [<diretório>]     (sem diretório: a pasta atual)
+     fuji exemplos [<pasta>]        (copia as trilhas; sem pasta: fuji-exemplos)
      fuji --version
 
 Sai com código 1 quando dá erro (ERRO FUJI ou teste que falhou), pra script e
@@ -216,6 +217,11 @@ def main():
         repl()
         return
 
+    if args[0] == "exemplos":
+        from fuji.exemplos import copiar_exemplos, PASTA_PADRAO
+        resto = [a for a in args[1:] if not a.startswith("--")]
+        sys.exit(0 if copiar_exemplos(resto[0] if resto else PASTA_PADRAO) else 1)
+
     if "--test" in args:
         rest = [a for a in args if a != "--test"]
         directory = rest[0] if rest and not rest[0].startswith("--") else "."
@@ -234,6 +240,7 @@ def main():
         print("     fuji --ast    <arquivo.fj>")
         print("     fuji --check-types <arquivo.fj>")
         print("     fuji --test   [<diretório>]   (sem diretório: a pasta atual)")
+        print("     fuji exemplos [<pasta>]        (copia os exemplos das trilhas)")
         print("     fuji --version")
         sys.exit(1)
 

@@ -302,9 +302,17 @@ trilhas sem tropeçar.
 | Robótica: comandar Raspberry Pi (pinos) e Arduino (serial) | ✅ Pronto no simulado (falta testar numa placa de verdade) |
 | **1.0** | ✅ Publicada em 15/12/2026 |
 
-Depois da 1.0, sem data: editor próprio, site, motor mais rápido que o de hoje
-(que roda em cima do Python). Nenhum deles muda o que a Fuji ensina, por isso
-ficam para depois.
+Depois da 1.0, nesta ordem:
+
+1. **Testar numa placa de verdade** (Raspberry Pi e Arduino) e com estudantes
+   instalando do zero.
+2. **Site da Fuji**: instalar, aprender e ver as trilhas sem passar pelo
+   GitHub.
+3. **Motor mais rápido** que o de hoje (que roda em cima do Python), começando
+   por medir onde a lentidão aparece de verdade (simulação longa, com passo de
+   tempo pequeno).
+
+Editor próprio não está no plano: a Fuji roda em qualquer editor de texto.
 
 ---
 

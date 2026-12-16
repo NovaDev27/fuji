@@ -38,7 +38,15 @@ esperando pra acontecer.
 | `arduino/fuji_serial/fuji_serial.ino` | O programa que vai DENTRO do Arduino (C++), o outro lado da conversa. |
 | `exemplos/hardware_tests.fj` | 9 testes nativos dos pinos e da serial, sem placa nenhuma. |
 
-Para rodar, na pasta `fuji` com o ambiente virtual ativado:
+Os exemplos vêm junto com a Fuji. Pegue uma vez só e entre na pasta:
+
+```bash
+fuji exemplos
+cd fuji-exemplos
+```
+
+(Se você clonou o código da Fuji do GitHub, rode da pasta dele: os caminhos
+são os mesmos.) Depois:
 
 ```bash
 fuji trilhas/robotica/exemplos/ir-ao-alvo.fj

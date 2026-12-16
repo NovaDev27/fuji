@@ -14,6 +14,7 @@ gpiozero e o lgpio, que precisam estar instalados antes:
     python -m pip install gpiozero==2.0.1.post3 lgpio==0.2.2.0 --only-binary lgpio
 """
 import importlib
+import os
 import platform
 import shutil
 import subprocess
@@ -103,6 +104,8 @@ def construir() -> Path:
         "--hidden-import", "cryptography.exceptions",
         # fuji.serial: o pyserial carrega o "loop://" e as portas por import dinâmico
         "--collect-submodules", "serial",
+        # fuji exemplos: as trilhas vão junto, para quem instalou sem o código
+        "--add-data", f"{RAIZ / 'trilhas'}{os.pathsep}trilhas",
         # fuji.pinos: só no Linux arm64 (Raspberry Pi); nos outros sistemas, nada
         *extras_pinos(*alvo()),
         "--distpath", str(TRABALHO / "dist"),

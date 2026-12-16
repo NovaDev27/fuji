@@ -191,6 +191,10 @@ você tem certeza da resposta, não depois que o programa ficou grande.
 
 ## E agora
 
+Os exemplos das trilhas vêm junto com a Fuji: rode `fuji exemplos` e ela
+cria a pasta `fuji-exemplos` com tudo. Entre nela (`cd fuji-exemplos`) e siga
+a trilha que quiser.
+
 - [Trilha Robótica](../trilhas/robotica/README.md): o robô de duas rodas
   simulado. É a mesma ideia do item 5 com sensores e motores, e você vê o
   percurso no navegador. É simulação: a física é ideal (sem escorregar,

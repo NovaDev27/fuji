@@ -97,10 +97,19 @@ def testar(exe: Path, tmp: Path) -> None:
     rc, out, err = rodar(exe, "--repl", pasta=tmp, entrada="let x = 2 + 3\nprint(x)\nsair\n")
     conferir(rc == 0 and "5" in out and "Até logo" in out, "REPL", out + err)
 
+    # O aluno do comando de uma linha não tem o código: `fuji exemplos` entrega as trilhas.
     d = Path(tempfile.mkdtemp(dir=tmp))
-    rc, out, err = rodar(exe, str(RAIZ / "trilhas/robotica/exemplos/ir-ao-alvo.fj"), pasta=d)
-    conferir(rc == 0 and (d / "ir-ao-alvo.html").stat().st_size > 1000
-             if (d / "ir-ao-alvo.html").exists() else False, "robô: animar gera o HTML", out + err)
+    rc, out, err = rodar(exe, "exemplos", pasta=d)
+    ex = d / "fuji-exemplos"
+    conferir(rc == 0 and (ex / "trilhas/robotica/exemplos/ir-ao-alvo.fj").is_file()
+             and (ex / "trilhas/engenharia/exemplos/aquecedor.fj").is_file(),
+             "fuji exemplos copia as trilhas", out + err)
+    rc, out, err = rodar(exe, "trilhas/robotica/exemplos/ir-ao-alvo.fj", pasta=ex)
+    conferir(rc == 0 and "Chegou no alvo" in out and (ex / "ir-ao-alvo.html").exists()
+             and (ex / "ir-ao-alvo.html").stat().st_size > 1000,
+             "robô: missão 1 roda de dentro do fuji-exemplos e gera o HTML", out + err)
+    rc, out, err = rodar(exe, "--test", "trilhas/robotica/exemplos", pasta=ex)
+    conferir(rc == 0 and " 0 falhas" in out, "fuji-exemplos: --test da robótica", out[-600:] + err)
 
     (tmp / "numpy.fj").write_text("import py.numpy as np\n", encoding="utf-8")
     rc, out, err = rodar(exe, "numpy.fj", pasta=tmp)

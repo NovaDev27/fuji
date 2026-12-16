@@ -7,6 +7,24 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Novidades**
+
+- `fuji exemplos`: copia os exemplos das três trilhas para a pasta
+  `fuji-exemplos` (ou outra, `fuji exemplos aula1`), com os mesmos caminhos do
+  repositório. Quem instalou pelo comando de uma linha recebia só o executável
+  e não tinha como rodar a missão do robô (achado no teste do roteiro da
+  1.0.1). Nunca apaga nem sobrescreve o que o aluno mudou. Os pacotes sem
+  Python passam a levar as trilhas junto.
+
+**Documentação**
+
+- As três trilhas e os Primeiros passos mandam rodar `fuji exemplos`, e não
+  mais "na pasta fuji com o ambiente virtual ativado".
+- Roadmap depois da 1.0: placa de verdade e estudantes, depois o site, depois
+  o motor mais rápido. Editor próprio saiu do plano.
+
 ## 1.0.1 (16/12/2026)
 
 **Consertos**

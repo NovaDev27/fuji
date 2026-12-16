@@ -55,13 +55,20 @@ aparece. Apague a linha do `errado` e ele roda.
 | `exemplos/aquecedor.fj` | Quanto tempo a chaleira e o chuveiro levam pra esquentar a água (Q = m · c · ΔT), com temperatura em °C, °F e K, e `div`. Tem 5 testes nativos no fim. |
 | `exemplos/engenharia_tests.fj` | 14 testes nativos das unidades, do ângulo e do PID. |
 
-Para rodar, na pasta do código da Fuji (`git clone https://github.com/NovaDev27/fuji.git`):
+Os exemplos vêm junto com a Fuji. Pegue uma vez só e entre na pasta:
 
 ```bash
-cd trilhas/engenharia
-fuji exemplos/piloto-automatico.fj
-fuji exemplos/aquecedor.fj
-fuji --test exemplos
+fuji exemplos
+cd fuji-exemplos
+```
+
+(Se você clonou o código da Fuji do GitHub, rode da pasta dele: os caminhos
+são os mesmos.) Depois:
+
+```bash
+fuji trilhas/engenharia/exemplos/piloto-automatico.fj
+fuji trilhas/engenharia/exemplos/aquecedor.fj
+fuji --test trilhas/engenharia/exemplos
 ```
 
 Saída esperada do último comando: `2 suites, 19 casos, 0 falhas`.
