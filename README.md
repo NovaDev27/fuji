@@ -262,7 +262,7 @@ fuji/
 ├── docs/
 │   ├── referencia.md          # Fuji em uma página (cada exemplo é testado)
 │   ├── primeiros-passos.md    # Da conta no papel ao programa, para quem não programa
-│   ├── spec.md
+│   ├── spec.md                # Gramática e notas técnicas
 │   └── objetivos.md           # As trilhas da Fuji e o que ela não faz
 ├── CHANGELOG.md                # O que mudou em cada versão
 ├── pyproject.toml              # Configuração do pacote Python

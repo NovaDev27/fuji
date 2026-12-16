@@ -77,6 +77,11 @@ durante a execução, conta por conta. O que fica dentro de um `try` (e as
 funções chamadas de lá) também só é conferido na hora, porque o `catch` pode
 estar ali justamente pra pegar esse erro.
 
+A conferência lê o código inteiro, inclusive uma função que ninguém chama e
+um `if` que nunca é verdadeiro: conta com unidade errada é erro mesmo que
+ainda não rode, como num compilador. Pra deixar uma conta errada de
+propósito (num exemplo de erro, por exemplo), coloque dentro de `try`.
+
 Unidades que a Fuji conhece:
 
 | Grandeza | Unidades |

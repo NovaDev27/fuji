@@ -7,6 +7,26 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Consertos**
+
+- `div` com número grande arredondava para cima: `10000000000.7 div 1.0`
+  dava `10000000001`. Agora só ignora o ruído do float (`0.3 div 0.1` continua
+  dando `3`).
+- `for a, a in ...` rodava calado, com o segundo `a` por cima do primeiro;
+  agora é erro (`_` pode repetir).
+- Formato do Python dentro da chave (`"{x:.2f}"`) agora diz que a Fuji não
+  tem isso e mostra o `fuji.math.round(x, 2)`.
+
+**Documentação**
+
+- A referência diz que a conferência de unidades olha o código inteiro, como
+  um compilador (inclusive função que ninguém chama), e que o `try` é o jeito
+  de deixar uma conta errada de propósito.
+- `docs/spec.md` com a gramática da 1.0 (`div`, `for a, b`, unidade e
+  interpolação); deixa de se chamar "v0.2".
+
 ## 1.0.0 (15/12/2026)
 
 A 1.0.0 é a 0.3.0-rc4 com os consertos abaixo. Não houve 0.3.0 final: quem

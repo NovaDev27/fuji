@@ -144,6 +144,20 @@ _VELOCIDADE = (1, 0, -1, 0, 0)
 _TEMPERATURA = (0, 0, 0, 0, 1)
 
 
+def _piso_sem_ruido(q):
+    """floor que não cai no ruído do float: 0.3 / 0.1 = 2.9999999999999996 → 3.
+
+    Só arredonda para o inteiro mais perto quando a distância cabe no erro de
+    poucas contas de float (alguns ulps). Uma tolerância relativa fixa (1e-9)
+    engolia diferença de verdade em número grande: 10000000000.7 div 1.0 dava
+    10000000001.
+    """
+    perto = round(q)
+    if abs(q - perto) <= 8 * _math.ulp(perto):
+        return int(perto)
+    return _math.floor(q)
+
+
 def _erro(*linhas):
     corpo = "\n".join(f"║  {l}" for l in linhas)
     return RuntimeError(
@@ -343,10 +357,7 @@ class Medida:
             raise _erro(f"O resultado de '{self} div {outra}' não é um número inteiro: "
                         "a conta deu infinito (ou indefinido).",
                         "Dica: confira se alguma das medidas não ficou grande demais.")
-        perto = round(q)
-        if _math.isclose(q, perto, rel_tol=1e-9, abs_tol=1e-12):
-            return int(perto)
-        return _math.floor(q)
+        return _piso_sem_ruido(q)
 
     def __rfloordiv__(self, outra):
         raise _erro(

@@ -155,11 +155,8 @@ def nome_do_tipo(v) -> str:
 
 def _piso_sem_ruido(q: float) -> int:
     """floor que não cai no ruído do float: 0.3 / 0.1 = 2.9999999999999996 → 3."""
-    import math
-    perto = round(q)
-    if math.isclose(q, perto, rel_tol=1e-9, abs_tol=1e-12):
-        return int(perto)
-    return math.floor(q)
+    from .stdlib.unidades import _piso_sem_ruido as piso
+    return piso(q)
 
 
 _OPS_DE_NUMERO = {"+", "-", "*", "/", "%", "div", "<", ">", "<=", ">="}

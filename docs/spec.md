@@ -1,4 +1,10 @@
-# Fuji Language Specification v0.2
+# Especificação da Fuji (gramática e notas técnicas)
+
+> **Para aprender e consultar a linguagem, use a
+> [referência](referencia.md)**, que vale para a 1.0 e tem cada exemplo testado
+> no CI. Este arquivo guarda a gramática (atualizada para a 1.0) e as notas
+> técnicas escritas na v0.2 (nomes de tipo, servidor, Python e ML). O que
+> mudou de uma versão para outra está no [CHANGELOG](../CHANGELOG.md).
 
 ## Nomes de tipo (o que `type()` devolve)
 
@@ -18,7 +24,7 @@ ou criado por alguém (`List`, `Dict`, `Tuple`, `Result`, `Ok`, `Err` e os seus
 `type`). Nenhum nome do Python (`NoneType`, `FujiOk`, `dict_keys`...) aparece
 pra quem programa em Fuji: isso é conferido por `tests/test_sem_python.py`.
 
-## Novidades da v0.2
+## O que entrou na v0.2
 
 | Feature | Descrição |
 |---------|-----------|
@@ -32,7 +38,7 @@ pra quem programa em Fuji: isso é conferido por `tests/test_sem_python.py`.
 | **`pub` keyword** | `pub fn`, `pub type`, `pub let` (parser) |
 | **Stdlib expansion** | `fuji.json`, `fuji.http`, `fuji.datetime` |
 
-## Gramática EBNF (simplificada)
+## Gramática EBNF (simplificada, 1.0)
 
 ```ebnf
 program      ::= statement*
@@ -49,7 +55,7 @@ decorator    ::= "@" expr
 pub_decl     ::= "pub" (fn_decl | type_decl | let_stmt)
 type_decl    ::= "type" IDENT "{" field* "}"
 if_stmt      ::= "if" expr block ["else" (if_stmt | block)]
-for_stmt     ::= "for" IDENT "in" expr block
+for_stmt     ::= "for" IDENT ("," IDENT)* "in" expr block   // for chave, valor in d
 while_stmt   ::= "while" expr block
 return_stmt  ::= "return" expr?
 match_stmt   ::= "match" expr "{" arm* "}"
@@ -82,7 +88,7 @@ null_coal    ::= logic ("??" logic)*
 logic        ::= compare (("and"|"or") compare)*
 compare      ::= add (("=="|"!="|"<"|">"|"<="|">=") add)*
 add          ::= mul (("+"|"-") mul)*
-mul          ::= unary (("*"|"/"|"%") unary)*
+mul          ::= unary (("*"|"/"|"%"|"div") unary)*
 unary        ::= ("-" | "not" | "await") unary | postfix
 postfix      ::= primary (call | index | member | "?")*
 call         ::= "(" (arg ("," arg)*)? ")"
@@ -90,7 +96,7 @@ arg          ::= expr | IDENT "=" expr
 index        ::= "[" (slice | expr) "]"
 slice        ::= [expr] ":" [expr] [":" [expr]]
 member       ::= ("." | "?.") IDENT
-primary      ::= INT | FLOAT | STRING | BOOL | NULL
+primary      ::= INT | FLOAT | STRING | BOOL | NULL | unit_literal
                | IDENT | "[" args? "]" | "(" expr ")"
                | tuple_literal | dict_literal
                | lambda_expr
@@ -100,6 +106,11 @@ tuple_literal ::= "(" [expr ("," expr)+ [","]] ")"
 dict_literal ::= "{" [dict_entry ("," dict_entry)* [","]] "}"
 dict_entry   ::= expr ":" expr
 lambda_expr  ::= "|" params? "|" (expr | block)
+unit_literal ::= ["-"] (INT | FLOAT) UNIT          // 5 m, -40 C, 80 km/h
+
+// STRING: "{expr}" dentro do texto vira o valor da conta (interpolação);
+// {{ e }} (ou \{ e \}) escrevem a chave mesmo. Dentro da chave não vale
+// comentário (//) nem formato do Python ({x:.2f}).
 ```
 
 ---

@@ -27,6 +27,17 @@ _NOME_DO_TOKEN = {
 }
 
 
+def _formato_do_python(codigo: str):
+    """'x:.2f' (formato do Python dentro da chave) → ('x', 2); senão None."""
+    import re
+    m = re.fullmatch(r"\s*([A-Za-z_][\w.]*)\s*:\s*([<>^=]?[+\- ]?#?0?\d*[,_]?(?:\.(\d+))?[bcdeEfFgGnosxX%]?)\s*",
+                     codigo)
+    # Só número depois do ':' ({a: 1}) é mais provável dicionário que formato.
+    if not m or not m.group(2) or m.group(2).isdigit():
+        return None
+    return m.group(1), (int(m.group(3)) if m.group(3) else None)
+
+
 def _legivel(tok) -> str:
     if tok.type == TokenType.EOF:
         return "o fim do arquivo"
@@ -337,7 +348,14 @@ class Parser:
         tok  = self._expect_kw("for")
         nomes = [self._expect(TokenType.IDENT).value]
         while self._match(TokenType.COMMA):          # for chave, valor in d
-            nomes.append(self._expect(TokenType.IDENT).value)
+            nome_tok = self._expect(TokenType.IDENT)
+            if nome_tok.value in nomes and nome_tok.value != "_":
+                raise ParseError(
+                    f"O nome '{nome_tok.value}' aparece duas vezes no mesmo for.\n"
+                    f"║  Dica: cada parte precisa de um nome diferente: for chave, valor in d.\n"
+                    f"║        Se não vai usar uma das partes, chame de _ (for _, valor in d).",
+                    nome_tok.line, nome_tok.col)
+            nomes.append(nome_tok.value)
         self._expect_kw("in")
         it   = self._parse_expr()
         body = self._parse_block()
@@ -956,6 +974,21 @@ class Parser:
                 if not sub._check(TokenType.EOF):
                     raise ParseError("sobrou", parte["line"], parte["col"])
             except ParseError:
+                formato = _formato_do_python(codigo)
+                if formato:
+                    nome, casas = formato
+                    if casas is not None:
+                        dica = (f"pra {casas} casa{'s' if casas != 1 else ''} decimal"
+                                f"{'is' if casas != 1 else ''}, arredonde com fuji.math.round: "
+                                f"\"{{fuji.math.round({nome}, {casas})}}\"")
+                    else:
+                        dica = (f"escreva só o valor: \"{{{nome}}}\". Pra casas decimais, "
+                                f"arredonde com fuji.math.round: \"{{fuji.math.round({nome}, 2)}}\"")
+                    raise ParseError(
+                        f"'{{{codigo.strip()}}}': a Fuji não tem formato depois de ':' dentro do texto.\n"
+                        f"║  Dica: {dica}\n"
+                        f"║        (o fuji.math.round precisa de import fuji.math no começo do arquivo).",
+                        parte["line"], parte["col"]) from None
                 raise ParseError(
                     f"'{{{codigo.strip()}}}' dentro do texto não é um valor.\n"
                     f"║  Dica: dentro do texto, {{nome}} mostra o valor de nome (uma variável ou conta).\n"

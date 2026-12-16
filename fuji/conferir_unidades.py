@@ -16,6 +16,9 @@ para a conferência de sempre, durante a execução. Por isso:
   - O que está dentro de `try { ... }` não é conferido (ali o erro pode ser
     de propósito). Nem o corpo de uma função que o try chama, direta ou
     indiretamente: o erro dela também é pego pelo catch.
+  - Fora do try, confere o código inteiro, como um compilador: função que
+    ninguém chama e `if false { ... }` também. "Certeza" aqui é "essa conta
+    dá erro se rodar", e conta errada é bug mesmo que ainda não rode.
 """
 
 from dataclasses import fields, is_dataclass

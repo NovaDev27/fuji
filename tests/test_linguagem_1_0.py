@@ -276,3 +276,42 @@ def test_conferencia_nao_acusa_lambda_chamada_dentro_de_try():
 def test_conferencia_ainda_acusa_funcao_fora_do_try():
     m = erro('fn f() {\n    return 2 m + 3 s\n}\nprint("x")')
     assert "antes de rodar" in m and "Linha 2" in m
+
+
+def test_conferencia_acusa_if_que_nunca_roda_como_um_compilador():
+    m = erro('if false {\n    print(2 m + 3 s)\n}\nprint("x")')
+    assert "antes de rodar" in m and "Linha 2" in m
+
+
+# ── revisão da 1.0.1 ─────────────────────────────────────────────────────────
+
+def test_div_com_numero_grande_nao_arredonda_para_cima():
+    assert run("print(10000000000.7 div 1.0)") == "10000000000"
+    assert run("print(1999999999999.5 div 1.0)") == "1999999999999"
+    assert run("print(10000000000.7 m div 1 m)") == "10000000000"
+
+
+def test_div_ainda_ignora_o_ruido_do_float():
+    assert run("print(0.3 div 0.1)\nprint(0.7 div 0.1)\nprint(4.35 div 0.05)\nprint(-0.3 div 0.1)") \
+        == "3\n7\n87\n-3"
+    assert run("print(0.3 m div 10 cm)") == "3"
+
+
+def test_for_com_o_mesmo_nome_duas_vezes_da_erro():
+    m = erro("for a, a in [[1, 2]] { print(a) }")
+    assert "aparece duas vezes" in m and "for _, valor" in m
+
+
+def test_for_aceita_sublinhado_repetido():
+    assert run('for _, _ in [[1, 2]] { print("ok") }') == "ok"
+
+
+def test_formato_do_python_na_chave_sugere_round():
+    m = erro('let x = 3.14159\nprint("{x:.2f}")')
+    assert "não tem formato" in m and "fuji.math.round(x, 2)" in m and "import fuji.math" in m
+    m = erro('let v = 2.5\nprint("{v:>8}")')
+    assert 'escreva só o valor: "{v}"' in m
+
+
+def test_round_sugerido_funciona():
+    assert run('import fuji.math\nlet x = 3.14159\nprint("{fuji.math.round(x, 2)}")') == "3.14"
