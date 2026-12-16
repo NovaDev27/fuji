@@ -94,10 +94,10 @@ jobs:
           if ((Contar) -ne 0) { Write-Host "A pasta ficou no PATH depois de desinstalar"; exit 1 }
           if (Test-Path $pasta) { Write-Host "A pasta ficou depois de desinstalar"; exit 1 }
 
-      # Sem versão estável, os instaladores perguntam a versão para a API do
-      # GitHub, que recusa (403) quem passou de 60 consultas por hora no mesmo IP.
-      # Aqui a API fica bloqueada no hosts e a instalação tem que sair pelo feed
-      # releases.atom.
+      # A API do GitHub recusa (403) quem passou de 60 consultas por hora no
+      # mesmo IP. Aqui ela fica bloqueada no hosts e a instalação tem que sair
+      # sem ela: pelo /releases/latest do site (desde a 1.0.0, que é estável)
+      # ou, se um dia não houver versão estável, pelo feed releases.atom.
       - name: Instalador sem a API do GitHub (Linux e macOS)
         if: runner.os != 'Windows'
         run: |
@@ -108,7 +108,7 @@ jobs:
           if [ "$(uname -s)" = Darwin ]; then sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true; fi
           if curl -fsS --max-time 10 https://api.github.com/ > /dev/null 2>&1; then echo "a API nao ficou bloqueada"; exit 1; fi
           sh install.sh 2>&1 | tee /tmp/saida.txt
-          grep -q "pré-release" /tmp/saida.txt
+          grep -q "Fuji instalada" /tmp/saida.txt
           ~/.local/bin/fuji tests/examples/hello.fj
           FUJI_DESINSTALAR=1 sh install.sh
           test ! -e ~/.local/bin/fuji
@@ -127,7 +127,7 @@ jobs:
             if (-not $bloqueada) { Write-Host "a API nao ficou bloqueada"; exit 1 }
             $saida = .\install.ps1 *>&1 | Out-String
             Write-Host $saida
-            if ($LASTEXITCODE -ne 0 -or $saida -notmatch "pre-release") { exit 1 }
+            if ($LASTEXITCODE -ne 0 -or $saida -notmatch "Fuji instalada") { exit 1 }
             & "$env:LOCALAPPDATA\Programs\Fuji\fuji\fuji.exe" tests/examples/hello.fj
             if ($LASTEXITCODE -ne 0) { exit 1 }
             $env:FUJI_DESINSTALAR = "1"
