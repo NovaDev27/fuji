@@ -45,8 +45,8 @@ fuji exemplos
 cd fuji-exemplos
 ```
 
-(Se você clonou o código da Fuji do GitHub, rode da pasta dele: os caminhos
-são os mesmos.) Depois:
+Você não precisa clonar nada do GitHub. (Quem já clonou o código da Fuji pode
+rodar da pasta dele: os caminhos são os mesmos.) Depois:
 
 ```bash
 fuji trilhas/robotica/exemplos/ir-ao-alvo.fj

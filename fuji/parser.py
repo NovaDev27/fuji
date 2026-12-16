@@ -946,6 +946,13 @@ class Parser:
                 "A Fuji não tem '**'. Pra potência use fuji.math.pow(base, expoente).\n"
                 "║  Exemplo: import fuji.math  e depois  fuji.math.pow(2, 3)  // 8",
                 tok.line, tok.col)
+        if tok.type == TokenType.SEMICOLON:
+            # Quem vem de C, Java ou MATLAB tenta (achado da Aeri no teste da 1.0.2)
+            raise ParseError(
+                "A Fuji não usa ';': cada comando vai na sua própria linha.\n"
+                "║  Dica: apague o ';'. Se tinha outro comando depois dele, passe esse\n"
+                "║  comando para a linha de baixo.",
+                tok.line, tok.col)
         antes, depois = self.tokens[self.pos - 1] if self.pos else tok, self._peek()
         if (tok.type == TokenType.COMMA and antes.type == TokenType.INT
                 and depois.type == TokenType.INT and depois.line == tok.line

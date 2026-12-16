@@ -66,6 +66,8 @@ print(energia.em("kJ"))    // → 240 kJ
 ```
 
 O programa roda de cima para baixo, uma linha por vez, como você leria a conta.
+Cada comando fica na sua própria linha, sem `;` no fim. Quem vem de C, Java ou
+MATLAB vai pôr o `;` por costume: a Fuji para e avisa onde ele está.
 Repare que você não converteu km/h para m/s: a Fuji converte sozinha e chegou
 em joules. Nome de variável é livre (pode ter acento, como `aceleração`), só não pode ter
 espaço nem começar com número. Prefira `velocidade` a `v`, porque daqui a uma semana você vai ler de novo.

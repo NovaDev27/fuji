@@ -9,7 +9,10 @@ name: Repetir job sem máquina
 # Nunca repete:
 #   - falha de teste de verdade (o job rodou passos);
 #   - job cancelado por alguém ("The run was canceled by ...");
-#   - run que tem falha de verdade junto: aí alguém precisa olhar.
+#   - run que tem falha de verdade junto: aí alguém precisa olhar;
+#   - run velho: se já existe um run mais novo do mesmo workflow no mesmo
+#     branch, quem vale é ele.
+# Se o gh falhar, o job falha com erro, em vez de dizer "nada para repetir".
 
 on:
   workflow_run:
@@ -33,16 +36,30 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RUN: ${{ github.event.workflow_run.id }}
       REPO: ${{ github.repository }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENTO: ${{ github.event.workflow_run.event }}
     steps:
       - name: Repetir os jobs que o GitHub não conseguiu começar
         run: |
-          # Escreve "sem-maquina N", "falha-de-verdade" ou "nada".
+          # Escreve "sem-maquina N", "falha-de-verdade", "nada", "run-velho"
+          # ou "erro-gh".
           diagnostico() {
+            mais_novo=$(gh run list -R "$REPO" --workflow "$WORKFLOW" --branch "$BRANCH" \
+                --event "$EVENTO" --limit 1 --json databaseId -q '.[0].databaseId') \
+              || { echo "erro-gh"; return; }
+            if [ -n "$mais_novo" ] && [ "$mais_novo" -gt "$RUN" ]; then
+              echo "run-velho $mais_novo"; return
+            fi
+            jobs=$(gh run view "$RUN" -R "$REPO" --json jobs \
+                -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .databaseId') \
+              || { echo "erro-gh"; return; }
             sem=0
-            for job in $(gh run view "$RUN" -R "$REPO" --json jobs \
-                -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .databaseId'); do
-              passos=$(gh api "repos/$REPO/actions/jobs/$job" -q '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length')
-              avisos=$(gh api "repos/$REPO/check-runs/$job/annotations" -q '.[].message')
+            for job in $jobs; do
+              passos=$(gh api "repos/$REPO/actions/jobs/$job" -q '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length') \
+                || { echo "erro-gh"; return; }
+              avisos=$(gh api "repos/$REPO/check-runs/$job/annotations" -q '.[].message') \
+                || { echo "erro-gh"; return; }
               if [ "$passos" = 0 ] && echo "$avisos" | grep -q "not acquired by Runner"; then
                 sem=$((sem + 1))
               elif echo "$avisos" | grep -q "canceled by"; then
@@ -56,11 +73,13 @@ jobs:
 
           while :; do
             estado=$(diagnostico)
-            tentativa=$(gh run view "$RUN" -R "$REPO" --json attempt -q .attempt)
+            tentativa=$(gh run view "$RUN" -R "$REPO" --json attempt -q .attempt) || estado="erro-gh"
             echo "Tentativa $tentativa: $estado"
             case "$estado" in
               nada) echo "Nada para repetir."; exit 0 ;;
               falha-de-verdade) echo "Tem falha de teste de verdade neste run; não repito nada."; exit 0 ;;
+              run-velho*) echo "Já existe um run mais novo (${estado#run-velho }) neste branch; não repito o velho."; exit 0 ;;
+              erro-gh) echo "::error::Não consegui consultar o GitHub (o gh falhou). Confira o run $RUN na mão."; exit 1 ;;
             esac
             if [ "$tentativa" -ge 4 ]; then
               echo "::error::O GitHub ficou sem máquina em $tentativa tentativas seguidas. Rode de novo mais tarde (Re-run failed jobs)."

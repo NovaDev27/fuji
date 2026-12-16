@@ -7,6 +7,19 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Consertos** (do teste do aluno na 1.0.2, feito pela Aeri)
+
+- `;` no fim ou no meio da linha, costume de quem vem de C, Java ou MATLAB,
+  agora diz que a Fuji não usa `;` e que cada comando vai na sua linha. Antes
+  dizia só "Não esperava ';' aqui".
+- As três trilhas dizem logo que não precisa clonar nada do GitHub.
+- Os Primeiros passos avisam do `;` na parte 1.
+- CI: o vigia que repete job sem máquina do macOS não repete mais um run
+  velho quando já existe um mais novo no mesmo branch. Se o `gh` falhar, ele
+  mostra erro em vez de dizer "nada para repetir".
+
 ## 1.0.2 (16/12/2026)
 
 **Novidades**

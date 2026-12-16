@@ -30,6 +30,17 @@ def test_virgula_entre_argumentos_continua_normal():
     assert out.getvalue().split() == ["1", "5", "1", "5"]
 
 
+@pytest.mark.parametrize("src, linha", [
+    ("let a = 1; let b = 2\nprint(a + b)", 1),      # dois comandos numa linha
+    ("let a = 1\nprint(a);", 2),                    # ';' no fim, como em C
+    ("for i in range(3) { print(i); }", 1),         # dentro de bloco
+])
+def test_ponto_e_virgula_diz_que_cada_comando_vai_numa_linha(src, linha):
+    # Achado da Aeri no teste da 1.0.2: quem vem de C ou MATLAB tenta o ';'
+    m = erro(src)
+    assert "não usa ';'" in m and "linha de baixo" in m and f"Linha {linha}" in m
+
+
 def test_maiuscula_errada_sugere_o_nome_certo():
     m = erro('Print("Olá")')
     assert "'print'" in m and "maiúscula" in m
