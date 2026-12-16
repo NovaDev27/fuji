@@ -307,7 +307,7 @@ def test_py_import_no_fuji_exe_nao_manda_usar_pip(monkeypatch):
 # ── fuji exemplos ────────────────────────────────────────────────────────────
 
 def _rodar_ex(pasta, *args):
-    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONPATH=str(RAIZ))
     return subprocess.run(
         [sys.executable, "-m", "fuji", *args],
         cwd=pasta, capture_output=True, text=True, encoding="utf-8", env=env,
