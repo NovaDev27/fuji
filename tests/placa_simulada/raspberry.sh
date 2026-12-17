@@ -64,7 +64,8 @@ olhar() {
 olhar > "$SAIDA/pinos-chip.txt" &
 olho=$!
 
-"$FUJI" "$SAIDA/pinos.fj" > "$SAIDA/pinos.txt" 2>&1 &
+# Sem buffer: o "dedo" abaixo espera a Fuji imprimir "aperte o botão".
+PYTHONUNBUFFERED=1 "$FUJI" "$SAIDA/pinos.fj" > "$SAIDA/pinos.txt" 2>&1 &
 fuji=$!
 
 # O "dedo": quando a Fuji pedir o botão, aperta o GPIO27 (botão ligado no GND).
@@ -73,9 +74,13 @@ for _ in $(seq 300); do
   kill -0 "$fuji" 2>/dev/null || break
   sleep 0.05
 done
+if ! grep -q "aperte o botão" "$SAIDA/pinos.txt"; then
+  erro "a Fuji não chegou no passo do botão a tempo"
+fi
 sleep 1
+kill -0 "$fuji" 2>/dev/null || erro "a Fuji já tinha terminado antes do botão ser apertado"
 echo pull-down | sudo tee "$SIM/sim_gpio27/pull" > /dev/null
-echo "botão do GPIO27 apertado no simulador"
+echo "botão do GPIO27 apertado no simulador (GPIO27 no chip agora: $(cat "$SIM/sim_gpio27/value"))"
 
 st=0
 for _ in $(seq 1200); do kill -0 "$fuji" 2>/dev/null || break; sleep 0.05; done

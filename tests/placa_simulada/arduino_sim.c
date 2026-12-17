@@ -51,7 +51,11 @@ static void uart_xoff(struct avr_irq_t *irq, uint32_t v, void *p) { (void)irq; (
 
 static void led(struct avr_irq_t *irq, uint32_t valor, void *p) {
     (void)irq; (void)p;
-    fprintf(log_led, "LED %u\n", valor ? 1 : 0);
+    static int ultimo = 0;          // o pino começa em 0 (LED apagado)
+    int agora_led = valor ? 1 : 0;
+    if (agora_led == ultimo) return; // o pinMode() no setup avisa "0" sem mudar nada
+    ultimo = agora_led;
+    fprintf(log_led, "LED %d\n", agora_led);
     fflush(log_led);
 }
 
