@@ -64,20 +64,27 @@ olhar() {
 olhar > "$SAIDA/pinos-chip.txt" &
 olho=$!
 
-# Sem buffer: o "dedo" abaixo espera a Fuji imprimir "aperte o botão".
-PYTHONUNBUFFERED=1 "$FUJI" "$SAIDA/pinos.fj" > "$SAIDA/pinos.txt" 2>&1 &
+"$FUJI" "$SAIDA/pinos.fj" > "$SAIDA/pinos.txt" 2>&1 &
 fuji=$!
 
-# O "dedo": quando a Fuji pedir o botão, aperta o GPIO27 (botão ligado no GND).
-for _ in $(seq 300); do
-  grep -q "aperte o botão" "$SAIDA/pinos.txt" 2>/dev/null && break
+# O "dedo": aperta o GPIO27 (botão ligado no GND) quando a Fuji chega no passo
+# do botão. Quem diz isso é o próprio chip: o servo do GPIO12 recebeu pulsos e
+# depois ficou parado (braco.soltar()), e nada mais mudou por 0,5 s. (A saída
+# da Fuji num arquivo só chega no fim, então não dá para esperar pelo texto.)
+servo_mexeu=0; parado=0; tamanho=-1
+for _ in $(seq 400); do
   kill -0 "$fuji" 2>/dev/null || break
+  grep -q " 12=1 " "$SAIDA/pinos-chip.txt" && servo_mexeu=1
+  agora=$(stat -c %s "$SAIDA/pinos-chip.txt")
+  if [ "$servo_mexeu" = 1 ] && [ "$agora" = "$tamanho" ]; then
+    parado=$((parado + 1)); [ "$parado" -ge 10 ] && break
+  else
+    parado=0
+  fi
+  tamanho=$agora
   sleep 0.05
 done
-if ! grep -q "aperte o botão" "$SAIDA/pinos.txt"; then
-  erro "a Fuji não chegou no passo do botão a tempo"
-fi
-sleep 1
+[ "$servo_mexeu" = 1 ] || erro "o servo do GPIO12 não mexeu antes do passo do botão"
 kill -0 "$fuji" 2>/dev/null || erro "a Fuji já tinha terminado antes do botão ser apertado"
 echo pull-down | sudo tee "$SIM/sim_gpio27/pull" > /dev/null
 echo "botão do GPIO27 apertado no simulador (GPIO27 no chip agora: $(cat "$SIM/sim_gpio27/value"))"
