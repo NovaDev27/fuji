@@ -22,6 +22,12 @@ As versões de ensaio (`-rc`) estão na
   conversa com ele pela serial. As duas placas rodam com a Fuji do código e
   com a do instalador. A parte elétrica continua sem teste.
 
+**Consertos**
+
+- `pinos-raspberry.fj`: quando o botão era apertado, o LED acendia e o
+  `pinos.fechar()` apagava na hora, rápido demais para ver no Pi de verdade.
+  Agora fica aceso 2 s. Achado pela placa simulada.
+
 **Documentação**
 
 - Roadmap depois da 1.0: Defender ✅, placa simulada, motor mais rápido, site

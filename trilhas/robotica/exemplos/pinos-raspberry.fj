@@ -73,6 +73,7 @@ if SIMULADO {
 if esperar_botao(botao, 10 s) {
     led.ligar()
     print("apertou: LED do GPIO17 ligado")
+    pinos.pausar(2 s)          // deixa aceso pra você ver: o fechar() apaga tudo
 } else {
     print("ninguém apertou")
 }
