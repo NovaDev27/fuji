@@ -1,0 +1,114 @@
+name: Placa simulada
+
+# Raspberry Pi e Arduino sem placa física, pelo mesmo caminho do aparelho de
+# verdade (pedido do José, 17/12/2026):
+#   - Raspberry Pi: Linux ARM de 64 bits com o chip de GPIO simulado pelo
+#     próprio kernel (gpio-sim). A Fuji usa gpiozero -> lgpio -> /dev/gpiochip0,
+#     como no Pi, e o teste confere no chip que o LED piscou, o PWM e o servo
+#     mexeram e o botão foi lido.
+#   - Arduino Uno: o fuji_serial.ino compilado de verdade roda num ATmega328P
+#     emulado (simavr), e a Fuji conversa com ele pela serial.
+# Cada placa roda com a Fuji do código (pip) e com a do instalador (a última
+# versão publicada, o que o aluno baixa).
+# O que isto NÃO prova: a parte elétrica e o chip do Pi em si.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - fuji/stdlib/pinos.py
+      - fuji/stdlib/serial.py
+      - trilhas/robotica/**
+      - tests/placa_simulada/**
+      - .github/workflows/placa-simulada.yml
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  raspberry:
+    name: Raspberry Pi simulado (${{ matrix.fuji }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        fuji: [codigo, instalador]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        if: matrix.fuji == 'codigo'
+        with:
+          python-version: "3.12"
+      - name: Fuji do código
+        if: matrix.fuji == 'codigo'
+        run: |
+          python -m pip install -q -e . gpiozero==2.0.1.post3 lgpio==0.2.2.0 --only-binary lgpio
+          echo "FUJI=$(command -v fuji)" >> "$GITHUB_ENV"
+      - name: Fuji do instalador
+        if: matrix.fuji == 'instalador'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/NovaDev27/fuji/master/install.sh | sh
+          echo "FUJI=$HOME/.local/bin/fuji" >> "$GITHUB_ENV"
+
+      - name: Raspberry Pi simulado
+        run: |
+          "$FUJI" --version
+          bash tests/placa_simulada/raspberry.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: raspberry-${{ matrix.fuji }}
+          path: placa-pi/
+          if-no-files-found: ignore
+
+  arduino:
+    name: Arduino Uno simulado (${{ matrix.fuji }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        fuji: [codigo, instalador]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        if: matrix.fuji == 'codigo'
+        with:
+          python-version: "3.12"
+      - name: Fuji do código
+        if: matrix.fuji == 'codigo'
+        run: |
+          python -m pip install -q -e .
+          echo "FUJI=$(command -v fuji)" >> "$GITHUB_ENV"
+      - name: Fuji do instalador
+        if: matrix.fuji == 'instalador'
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/NovaDev27/fuji/master/install.sh | sh
+          echo "FUJI=$HOME/.local/bin/fuji" >> "$GITHUB_ENV"
+
+      - name: Simulador do ATmega328P (simavr)
+        run: sudo apt-get update -q && sudo apt-get install -y -q libsimavr-dev libelf-dev
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Core do Arduino Uno
+        run: |
+          arduino-cli core update-index
+          arduino-cli core install arduino:avr
+
+      - name: Arduino Uno simulado
+        run: |
+          "$FUJI" --version
+          bash tests/placa_simulada/arduino.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arduino-${{ matrix.fuji }}
+          path: placa-arduino/
+          if-no-files-found: ignore

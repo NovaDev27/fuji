@@ -7,6 +7,26 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Testes**
+
+- Windows com o Defender ligado (17/12/2026, Fuji 1.0.3): o comando de uma
+  linha instalou em 11 s, o `fuji.exe` abriu em 0,3 s e o Defender não avisou
+  nem bloqueou nada. Primeiros passos, `fuji exemplos` e missão 1 rodaram.
+- Workflow novo **Placa simulada**: o Raspberry Pi roda num Linux ARM com o
+  chip de GPIO simulado pelo kernel (gpio-sim), pelo mesmo caminho do Pi
+  (gpiozero, lgpio e `/dev/gpiochip0`), e o teste confere no chip que o LED
+  piscou, o PWM e o servo mexeram e o botão foi lido. O Arduino Uno roda o
+  `fuji_serial.ino` compilado num ATmega328P emulado (simavr), e a Fuji
+  conversa com ele pela serial. As duas placas rodam com a Fuji do código e
+  com a do instalador. A parte elétrica continua sem teste.
+
+**Documentação**
+
+- Roadmap depois da 1.0: Defender ✅, placa simulada, motor mais rápido, site
+  e, quando a Fuji estiver pronta, estudantes.
+
 ## 1.0.3 (16/12/2026)
 
 **Consertos** (do teste do aluno na 1.0.2, feito pela Aeri)

@@ -1,0 +1,14 @@
+// arduino_conferir.fj — conversa com o Arduino simulado (simavr) e imprime
+// cada resposta. O arduino.sh compara a saída com arduino_esperado.txt.
+// __PORTA__ é trocado pela porta do simulador antes de rodar.
+
+import fuji.serial as serial
+
+let ard = serial.abrir("__PORTA__", 9600)
+print(ard.ler_linha(5 s))
+print(ard.perguntar("LED 1", 2 s))
+print(ard.perguntar("LED 0", 2 s))
+print(ard.perguntar("LER", 2 s))
+print(ard.perguntar("DANCAR", 2 s))
+print(ard.perguntar("LED 1", 2 s))
+ard.fechar()
