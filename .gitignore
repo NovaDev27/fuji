@@ -17,3 +17,6 @@ trilhas/**/*.html
 /build-release/
 /build/
 /dist-release/
+
+# Site montado por site/construir.py
+/site/_site/

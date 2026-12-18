@@ -9,6 +9,20 @@ As versões de ensaio (`-rc`) estão na
 
 ## Não lançado
 
+**Novidades**
+
+- Site da Fuji, em `site/` (publicado pelo workflow `site.yml` junto com
+  cada versão):
+  - página inicial com o resultado real de cada exemplo, calculado ao montar
+    o site;
+  - **Experimente**: a Fuji de verdade rodando no navegador (Pyodide), com
+    os exemplos das trilhas, a animação do robô e o botão Parar;
+  - a documentação e as trilhas, com "Abrir no Experimente" em cada bloco
+    de código.
+  - Limites no navegador: `input()` não funciona, a recursão aguenta umas 450
+    chamadas (instalada passa de 5 mil) e as placas de verdade só na Fuji
+    instalada.
+
 **Consertos**
 
 - `and` e `or` param no meio, como em Python, C e JavaScript:

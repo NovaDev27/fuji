@@ -1,0 +1,60 @@
+name: Site
+
+# O site (novadev27.github.io/fuji) roda a Fuji do próprio commit no navegador,
+# então ele só é publicado junto com uma versão: no push da tag vX.Y.Z, ou à mão
+# (Actions → Site → Run workflow). Nos outros pushes ele só é montado, como
+# teste: construir.py para com erro se algum exemplo do site deixar de rodar.
+#
+# Uma vez só, antes da primeira publicação: Settings → Pages → Source: GitHub Actions.
+
+on:
+  push:
+    branches: [ master ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar o que o gerador usa
+        run: python -m pip install markdown cryptography pyserial
+
+      - name: Montar o site
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python site/construir.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/_site
+
+  publicar:
+    needs: montar
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacao.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: publicacao
+        uses: actions/deploy-pages@v4
