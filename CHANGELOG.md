@@ -7,6 +7,32 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Consertos**
+
+- `and` e `or` param no meio, como em Python, C e JavaScript:
+  `if x != null and x.valor > 1` não chega mais no `x.valor` quando `x` é
+  null (antes parava com "acessar '.valor' em null"). **⚠ Quebra código
+  antigo** só se o lado direito tinha um efeito (um `print`, uma chamada) que
+  precisava rodar sempre.
+
+**Desempenho**
+
+- Motor, fase 2 (medido contra a 1.0.4, melhor de 20 execuções): unidades
+  1,5× mais rápidas, listas 1,3×, laços com números 1,2×, chamada de
+  função e o robô seguindo parede 1,1×. Os exemplos das trilhas dão
+  exatamente a mesma saída.
+  - Bloco que não declara nada (sem `let`, `fn`, `import`) roda sem criar
+    escopo novo a cada volta.
+  - Contas de int e float por um caminho direto.
+  - O `return` do fim da função não usa mais exceção.
+  - `20 s` dentro de um laço é calculado uma vez só, e as contas de unidade
+    guardam o resultado das dimensões.
+- `tests/test_motor_rapido.py` (23 testes) trava o que essas mudanças
+  poderiam quebrar: nome vazando do bloco, lambda no `for` guardando o valor
+  da volta, linha do erro e contas de unidade.
+
 ## 1.0.4 (17/12/2026)
 
 **Testes**

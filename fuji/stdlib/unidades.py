@@ -180,6 +180,30 @@ def _composta(dim):
     return num + ("/" + "·".join(baixo) if baixo else "")
 
 
+# Caches das contas de Medida: são poucas dimensões diferentes num programa,
+# e o mesmo m/s × s aparece milhares de vezes num laço.
+_UNIDADE_DA_DIM: dict = {}
+_DIM_COMBINADA: dict = {}
+
+
+def _unidade_si(dim):
+    """Nome da unidade SI de uma dimensão (m/s, N, ...) ou o composto m2·kg/s3."""
+    u = _UNIDADE_DA_DIM.get(dim)
+    if u is None:
+        u = _SI_DA_DIMENSAO.get(dim) or _composta(dim)
+        _UNIDADE_DA_DIM[dim] = u
+    return u
+
+
+def _combinar_dim(a, b, sinal):
+    chave = (a, b, sinal)
+    dim = _DIM_COMBINADA.get(chave)
+    if dim is None:
+        dim = tuple(x + sinal * y for x, y in zip(a, b))
+        _DIM_COMBINADA[chave] = dim
+    return dim
+
+
 def _descrever(dim, unidade):
     nome = _NOME_DA_DIMENSAO.get(dim)
     return f"{nome} ({unidade})" if nome else f"'{unidade}'"
@@ -312,11 +336,11 @@ class Medida:
             return Medida(self._si * fator, self._dim, self._unidade, self._escala)
         if not isinstance(outra, Medida):
             return NotImplemented
-        dim = tuple(a + sinal * b for a, b in zip(self._dim, outra._dim))
+        dim = _combinar_dim(self._dim, outra._dim, sinal)
         si = self._si * outra._si if sinal == 1 else self._si / outra._si
         if dim == _SEM_DIMENSAO:
             return si
-        unidade = _SI_DA_DIMENSAO.get(dim, _composta(dim))
+        unidade = _unidade_si(dim)
         return Medida(si, dim, unidade, 1.0)
 
     def __mul__(self, outra):
@@ -339,7 +363,7 @@ class Medida:
         if self._si == 0:
             raise _erro(f"Divisão por zero: a medida do divisor vale 0 {self._unidade}.")
         dim = tuple(-d for d in self._dim)
-        unidade = _SI_DA_DIMENSAO.get(dim, _composta(dim))
+        unidade = _unidade_si(dim)
         return Medida(outra / self._si, dim, unidade, 1.0)
 
     def __floordiv__(self, outra):

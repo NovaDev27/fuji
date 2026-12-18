@@ -5,6 +5,7 @@ Fase 3: executa a AST diretamente (tree-walk interpreter).
 
 import difflib
 import inspect
+import operator
 import types
 import re
 import sys
@@ -159,6 +160,14 @@ def _piso_sem_ruido(q: float) -> int:
 
 
 _OPS_DE_NUMERO = {"+", "-", "*", "/", "%", "div", "<", ">", "<=", ">="}
+
+# Caminho rápido: int/float dos dois lados (bool fica de fora: type(True) é bool).
+# "/" e "%" não entram: precisam da mensagem de divisão por zero.
+_OPS_RAPIDOS = {
+    "+": operator.add, "-": operator.sub, "*": operator.mul,
+    "<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge,
+    "==": operator.eq, "!=": operator.ne,
+}
 _TIPOS_FUJI = {"int", "float", "bool", "null", "Dict", "Ok", "Err", "fn", "Fatia"}
 
 _NOMES_INTERNOS = {"_Expectation": "Expectativa", "FujiNull": "null"}
@@ -311,7 +320,70 @@ class Environment:
             )
 
 
+# ── Escopo só quando precisa ─────────────────────────────────────────────────
+
+# Instruções que não criam nome nenhum no bloco onde estão. Um bloco feito só
+# delas pode rodar no escopo de fora: não há o que esconder nem o que vazar.
+_SEM_DECLARACAO = frozenset((ExprStatement, IfStatement, WhileStatement, ForStatement,
+                             LoopStatement, ReturnStatement, BreakStatement,
+                             ContinueStatement))
+
+
+def _bloco_precisa_de_escopo(block) -> bool:
+    precisa = block.__dict__.get("_precisa_escopo")
+    if precisa is None:
+        precisa = not all(type(s) in _SEM_DECLARACAO for s in block.stmts)
+        block._precisa_escopo = precisa
+    return precisa
+
+
+def _tem_funcao_dentro(node) -> bool:
+    """True se há lambda ou fn em qualquer lugar dentro do nó (elas guardam o escopo)."""
+    if isinstance(node, (LambdaExpression, FnDeclaration)):
+        return True
+    if isinstance(node, list):
+        return any(_tem_funcao_dentro(x) for x in node)
+    campos = getattr(node, "__dataclass_fields__", None)
+    if not campos:
+        return False
+    return any(_tem_funcao_dentro(getattr(node, c)) for c in campos)
+
+
+def _for_reaproveita_escopo(node) -> bool:
+    pode = node.__dict__.get("_reaproveita")
+    if pode is None:
+        pode = not _bloco_precisa_de_escopo(node.body) and not _tem_funcao_dentro(node.body)
+        node._reaproveita = pode
+    return pode
+
+
 # ── Interpretador ─────────────────────────────────────────────────────────────
+
+def _tabela_de_despacho(interp, prefixo: str) -> dict:
+    """tipo do nó → método que roda esse nó, já pronta para todo nó da AST.
+
+    dict comum de propósito: buscar numa subclasse de dict custa ~1,8× mais.
+    Nó sem método ganha uma função que dá o mesmo erro de antes."""
+    from . import ast as _ast
+    tabela = {}
+    for nome in dir(_ast):
+        cls = getattr(_ast, nome)
+        if not (isinstance(cls, type) and getattr(cls, "__dataclass_fields__", None)):
+            continue
+        handler = getattr(interp, prefixo + cls.__name__, None)
+        if handler is None:
+            handler = _sem_metodo(prefixo, cls.__name__)
+        tabela[cls] = handler
+    return tabela
+
+
+def _sem_metodo(prefixo: str, nome: str):
+    def falta(node, env):
+        if prefixo == "_exec_":
+            raise NotImplementedError(f"Nó não suportado: {nome}")
+        raise _erro_fuji("Runtime", f"A Fuji ainda não sabe avaliar essa expressão ({nome}).")
+    return falta
+
 
 _LIMITE_RECURSAO = 50_000          # ~5 mil chamadas Fuji aninhadas
 
@@ -325,8 +397,8 @@ class Interpreter:
         self._setup_builtins()
         self._nomes_embutidos = set(self.globals._vars)
         self.test_results: list[bool] = []
-        self._exec_cache: dict = {}
-        self._eval_cache: dict = {}
+        self._ex = _tabela_de_despacho(self, "_exec_")
+        self._ev = _tabela_de_despacho(self, "_eval_")
         self._check_types = check_types
         self._fuji_type_names: set[str] = set()
 
@@ -394,16 +466,8 @@ class Interpreter:
             raise self._internal_error(e)
 
     def _exec(self, node, env: Environment) -> object:
-        cls = type(node)
-        handler = self._exec_cache.get(cls)
-        if handler is None:
-            method = "_exec_" + cls.__name__
-            handler = getattr(self, method, None)
-            if handler is None:
-                raise NotImplementedError(f"Nó não suportado: {cls.__name__}")
-            self._exec_cache[cls] = handler
         try:
-            return handler(node, env)
+            return self._ex[type(node)](node, env)
         except RuntimeError as e:
             # A instrução mais de dentro marca a linha; as de fora não mexem.
             if not getattr(e, "linha_fuji", 0) and getattr(node, "line", 0):
@@ -415,11 +479,12 @@ class Interpreter:
             self._exec(stmt, env)
 
     def _exec_ExprStatement(self, node: ExprStatement, env: Environment):
-        return self._eval(node.expr, env)
+        e = node.expr
+        return self._ev[type(e)](e, env)
 
     def _exec_LetStatement(self, node: LetStatement, env: Environment):
-        value = self._eval(node.value, env)
-        env.set(node.name, value, node.mutable)
+        v = node.value
+        env._vars[node.name] = (self._ev[type(v)](v, env), node.mutable)
 
     def _exec_FnDeclaration(self, node: FnDeclaration, env: Environment):
         value: Any = FujiFunction(node, env, self)
@@ -506,13 +571,16 @@ class Interpreter:
         raise ReturnSignal(value)
 
     def _exec_IfStatement(self, node: IfStatement, env: Environment):
-        cond = self._eval(node.condition, env)
+        c = node.condition
+        cond = self._ev[type(c)](c, env)
         if self._truthy(cond):
-            return self._exec_block(node.then_branch, Environment(env))
+            b = node.then_branch
+            return self._exec_block(b, Environment(env) if _bloco_precisa_de_escopo(b) else env)
         elif node.else_branch:
-            if isinstance(node.else_branch, IfStatement):
-                return self._exec(node.else_branch, env)
-            return self._exec_block(node.else_branch, Environment(env))
+            b = node.else_branch
+            if isinstance(b, IfStatement):
+                return self._exec(b, env)
+            return self._exec_block(b, Environment(env) if _bloco_precisa_de_escopo(b) else env)
 
     def _exec_ForStatement(self, node: ForStatement, env: Environment):
         iterable = self._eval(node.iterable, env)
@@ -526,9 +594,13 @@ class Interpreter:
         nomes = node.variables
         if nomes and isinstance(iterable, dict):
             iterable = iterable.items()          # for chave, valor in dicionario
+        reaproveita = _for_reaproveita_escopo(node)
+        if reaproveita:
+            body_env = Environment(env)       # um só para o laço todo: o corpo não guarda escopo
         for item in iterable:
             try:
-                body_env = Environment(env)
+                if not reaproveita:
+                    body_env = Environment(env)
                 if nomes:
                     for nome, valor in zip(nomes, self._desempacotar(item, nomes)):
                         body_env.set(nome, valor)
@@ -563,9 +635,13 @@ class Interpreter:
             "Pra pegar a posição de uma lista, use 'for i in range(len(lista))'.")
 
     def _exec_WhileStatement(self, node: WhileStatement, env: Environment):
-        while self._truthy(self._eval(node.condition, env)):
+        c = node.condition
+        ev = self._ev
+        corpo = node.body
+        novo = _bloco_precisa_de_escopo(corpo)
+        while self._truthy(ev[type(c)](c, env)):
             try:
-                self._exec_block(node.body, Environment(env))
+                self._exec_block(corpo, Environment(env) if novo else env)
             except BreakSignal as e:
                 if e.label and e.label != node.label:
                     raise
@@ -576,9 +652,11 @@ class Interpreter:
                 continue
 
     def _exec_LoopStatement(self, node: LoopStatement, env: Environment):
+        corpo = node.body
+        novo = _bloco_precisa_de_escopo(corpo)
         while True:
             try:
-                self._exec_block(node.body, Environment(env))
+                self._exec_block(corpo, Environment(env) if novo else env)
             except BreakSignal as e:
                 if e.label and e.label != node.label:
                     raise
@@ -710,29 +788,29 @@ class Interpreter:
 
     def _exec_block(self, block: Block, env: Environment) -> object:
         result = NULL
+        ex = self._ex
         for stmt in block.stmts:
-            result = self._exec(stmt, env)
-            result = result if result is not None else NULL
+            try:
+                result = ex[type(stmt)](stmt, env)
+            except RuntimeError as e:
+                # A instrução mais de dentro marca a linha (igual ao _exec).
+                if not getattr(e, "linha_fuji", 0) and getattr(stmt, "line", 0):
+                    e.linha_fuji = stmt.line
+                raise
+            if result is None:
+                result = NULL
         return result
 
     # ── Avaliação de expressões ───────────────────────────────────────────────
 
     def _eval(self, node, env: Environment) -> object:
-        cls = type(node)
-        handler = self._eval_cache.get(cls)
-        if handler is None:
-            method = "_eval_" + cls.__name__
-            handler = getattr(self, method, None)
-            if handler is None:
-                raise _erro_fuji("Runtime", f"A Fuji ainda não sabe avaliar essa expressão ({cls.__name__}).")
-            self._eval_cache[cls] = handler
-        return handler(node, env)
+        return self._ev[type(node)](node, env)
 
     def _eval_IntLiteral(self, n: IntLiteral, env): return n.value
     def _eval_FloatLiteral(self, n: FloatLiteral, env): return n.value
     def _eval_UnitLiteral(self, n: UnitLiteral, env):
-        from .stdlib.unidades import medida, nome_da_unidade
         if self._eh_variavel_do_usuario(n.unit, env):
+            from .stdlib.unidades import nome_da_unidade
             valor = int(n.value) if float(n.value).is_integer() else n.value
             raise RuntimeError(
                 f"\n╔══ ERRO FUJI — Unidades ═══════════════════\n"
@@ -743,7 +821,15 @@ class Interpreter:
                 f"║  Linha {n.line}\n"
                 f"╚═══════════════════════════════════════════"
             )
-        return medida(n.value, n.unit)
+        # `20 s` dentro de um laço: a conta da unidade é feita uma vez só. Cada
+        # volta ganha uma Medida nova com os mesmos dados (nada é compartilhado).
+        dados = n.__dict__.get("_medida")
+        if dados is None:
+            from .stdlib.unidades import medida
+            m = medida(n.value, n.unit)
+            n._medida = (type(m), m._si, m._dim, m._unidade, m._escala, m._desloc)
+            return m
+        return dados[0](*dados[1:])
 
     def _eh_variavel_do_usuario(self, nome, env) -> bool:
         while env is not None:
@@ -819,9 +905,18 @@ class Interpreter:
         return _erro_fuji("Tipos", *linhas)
 
     def _eval_BinaryOp(self, n: BinaryOp, env: Environment):
-        l = self._eval(n.left,  env)
-        r = self._eval(n.right, env)
         op = n.op
+        l = self._eval(n.left,  env)
+        if op == "and":
+            return self._truthy(l) and self._truthy(self._eval(n.right, env))
+        if op == "or":
+            return self._truthy(l) or self._truthy(self._eval(n.right, env))
+        r = self._eval(n.right, env)
+        tl = type(l); tr = type(r)
+        if (tl is int or tl is float) and (tr is int or tr is float):
+            f = _OPS_RAPIDOS.get(op)
+            if f is not None:
+                return f(l, r)
         if (op in _OPS_DE_NUMERO and (isinstance(l, bool) or isinstance(r, bool))
                 and not (op == "+" and (isinstance(l, str) or isinstance(r, str)))):
             raise self._erro_de_operador(op, l, r, TypeError())
@@ -975,7 +1070,8 @@ class Interpreter:
             callee = env.get(n.callee.name, chamada=True)
         else:
             callee = self._eval(n.callee, env)
-        args   = [self._eval(a, env) for a in n.args]
+        ev = self._ev
+        args   = [ev[type(a)](a, env) for a in n.args]
         kwargs = {}
         for kw in n.kwargs:
             if kw.name in kwargs:                    # f(a = 1, a = 2)
@@ -1030,6 +1126,8 @@ class Interpreter:
 
     def _conferir_argumentos(self, fn: FujiFunction, args: list, kwargs: dict):
         params = fn.decl.params
+        if not kwargs and len(args) == len(params):
+            return                                   # o caso comum: um valor para cada parâmetro
         obrig = [p for p in params if not p.default]
         n = len(args) + len(kwargs)
         if len(obrig) <= n <= len(params):
@@ -1071,8 +1169,13 @@ class Interpreter:
         return self._internal_error(e)
 
     def _call_fuji_fn(self, fn: FujiFunction, args: list, kwargs: dict | None = None) -> object:
-        fn_env = Environment(fn.closure)
         params = fn.decl.params
+        if not kwargs and len(args) == len(params):
+            # Caminho rápido: um valor para cada parâmetro, sem nome e sem default.
+            fn_env = Environment(fn.closure)
+            fn_env._vars = {p.name: (a, True) for p, a in zip(params, args)}
+            return self._rodar_corpo(fn, fn_env)
+        fn_env = Environment(fn.closure)
         definidos = set()
         for param, arg in zip(params, args):
             fn_env.set(param.name, arg)
@@ -1106,12 +1209,29 @@ class Interpreter:
                     except Exception as e:
                         raise self._internal_error(e)
                     fn_env.set(p.name, default_val)
+        return self._rodar_corpo(fn, fn_env)
+
+    def _rodar_corpo(self, fn: FujiFunction, fn_env: Environment) -> object:
+        body = fn.decl.body
         try:
-            if isinstance(fn.decl.body, Block):
-                self._exec_block(fn.decl.body, fn_env)
+            if type(body) is Block:
+                # Igual ao _exec_block, mas o return do nível de cima da função
+                # devolve direto, sem exceção (o return de dentro de um if ainda
+                # usa o ReturnSignal).
+                ex = self._ex
+                for stmt in body.stmts:
+                    try:
+                        if type(stmt) is ReturnStatement:
+                            v = stmt.value
+                            return self._eval(v, fn_env) if v else NULL
+                        ex[type(stmt)](stmt, fn_env)
+                    except RuntimeError as e:
+                        if not getattr(e, "linha_fuji", 0) and getattr(stmt, "line", 0):
+                            e.linha_fuji = stmt.line
+                        raise
                 return NULL
             # Expression body (lambda: |x| x + 1)
-            return self._eval(fn.decl.body, fn_env)
+            return self._eval(body, fn_env)
         except ReturnSignal as r:
             return r.value
         except ResultPropagateSignal as r:
@@ -1370,8 +1490,9 @@ class Interpreter:
             raise self._internal_error(e)
 
     def _eval_AssignExpression(self, n: AssignExpression, env: Environment):
-        value = self._eval(n.value, env)
-        if isinstance(n.target, Identifier):
+        v = n.value
+        value = self._ev[type(v)](v, env)
+        if type(n.target) is Identifier:
             env.assign(n.target.name, value)
         elif isinstance(n.target, MemberAccess):
             obj = self._eval(n.target.obj, env)
