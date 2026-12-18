@@ -7,7 +7,7 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
-## Não lançado
+## 1.0.5 (18/12/2026)
 
 **Novidades**
 
