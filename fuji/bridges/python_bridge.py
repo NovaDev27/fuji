@@ -20,9 +20,14 @@ import sys
 
 # ── Lazy imports (evita circular: interpreter → bridge → interpreter) ───────
 
+_MOD = None                 # fuji.interpreter, guardado no primeiro uso
+
 def _interp(attr: str):
-    import fuji.interpreter as _i
-    return getattr(_i, attr)
+    global _MOD
+    if _MOD is None:
+        import fuji.interpreter as _i
+        _MOD = _i
+    return getattr(_MOD, attr)
 
 
 # ── Importação genérica de módulos ──────────────────────────────────────────
@@ -163,6 +168,8 @@ def py_to_fuji(value):
     return value
 
 
+_SIMPLES = frozenset((int, float, str, bool))   # passam direto, sem conversão
+
 def fuji_to_py(value):
     """Converte valor Fuji para representação Python.
 
@@ -173,6 +180,8 @@ def fuji_to_py(value):
         int|float|str|bool → mantém
         qualquer outro     → mantém (referência opaca)
     """
+    if type(value) in _SIMPLES:
+        return value
     FN = _interp("FujiNull")
     if isinstance(value, FN):
         return None

@@ -124,6 +124,58 @@ print("ok")
     return result, int((t1 - t0) * 1_000_000)
 
 
+def bench_bolha_len(interp: Interpreter) -> tuple[str, int]:
+    """Bubble sort de 200 itens com len(l) no while — 20.000 chamadas de len."""
+    src = """
+let l = []
+for q in range(200) { l.push((q * 7919) % 1000) }
+let a = 0
+while a < len(l) {
+    let b = 0
+    while b < len(l) - 1 - a {
+        if l[b] > l[b + 1] {
+            let tmp = l[b]
+            l[b] = l[b + 1]
+            l[b + 1] = tmp
+        }
+        b = b + 1
+    }
+    a = a + 1
+}
+print("{l[0]} {l[199]}")
+"""
+    prog = _parse(src)
+    t0 = time.perf_counter()
+    result = _run_and_capture(interp, prog)
+    t1 = time.perf_counter()
+    return result, int((t1 - t0) * 1_000_000)
+
+
+def bench_mola_unidades(interp: Interpreter) -> tuple[str, int]:
+    """Massa-mola com unidades (Euler) — 5.000 passos de 1 ms."""
+    src = """
+import fuji.unidades
+let massa = 2 kg
+let k = 50 N / (1 m)
+let x = 0.1 m
+let v = 0 m/s
+let dt = 1 ms
+let t = 0 s
+while t < 5 s {
+    let a = -k * x / massa
+    v = v + a * dt
+    x = x + v * dt
+    t = t + dt
+}
+print(x)
+"""
+    prog = _parse(src)
+    t0 = time.perf_counter()
+    result = _run_and_capture(interp, prog)
+    t1 = time.perf_counter()
+    return result, int((t1 - t0) * 1_000_000)
+
+
 # ── Lista de benchmarks ────────────────────────────────────────────────────
 
 BENCHMARKS = [
@@ -132,6 +184,8 @@ BENCHMARKS = [
     ("while soma 0..99999",        bench_while_sum,   "4999950000"),
     ("lista 10000 push + soma",    bench_list_build,  "99990000"),
     ("100k chamadas fn vazia",     bench_call_empty,  "ok"),
+    ("bolha 200 com len()",        bench_bolha_len,   "0 987"),
+    ("mola com unidades 5000",     bench_mola_unidades, "0.0991537 m"),
 ]
 
 

@@ -24,9 +24,27 @@ As versões de ensaio (`-rc`) estão na
 
 **Consertos**
 
+- Lista dentro de lista agora é a mesma lista. Antes `grade[0][1] = 5` não
+  mudava nada e não dava erro; `g[0].push(2)`, `grande.push(sub)` e
+  `g[0] = linha` guardavam uma cópia. Agora mudam a lista de verdade, como
+  em Python e JavaScript. **⚠ Quebra código antigo** só se o programa
+  dependia da cópia.
+- `lista[5] = 3` numa lista menor dava "erro interno, não é culpa do seu
+  código". Agora diz que o índice está fora do tamanho e sugere `push`.
+  Posição bool ou texto na escrita também ganhou mensagem.
 - `pinos-raspberry.fj`: quando o botão era apertado, o LED acendia e o
   `pinos.fechar()` apagava na hora, rápido demais para ver no Pi de verdade.
   Agora fica aceso 2 s. Achado pela placa simulada.
+
+**Desempenho**
+
+- `len`, `push`, `map`, `filter` e as outras embutidas não passam mais pelo
+  conversor de bibliotecas Python, que copiava a lista inteira a cada
+  chamada. Um bubble sort de 300 itens caiu de 9,4 s para 1,3 s.
+- A Fuji abre ~0,1 s mais rápido: o `asyncio` só carrega quando o programa
+  usa `async`.
+- `tests/benchmark.py` ganhou dois casos: bubble sort com `len()` e
+  massa-mola com unidades.
 
 **Documentação**
 

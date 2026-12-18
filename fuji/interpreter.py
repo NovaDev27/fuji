@@ -3,7 +3,6 @@ fuji/interpreter.py — Interpretador da linguagem Fuji
 Fase 3: executa a AST diretamente (tree-walk interpreter).
 """
 
-import asyncio
 import difflib
 import inspect
 import types
@@ -341,7 +340,7 @@ class Interpreter:
         env.set("int",     _int_fuji)
         env.set("float",   _float_conv_fuji)
         env.set("str",     lambda x: self._to_str(x))
-        env.set("bool",    lambda x: bool(x))
+        env.set("bool",    lambda x: self._truthy(x))      # mesma regra do if: null é false
         env.set("type",    nome_do_tipo)
         env.set("Ok",      lambda v: FujiOk(v))
         env.set("Err",     lambda v: FujiErr(v))
@@ -352,6 +351,10 @@ class Interpreter:
         env.set("esperar", lambda v: _Expectation(v))
         for nome, valor in env._vars.items():   # print(len) mostra <fn len>
             f = valor[0]
+            try:
+                f._fuji = True
+            except (AttributeError, TypeError):
+                pass
             if isinstance(f, types.FunctionType) and f.__name__ != nome:
                 try:
                     f.__name__ = nome
@@ -989,6 +992,8 @@ class Interpreter:
 
         if callable(callee):
             try:
+                if getattr(callee, "_fuji", False):
+                    return callee(*args, **kwargs)
                 if kwargs:
                     result = py_call(callee, *args, **kwargs)
                 else:
@@ -1331,6 +1336,8 @@ class Interpreter:
             raise _erro_fuji("Tipos", f"A posição em {nome_do_tipo(obj)} precisa ser int, mas veio bool ({mostrar(idx)}).",
                              "Dica: lista[0] é o primeiro item, lista[1] o segundo.")
         try:
+            if type(obj) in (list, dict, str, tuple):
+                return obj[idx]
             return py_to_fuji(obj[idx])
         except IndexError:
             try:
@@ -1389,11 +1396,29 @@ class Interpreter:
         elif isinstance(n.target, IndexExpression):
             obj   = self._eval(n.target.obj, env)
             index = self._eval(n.target.index, env)
+            if isinstance(obj, list) and (isinstance(index, bool) or not isinstance(index, int)):
+                raise _erro_fuji("Tipos", f"A posição em lista precisa ser int, mas veio "
+                                 f"{nome_do_tipo(index)} ({mostrar_dentro(index)}).",
+                                 "Dica: lista[0] é o primeiro item, lista[1] o segundo.")
             if obj is not None:
                 try:
-                    obj.__setitem__(index, fuji_to_py(value))
+                    if type(obj) in (list, dict):
+                        obj[index] = value          # valor da própria Fuji: guarda como está
+                    else:
+                        obj.__setitem__(index, fuji_to_py(value))
                 except AttributeError:
                     pass
+                except IndexError:
+                    if not isinstance(obj, list):
+                        raise
+                    raise _erro_fuji("Runtime", f"Índice {index} fora dos limites (tamanho: {len(obj)}).",
+                                     "Dica: pra pôr um item novo no fim da lista, use lista.push(valor).")
+                except TypeError:
+                    if not isinstance(obj, dict):
+                        raise
+                    raise _erro_fuji("Tipos", f"{nome_do_tipo(index)} não serve de chave de dicionário "
+                                     f"({mostrar_dentro(index)}).",
+                                     "Dica: chave de dicionário é texto, número, bool ou tupla.")
         return value
 
     def _eval_LambdaExpression(self, n: LambdaExpression, env: Environment):
@@ -1407,6 +1432,7 @@ class Interpreter:
     def _eval_AwaitExpression(self, n: AwaitExpression, env: Environment):
         val = self._eval(n.expr, env)
         if inspect.isawaitable(val):
+            import asyncio
             return asyncio.run(val)
         return val
 
@@ -1532,6 +1558,7 @@ class Interpreter:
 
 def _batizar(f, nome):
     f.__name__ = nome
+    f._fuji = True
     return f
 
 
@@ -1613,8 +1640,12 @@ class _Expectation:
         self.value = value
 
     def ser(self, expected):
-        if self.value != expected:
+        veio, esperado = self.value, expected
+        if veio is None: veio = NULL                 # None de biblioteca Python = null
+        if esperado is None: esperado = NULL
+        if veio != esperado and not (isinstance(veio, FujiNull) and isinstance(esperado, FujiNull)):
             raise _erro_fuji("Teste",
                              f"Esperava: {mostrar_dentro(expected)}",
                              f"Veio:     {mostrar_dentro(self.value)}")
         return self
+    ser._fuji = True          # chamado direto, sem o conversor de bibliotecas Python
