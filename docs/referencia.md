@@ -382,7 +382,7 @@ print(limitado)                                          // → 100
 | `fuji.serial` | Conversa com Arduino pelo USB (linha de texto, `Ok`/`Err` com tempo limite); `serial.simulado()` é um Arduino de mentira |
 | `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo, `media` (de temperaturas também) e `lista()` das unidades. [Trilha Engenharia](../trilhas/engenharia/README.md) |
-| `fuji.criptografia` | Hash, assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
+| `fuji.criptografia` | Hash, Merkle (raiz e prova), assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM, com chave ou com senha), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
 | `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round`, `PI` e `E` |
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`) |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |

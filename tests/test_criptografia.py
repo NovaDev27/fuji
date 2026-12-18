@@ -439,3 +439,156 @@ def test_exemplo_firmware_assinado():
     assert linhas[3].startswith("recusado:  versão 1 não é mais nova que a 2")
     assert linhas[4] == "instalado: versão 3"
     assert interp.test_results and all(interp.test_results)
+
+
+# ── prova de Merkle (1.1) ───────────────────────────────────────────────────
+
+from fuji.stdlib import criptografia as _C
+
+
+@pytest.mark.parametrize("n", range(1, 12))
+def test_prova_merkle_confere_todo_item_de_toda_lista(n):
+    itens = [f"item {i}" for i in range(n)]
+    raiz = _C.raiz_merkle(itens)
+    for i, item in enumerate(itens):
+        prova = _C.prova_merkle(itens, i)
+        assert _C.conferir_prova_merkle(item, prova, raiz)
+        assert not _C.conferir_prova_merkle(item + "!", prova, raiz)
+        outra = _C.raiz_merkle(itens + ["mais um"])
+        assert not _C.conferir_prova_merkle(item, prova, outra)
+
+
+def test_prova_merkle_tamanho_e_um_por_nivel():
+    itens = [str(i) for i in range(8)]
+    assert all(len(_C.prova_merkle(itens, i)) == 3 for i in range(8))
+    assert _C.prova_merkle(["só"], 0) == []
+
+
+def test_prova_merkle_adulterada_da_false():
+    itens = ["a", "b", "c", "d", "e"]
+    raiz = _C.raiz_merkle(itens)
+    prova = _C.prova_merkle(itens, 2)
+    trocada = [("d" if p[0] == "e" else "e") + p[1:] for p in prova]
+    assert not _C.conferir_prova_merkle("c", trocada, raiz)
+    mexida = list(prova)
+    mexida[0] = mexida[0][:-1] + ("0" if mexida[0][-1] != "0" else "1")
+    assert not _C.conferir_prova_merkle("c", mexida, raiz)
+    for lixo in (["x:" + "0" * 64], [42], ["e:" + "0" * 63], ["E:" + "0" * 64]):
+        assert not _C.conferir_prova_merkle("c", lixo, raiz)
+    assert not _C.conferir_prova_merkle("c", prova * 30, raiz)    # comprida demais
+    assert not _C.conferir_prova_merkle("c", prova, "não é hash")
+
+
+def test_prova_merkle_item_de_outra_posicao_nao_passa():
+    itens = ["a", "b", "c", "d"]
+    raiz = _C.raiz_merkle(itens)
+    assert not _C.conferir_prova_merkle("a", _C.prova_merkle(itens, 1), raiz)
+
+
+def test_prova_merkle_pela_fuji():
+    saida = run('let l = ["ana", "bruno", "caio"]\n'
+                'let raiz = cripto.raiz_merkle(l)\n'
+                'let p = cripto.prova_merkle(l, 1)\n'
+                'print(len(p), cripto.conferir_prova_merkle("bruno", p, raiz), '
+                'cripto.conferir_prova_merkle("caio", p, raiz))')
+    assert saida == "2 true false"
+
+
+@pytest.mark.parametrize("src, trecho", [
+    ('cripto.prova_merkle([], 0)', "pelo menos um texto"),
+    ('cripto.prova_merkle(["a"], 1)', "fora da lista"),
+    ('cripto.prova_merkle(["a"], -1)', "fora da lista"),
+    ('cripto.prova_merkle(["a"], 0.5)', "número inteiro"),
+    ('cripto.prova_merkle(["a"], true)', "número inteiro"),
+    ('cripto.prova_merkle(["a", 3], 0)', "precisa ser texto"),
+    ('cripto.conferir_prova_merkle("a", "e:00", "r")', "precisa ser uma lista"),
+])
+def test_prova_merkle_erros_explicam(src, trecho):
+    assert trecho in erro(src)
+
+
+# ── cifrar com senha (1.1) ──────────────────────────────────────────────────
+
+SENHA = "cavalo bateria grampo"
+
+
+@pytest.fixture(scope="module")
+def guardado():
+    return _C.cifrar_com_senha("a chave privada", SENHA)
+
+
+def test_cifrar_com_senha_ida_e_volta(guardado):
+    assert guardado.startswith("scrypt$17$8$1$")
+    r = _C.decifrar_com_senha(guardado, SENHA)
+    assert type(r).__name__ == "FujiOk" and r.value == "a chave privada"
+
+
+def test_cifrar_com_senha_usa_scrypt_e_aes_gcm_padrao(guardado):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    cab, corpo = guardado.rsplit("$", 1)
+    sal = _C._de_b64(cab.split("$")[4])
+    dados = _C._de_b64(corpo)
+    k = hashlib.scrypt(SENHA.encode(), salt=sal, n=2 ** 17, r=8, p=1, maxmem=256 * 2 ** 20, dklen=32)
+    assert AESGCM(k).decrypt(dados[:12], dados[12:], cab.encode()) == b"a chave privada"
+
+
+def test_senha_errada_da_err(guardado):
+    r = _C.decifrar_com_senha(guardado, SENHA + "x")
+    assert type(r).__name__ == "FujiErr" and "senha está errada" in r.value
+
+
+def test_qualquer_letra_mexida_da_err(guardado):
+    cab, corpo = guardado.rsplit("$", 1)
+    meio = len(corpo) // 2
+    mexido = cab + "$" + corpo[:meio] + ("A" if corpo[meio] != "A" else "B") + corpo[meio + 1:]
+    assert type(_C.decifrar_com_senha(mexido, SENHA)).__name__ == "FujiErr"
+    # custo trocado no cabeçalho: a chave muda e o selo do GCM também cobre o cabeçalho
+    assert type(_C.decifrar_com_senha(guardado.replace("$17$", "$16$", 1), SENHA)).__name__ == "FujiErr"
+
+
+@pytest.mark.parametrize("texto", [
+    "aesgcm$abc", "scrypt$17$8$1$curto$abc", "", "scrypt$30$8$1$" + "A" * 22 + "$" + "A" * 40,
+    "scrypt$17$99$1$" + "A" * 22 + "$" + "A" * 40,
+])
+def test_texto_que_nao_veio_de_cifrar_com_senha_da_err_rapido(texto):
+    assert type(_C.decifrar_com_senha(texto, SENHA)).__name__ == "FujiErr"
+
+
+def test_cifrar_com_senha_muda_a_cada_vez():
+    assert _C.cifrar_com_senha("x", SENHA) != _C.cifrar_com_senha("x", SENHA)
+
+
+def test_senha_curta_da_erro():
+    assert "pelo menos 8" in erro('cripto.cifrar_com_senha("x", "1234")')
+
+
+def test_cifrar_com_senha_pela_fuji():
+    saida = run(f'let g = cripto.cifrar_com_senha("ola", "{SENHA}")\n'
+                f'print(cripto.decifrar_com_senha(g, "{SENHA}"), '
+                f'type(cripto.decifrar_com_senha(g, "outra senha qualquer")))')
+    assert saida == 'Ok("ola") Err'
+
+
+# ── exemplo do livro de contribuições (1.1) ─────────────────────────────────
+
+def test_exemplo_livro_de_contribuicoes():
+    src = open(os.path.join(RAIZ, "trilhas", "criptografia", "exemplos", "livro-de-contribuicoes.fj"),
+               encoding="utf-8").read()
+    out = io.StringIO()
+    interp = Interpreter(output=FujiOutput(file=out))
+    interp.run(Parser(Lexer(src).tokenize()).parse())
+    linhas = [l for l in out.getvalue().strip().splitlines() if not l.strip().startswith("teste ")]
+    assert linhas == [
+        "livro original: OK, 3 entradas",
+        "trabalho trocado: RECUSADO, entrada 2: assinatura não confere com a chave do autor",
+        "no nome da Ana: RECUSADO, entrada 2: assinatura não confere com a chave do autor",
+        "entrada do meio apagada: RECUSADO, entrada 2: número fora de ordem (veio 3)",
+        "mesma contribuição de novo: RECUSADO, entrada 4: essa contribuição desse autor já foi contada",
+        "última cortada, sem fechamento: OK, 2 entradas",
+        "última cortada, com fechamento: RECUSADO, o livro não bate com o fechamento "
+        "(3 entradas): cortaram ou mudaram algo",
+        "cofre com senha errada abre? false",
+        "prova do Bruno: 2 hashes, confere? true",
+        "mesma prova com a entrada trocada confere? false",
+    ]
+    assert len(interp.test_results) == 7 and all(interp.test_results)

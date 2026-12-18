@@ -32,6 +32,7 @@ print(cripto.conferir_com_publica("firmware v2", s, par.publica))   // true
 |---|---|
 | `exemplos/comando-assinado.fj` | Uma central comanda o robô simulado pelo rádio. O robô só obedece comando assinado e com contador novo: recusa o comando adulterado por um intruso e o comando antigo retransmitido (ataque de replay). |
 | `exemplos/firmware-assinado.fj` | Atualização de firmware assinada com par de chaves (Ed25519). O robô só tem a chave pública: confere o anúncio do fabricante, o hash do firmware e a versão, e recusa firmware trocado, anúncio assinado por outro par e versão antiga (downgrade). Tem 5 testes nativos no fim. |
+| `exemplos/livro-de-contribuicoes.fj` | Um clube de robótica registra quem contribuiu com o quê. Cada membro assina a própria entrada (Ed25519), cada entrada aponta pro hash da anterior e a coordenação assina o fechamento do período (quantidade + raiz Merkle). Recusa trabalho trocado, assinatura no nome de outro, entrada apagada, contribuição contada duas vezes e livro cortado no fim. A chave da Ana fica guardada com senha, e o Bruno prova a contribuição dele só com a raiz (prova Merkle). Tem 7 testes nativos no fim. |
 | `exemplos/criptografia_tests.fj` | 20 testes nativos: SHA-256 oficial, assinatura, chave, senha, Merkle, cifrar e par de chaves. |
 
 Os exemplos vêm junto com a Fuji. Pegue uma vez só e entre na pasta:
@@ -58,11 +59,23 @@ fuji trilhas/criptografia/exemplos/firmware-assinado.fj
 # recusado:  assinatura não confere: não foi o fabricante que assinou
 # recusado:  versão 1 não é mais nova que a 2: downgrade
 # instalado: versão 3
+
+fuji trilhas/criptografia/exemplos/livro-de-contribuicoes.fj
+# livro original: OK, 3 entradas
+# trabalho trocado: RECUSADO, entrada 2: assinatura não confere com a chave do autor
+# no nome da Ana: RECUSADO, entrada 2: assinatura não confere com a chave do autor
+# entrada do meio apagada: RECUSADO, entrada 2: número fora de ordem (veio 3)
+# mesma contribuição de novo: RECUSADO, entrada 4: essa contribuição desse autor já foi contada
+# última cortada, sem fechamento: OK, 2 entradas
+# última cortada, com fechamento: RECUSADO, o livro não bate com o fechamento (3 entradas): cortaram ou mudaram algo
+# cofre com senha errada abre? false
+# prova do Bruno: 2 hashes, confere? true
+# mesma prova com a entrada trocada confere? false
 #   teste 'anúncio do fabricante passa' ... OK
 #   (e mais 4 testes)
 
 fuji --test trilhas/criptografia/exemplos
-# 2 suites, 25 casos, 0 falhas
+# 3 suites, 32 casos, 0 falhas
 ```
 
 ## A API (`import fuji.criptografia as cripto`)
@@ -71,6 +84,8 @@ fuji --test trilhas/criptografia/exemplos
 - `cripto.hash(texto)`: SHA-256 em hexadecimal (64 caracteres).
 - `cripto.hash_arquivo(caminho)`: SHA-256 de um arquivo, lido em pedaços. Serve pra conferir firmware antes de gravar.
 - `cripto.raiz_merkle(lista)`: um hash só que representa uma lista inteira (por exemplo, os hashes de todos os arquivos de uma pasta). Mudou um item, a ordem ou a quantidade, a raiz muda.
+- `cripto.prova_merkle(lista, indice)`: a prova de que `lista[indice]` está na raiz, uma lista curta de hashes (um por nível: 10 hashes pra mil itens). Quem só tem a raiz confere sem precisar da lista inteira.
+- `cripto.conferir_prova_merkle(item, prova, raiz)`: `true` ou `false`. Prova estragada dá `false`. Ela prova que o item **está** na lista, não em que posição nem quantos itens a lista tem: pra isso, publique a quantidade junto da raiz, como o fechamento do `livro-de-contribuicoes.fj`.
 - `cripto.iguais(a, b)`: compara dois textos em tempo constante. Use pra comparar hash e token.
 
 **Autenticidade: "veio de quem tem a chave?"**
@@ -93,6 +108,8 @@ fuji --test trilhas/criptografia/exemplos
 - `cripto.token(16)`: segredo aleatório (de 8 a 64 bytes).
 - `cripto.guardar_senha(senha)`: PBKDF2-SHA256 com sal e 600 mil iterações (recomendação da OWASP). Guarde isso, nunca a senha.
 - `cripto.conferir_senha(senha_digitada, guardada)`: `true` ou `false`.
+- `cripto.cifrar_com_senha(texto, senha)`: esconde um texto com uma senha que uma pessoa lembra. A senha vira chave pelo scrypt (sal sorteado, 128 MiB de memória por tentativa, o custo que a OWASP recomenda) e o texto é cifrado com AES-256-GCM. Serve pra guardar a `privada` de um par num arquivo. Senha com menos de 8 caracteres dá erro. Leva uns décimos de segundo de propósito: é isso que deixa adivinhar senha caro.
+- `cripto.decifrar_com_senha(cifrado, senha)`: `Ok(texto)` ou `Err(motivo)`, sem contar se foi a senha ou o texto mexido.
 
 ## O que esta trilha NÃO faz (de frente)
 
@@ -101,9 +118,10 @@ fuji --test trilhas/criptografia/exemplos
 - **Assinatura com chave compartilhada (HMAC):** quem confere também
   consegue assinar. Pra muitos robôs ouvindo uma central, use o par de
   chaves (`assinar_com_privada` e `conferir_com_publica`).
-- **Guardar a chave é com você.** A Fuji gera e usa as chaves, mas não tem
-  cofre de chaves: chave escrita no código, como nos exemplos, serve só pra
-  aprender. Quem tiver a chave do `cifrar` lê tudo; quem tiver a `privada`
+- **Guardar a chave é com você.** A Fuji gera e usa as chaves e cifra a
+  `privada` com senha (`cifrar_com_senha`), mas não tem cofre de chaves nem
+  lembra a senha por você: chave ou senha escrita no código, como nos
+  exemplos, serve só pra aprender. Quem tiver a chave do `cifrar` lê tudo; quem tiver a `privada`
   assina como se fosse você.
 - **Não combina chave pela rede.** As duas pontas precisam receber a mesma
   chave do `cifrar` antes (na fábrica, por cabo). Combinar chave por um canal

@@ -20,10 +20,14 @@ Uso no Fuji:
 
     cripto.token()                             // segredo aleatório curto
     cripto.iguais(a, b)                        // compara sem vazar tempo
-    cripto.raiz_merkle(["a", "b", "c"])        // uma impressão de vários itens
+    let raiz = cripto.raiz_merkle(["a", "b", "c"])     // uma impressão de vários itens
+    let p = cripto.prova_merkle(["a", "b", "c"], 1)        // prova de que "b" está lá
+    cripto.conferir_prova_merkle("b", p, raiz)             // true, sem a lista
 
     let cifrado = cripto.cifrar("senha do wi-fi", chave)   // AES-256-GCM
     cripto.decifrar(cifrado, chave)                        // Ok("senha do wi-fi")
+    let guardado = cripto.cifrar_com_senha(par.privada, "frase que eu lembro")  // scrypt
+    cripto.decifrar_com_senha(guardado, "frase que eu lembro")          // Ok(privada)
 
     let par = cripto.gerar_par()                           // Ed25519
     let s = cripto.assinar_com_privada("firmware v2", par.privada)
@@ -236,6 +240,71 @@ def raiz_merkle(itens):
     return nivel[0]
 
 
+_PASSO_PROVA = _re.compile(r"[ed]:[0-9a-f]{64}")
+_TETO_PASSOS_PROVA = 64          # 64 níveis = 2^64 itens; mais que isso é lixo
+
+
+def prova_merkle(itens, indice):
+    """A prova de que itens[indice] está na raiz, sem precisar da lista toda.
+
+    É a lista dos hashes "irmãos" no caminho da folha até a raiz, cada um com
+    o lado em que fica: "e:<hash>" (à esquerda) ou "d:<hash>" (à direita).
+    Quem tem só a raiz, o item e a prova confere com conferir_prova_merkle.
+    Mesmas regras da raiz_merkle: item sem par sobe sozinho, sem passo.
+    """
+    ex = "cripto.prova_merkle(lista, 0)"
+    if not isinstance(itens, list) or not itens:
+        raise _erro("prova_merkle recebe uma lista com pelo menos um texto.",
+                    f"Exemplo: {ex}")
+    if not isinstance(indice, int) or isinstance(indice, bool):
+        raise _erro(f"O índice precisa ser um número inteiro, mas veio {_descrever(indice)}.",
+                    f"Exemplo: {ex}  // o primeiro item é o 0")
+    if not 0 <= indice < len(itens):
+        raise _erro(f"O índice {indice} está fora da lista, que tem {len(itens)} itens.",
+                    f"Vai de 0 a {len(itens) - 1}.")
+    nivel = [_h(b"\x00", _texto(i, "item", ex).encode("utf-8")) for i in itens]
+    i = indice
+    prova = []
+    while len(nivel) > 1:
+        if i % 2:
+            prova.append("e:" + nivel[i - 1])
+        elif i + 1 < len(nivel):
+            prova.append("d:" + nivel[i + 1])
+        proximo = []
+        for j in range(0, len(nivel) - 1, 2):
+            proximo.append(_h(b"\x01", (nivel[j] + nivel[j + 1]).encode("ascii")))
+        if len(nivel) % 2:
+            proximo.append(nivel[-1])
+        nivel = proximo
+        i //= 2
+    return prova
+
+
+def conferir_prova_merkle(item, prova, raiz):
+    """true se o item, com essa prova, chega exatamente nessa raiz.
+
+    Prova estragada (passo com formato errado, comprida demais) dá false,
+    igual a uma prova falsa. Ela prova que o item ESTÁ na lista, não em que
+    posição nem quantos itens a lista tem.
+    """
+    ex = "cripto.conferir_prova_merkle(item, prova, raiz)"
+    t = _texto(item, "item", ex)
+    r = _texto(raiz, "raiz", ex)
+    if not isinstance(prova, list):
+        raise _erro(f"A prova precisa ser uma lista, mas veio {_descrever(prova)}.",
+                    "Use a lista que saiu de cripto.prova_merkle(itens, indice).")
+    if len(prova) > _TETO_PASSOS_PROVA:
+        return False
+    h = _h(b"\x00", t.encode("utf-8"))
+    for passo in prova:
+        if not isinstance(passo, str) or not _PASSO_PROVA.fullmatch(passo):
+            return False
+        irmao = passo[2:]
+        par = irmao + h if passo[0] == "e" else h + irmao
+        h = _h(b"\x01", par.encode("ascii"))
+    return _hmac.compare_digest(h.encode("ascii"), r.encode("utf-8"))
+
+
 # ── Biblioteca auditada (cryptography), carregada só quando precisa ─────────
 
 def _cryptography():
@@ -250,6 +319,7 @@ def _cryptography():
         from cryptography.hazmat.primitives.asymmetric.ed25519 import (
             Ed25519PrivateKey, Ed25519PublicKey)
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
     except ImportError:
         if getattr(_sys, "frozen", False):
             raise _erro("Este fuji.exe foi montado sem a biblioteca 'cryptography',",
@@ -261,6 +331,7 @@ def _cryptography():
                     "(hash, assinar com chave, senha e Merkle funcionam sem ela)") from None
     return _SimpleNamespace(AESGCM=AESGCM, InvalidTag=InvalidTag,
                             InvalidSignature=InvalidSignature, serialization=serialization,
+                            Scrypt=Scrypt,
                             Ed25519PrivateKey=Ed25519PrivateKey,
                             Ed25519PublicKey=Ed25519PublicKey)
 
@@ -335,6 +406,84 @@ def decifrar(cifrado, chave):
     except (c.InvalidTag, UnicodeDecodeError):
         # Não dizemos qual dos dois: contar ajudaria quem está atacando.
         return _err("Não deu pra decifrar: a chave está errada ou alguém mexeu no texto cifrado.")
+
+
+# ── Cifrar com senha (scrypt + AES-256-GCM) ─────────────────────────────────
+
+_PREFIXO_SENHA = "scrypt"
+_SCRYPT_LOG_N, _SCRYPT_R, _SCRYPT_P = 17, 8, 1    # OWASP: N=2^17, r=8, p=1 (128 MiB)
+_SCRYPT_TETO_LOG_N = 18                            # texto adulterado não come a memória toda
+_SENHA_MIN = 8
+_FORMATO_SENHA = _re.compile(r"scrypt\$([0-9]{1,2})\$([0-9]{1,2})\$([0-9])\$([A-Za-z0-9_-]{22})\$([A-Za-z0-9_-]+)")
+
+
+def _b64(dados):
+    return _base64.urlsafe_b64encode(dados).decode("ascii").rstrip("=")
+
+
+def _de_b64(texto):
+    """bytes, ou None se o texto não é a forma exata que _b64 escreve."""
+    try:
+        dados = _base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+    except (ValueError, _binascii.Error):
+        return None
+    return dados if _b64(dados) == texto else None
+
+
+def _chave_da_senha(c, senha, sal, log_n, r, p):
+    return c.Scrypt(salt=sal, length=32, n=2 ** log_n, r=r, p=p).derive(senha.encode("utf-8"))
+
+
+def cifrar_com_senha(texto, senha):
+    """Esconde o texto com uma senha que uma pessoa consegue lembrar.
+
+    A senha vira uma chave AES-256 pelo scrypt (com sal sorteado e custo alto
+    de memória, pra adivinhar senha ficar caro), e o texto é cifrado com
+    AES-256-GCM. Serve pra guardar a chave privada de um par num arquivo.
+    Sai um texto "scrypt$..." que leva junto o sal e o custo usados.
+    """
+    ex = 'cripto.cifrar_com_senha(par.privada, "uma senha comprida")'
+    t = _texto(texto, "texto", ex)
+    s = _texto(senha, "senha", ex)
+    if len(s) < _SENHA_MIN:
+        raise _erro(f"A senha tem só {len(s)} caracteres: é fácil de adivinhar.",
+                    f"Use pelo menos {_SENHA_MIN}. Uma frase inteira é melhor ainda.")
+    c = _cryptography()
+    sal = _secrets.token_bytes(16)
+    cabeca = f"{_PREFIXO_SENHA}${_SCRYPT_LOG_N}${_SCRYPT_R}${_SCRYPT_P}${_b64(sal)}"
+    k = _chave_da_senha(c, s, sal, _SCRYPT_LOG_N, _SCRYPT_R, _SCRYPT_P)
+    nonce = _secrets.token_bytes(_TAMANHO_NONCE)
+    corpo = c.AESGCM(k).encrypt(nonce, t.encode("utf-8"), cabeca.encode("ascii"))
+    return cabeca + "$" + _b64(nonce + corpo)
+
+
+def decifrar_com_senha(cifrado, senha):
+    """Ok(texto) se a senha é a certa e ninguém mexeu; senão Err(motivo)."""
+    ex = "cripto.decifrar_com_senha(cifrado, senha)"
+    t = _texto(cifrado, "cifrado", ex)
+    s = _texto(senha, "senha", ex)
+    c = _cryptography()
+    formato = _FORMATO_SENHA.fullmatch(t)
+    formato_ruim = _err("Isso não é um texto de cripto.cifrar_com_senha (falta o começo "
+                        "'scrypt$', ou foi cortado no meio).")
+    if not formato:
+        return formato_ruim
+    log_n, r, p = (int(x) for x in formato.group(1, 2, 3))
+    if not (10 <= log_n <= _SCRYPT_TETO_LOG_N and 1 <= r <= 16 and 1 <= p <= 4):
+        return _err("O texto pede um custo de scrypt fora do aceitável: ou foi alterado, "
+                    "ou não veio de cripto.cifrar_com_senha.")
+    sal = _de_b64(formato.group(4))
+    dados = _de_b64(formato.group(5))
+    if sal is None or len(sal) != 16 or dados is None or len(dados) < _TAMANHO_NONCE + _TAMANHO_TAG:
+        return formato_ruim
+    cabeca = t[:t.rindex("$")]
+    k = _chave_da_senha(c, s, sal, log_n, r, p)
+    try:
+        claro = c.AESGCM(k).decrypt(dados[:_TAMANHO_NONCE], dados[_TAMANHO_NONCE:],
+                                    cabeca.encode("ascii"))
+        return _ok(claro.decode("utf-8"))
+    except (c.InvalidTag, UnicodeDecodeError):
+        return _err("Não deu pra decifrar: a senha está errada ou alguém mexeu no texto cifrado.")
 
 
 # ── Par de chaves (Ed25519) ──────────────────────────────────────────────────
@@ -412,8 +561,12 @@ MODULE = {
     "guardar_senha": guardar_senha,
     "conferir_senha": conferir_senha,
     "raiz_merkle": raiz_merkle,
+    "prova_merkle": prova_merkle,
+    "conferir_prova_merkle": conferir_prova_merkle,
     "cifrar": cifrar,
     "decifrar": decifrar,
+    "cifrar_com_senha": cifrar_com_senha,
+    "decifrar_com_senha": decifrar_com_senha,
     "gerar_par": gerar_par,
     "assinar_com_privada": assinar_com_privada,
     "conferir_com_publica": conferir_com_publica,
