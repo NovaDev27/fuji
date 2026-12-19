@@ -384,7 +384,7 @@ print(limitado)                                          // → 100
 | `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo, `media` (de temperaturas também) e `lista()` das unidades. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.criptografia` | Hash, Merkle (raiz e prova), assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM, com chave ou com senha), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
 | `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round`, `PI` e `E` |
-| `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`) |
+| `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`); `json.canonico` dá o JSON de forma única, pra tirar hash ou assinar |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
 
 Esconder um texto e assinar com par de chaves:

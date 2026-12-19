@@ -12,6 +12,10 @@
 //      livro sem precisar mostrar o livro inteiro.
 // A chave privada da Ana fica guardada cifrada com a senha dela.
 //
+// O limite deste exemplo: a chave de quem assina vem dentro da própria
+// entrada, então ele prova que a entrada foi assinada por UMA chave, não por
+// QUEM diz ser. O livro-formato-1.fj fecha isso com o cadastro de chaves.
+//
 // Execute: fuji trilhas/criptografia/exemplos/livro-de-contribuicoes.fj
 
 import fuji.criptografia as cripto

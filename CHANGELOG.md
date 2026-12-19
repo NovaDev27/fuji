@@ -7,6 +7,22 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Novidades**
+
+- `json.canonico(valor)`: JSON na forma canônica (chaves em ordem, sem
+  espaço, acento como é), o mesmo texto em qualquer máquina, pra tirar hash ou
+  assinar. Número com vírgula dá `Err`.
+- Trilha Criptografia:
+  - `formato-do-livro.md`: especificação do formato 1 do livro de
+    contribuições (JSON canônico por linha, cadastro, revogação, rotação da
+    coordenação, fechamento e raiz publicada).
+  - `verificador/verificar_livro.py`: verificador de referência em Python,
+    que confere um livro sem a Fuji.
+  - Exemplo `livro-formato-1.fj`: o livro no formato 1, com 8 fraudes
+    recusadas e 8 testes nativos. Contribuição de chave sem cadastro não vale.
+
 ## 1.1.0 (18/12/2026)
 
 **Novidades**

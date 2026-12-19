@@ -8,6 +8,7 @@ __pycache__/
 # Gerados ao rodar exemplos e benchmark
 *.db
 profile.stats
+livro-do-clube.jsonl
 
 # Animações geradas pelo fuji.robo (r.animar)
 /*.html

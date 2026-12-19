@@ -35,7 +35,44 @@ def to_json(v) -> object:
                        "(só texto, número, bool, null, lista e dicionário)")
 
 
+def _sem_forma_unica(v):
+    """Nome do primeiro valor que não tem forma canônica única, ou None."""
+    if isinstance(v, float):
+        return "número com vírgula"
+    if isinstance(v, dict):
+        for k, x in v.items():
+            if not isinstance(k, str):
+                return "chave de dicionário que não é texto"
+            ruim = _sem_forma_unica(x)
+            if ruim:
+                return ruim
+    elif isinstance(v, list):
+        for x in v:
+            ruim = _sem_forma_unica(x)
+            if ruim:
+                return ruim
+    elif not (v is None or isinstance(v, (str, int, bool))):
+        return "valor que não é texto, número, bool, null, lista ou dicionário"
+    return None
+
+
+def canonico(v) -> object:
+    """JSON na forma canônica: chaves em ordem, sem espaço, acento como é.
+
+    O mesmo valor dá sempre o mesmo texto, em qualquer máquina, então dá pra
+    tirar hash ou assinar o resultado. Número com vírgula não entra (0.1 tem
+    mais de um jeito de ser escrito): use inteiro ou texto.
+    """
+    py = fuji_to_py(v)
+    ruim = _sem_forma_unica(py)
+    if ruim:
+        return FujiErr(f"json.canonico: {ruim} não tem forma canônica única "
+                       "(use texto, número inteiro, bool, null, lista e dicionário)")
+    return FujiOk(_json.dumps(py, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
+
+
 MODULE = {
-    "parse":   parse,
-    "to_json": to_json,
+    "parse":    parse,
+    "to_json":  to_json,
+    "canonico": canonico,
 }

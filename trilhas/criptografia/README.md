@@ -33,6 +33,9 @@ print(cripto.conferir_com_publica("firmware v2", s, par.publica))   // true
 | `exemplos/comando-assinado.fj` | Uma central comanda o robô simulado pelo rádio. O robô só obedece comando assinado e com contador novo: recusa o comando adulterado por um intruso e o comando antigo retransmitido (ataque de replay). |
 | `exemplos/firmware-assinado.fj` | Atualização de firmware assinada com par de chaves (Ed25519). O robô só tem a chave pública: confere o anúncio do fabricante, o hash do firmware e a versão, e recusa firmware trocado, anúncio assinado por outro par e versão antiga (downgrade). Tem 5 testes nativos no fim. |
 | `exemplos/livro-de-contribuicoes.fj` | Um clube de robótica registra quem contribuiu com o quê. Cada membro assina a própria entrada (Ed25519), cada entrada aponta pro hash da anterior e a coordenação assina o fechamento do período (quantidade + raiz Merkle). Recusa trabalho trocado, assinatura no nome de outro, entrada apagada, contribuição contada duas vezes e livro cortado no fim. A chave da Ana fica guardada com senha, e o Bruno prova a contribuição dele só com a raiz (prova Merkle). Tem 7 testes nativos no fim. |
+| `exemplos/livro-formato-1.fj` | O mesmo livro no [formato 1](formato-do-livro.md): cada entrada é uma linha de JSON canônico, gravada em `livro-do-clube.jsonl`. Agora a coordenação **cadastra** a chave de cada membro, e contribuição de chave sem cadastro não vale (no exemplo anterior, gerar um par e assinar bastava). Tem revogação de chave perdida, troca da chave da coordenação e o fechamento dentro do livro, com a raiz publicada fora. Recusa 8 fraudes. Tem 8 testes nativos no fim. |
+| `formato-do-livro.md` | A especificação do formato 1: campos, forma canônica, assinatura, regras de conferência e Merkle. |
+| `verificador/verificar_livro.py` | Verificador de referência em Python (só biblioteca padrão + `cryptography`): confere um livro sem a Fuji. A Fuji e ele são testados juntos e têm que concordar em todo livro. |
 | `exemplos/criptografia_tests.fj` | 20 testes nativos: SHA-256 oficial, assinatura, chave, senha, Merkle, cifrar e par de chaves. |
 
 Os exemplos vêm junto com a Fuji. Pegue uma vez só e entre na pasta:
@@ -74,8 +77,26 @@ fuji trilhas/criptografia/exemplos/livro-de-contribuicoes.fj
 #   teste 'anúncio do fabricante passa' ... OK
 #   (e mais 4 testes)
 
+fuji trilhas/criptografia/exemplos/livro-formato-1.fj
+# livro do clube (lido do arquivo): OK, 13 entradas
+# intruso se cadastra sozinho: RECUSADO, entrada 4: assinatura não confere com a chave da coordenação
+# contribuição sem cadastro: RECUSADO, entrada 6: autor sem cadastro ativo (chave não cadastrada ou revogada)
+# chave revogada do Bruno: RECUSADO, entrada 8: autor sem cadastro ativo (chave não cadastrada ou revogada)
+# Bruno repete o conserto: RECUSADO, entrada 10: essa contribuição desse membro já foi contada
+# coordenação antiga depois da rotação: RECUSADO, entrada 11: assinatura não confere com a chave da coordenação
+# trabalho da Carla trocado: RECUSADO, entrada 12: assinatura não confere com a chave do autor
+# entrada com espaço a mais: RECUSADO, entrada 4: não está na forma canônica
+# três últimas cortadas, sem a raiz publicada: OK, 10 entradas
+# três últimas cortadas, com a raiz publicada: RECUSADO, nenhum fechamento com a raiz publicada: cortaram o livro ou ele é outro
+# prova da Carla: 3 hashes, confere com a raiz 2? true
+# a mesma prova confere com a raiz 1? false
+# confira sem a Fuji: python trilhas/criptografia/verificador/verificar_livro.py livro-do-clube.jsonl
+
+python trilhas/criptografia/verificador/verificar_livro.py livro-do-clube.jsonl
+# OK, 13 entradas, 3 membros ativos; último fechamento na entrada 13
+
 fuji --test trilhas/criptografia/exemplos
-# 3 suites, 32 casos, 0 falhas
+# 4 suites, 40 casos, 0 falhas
 ```
 
 ## A API (`import fuji.criptografia as cripto`)
