@@ -33,7 +33,7 @@ print(cripto.conferir_com_publica("firmware v2", s, par.publica))   // true
 | `exemplos/comando-assinado.fj` | Uma central comanda o robô simulado pelo rádio. O robô só obedece comando assinado e com contador novo: recusa o comando adulterado por um intruso e o comando antigo retransmitido (ataque de replay). |
 | `exemplos/firmware-assinado.fj` | Atualização de firmware assinada com par de chaves (Ed25519). O robô só tem a chave pública: confere o anúncio do fabricante, o hash do firmware e a versão, e recusa firmware trocado, anúncio assinado por outro par e versão antiga (downgrade). Tem 5 testes nativos no fim. |
 | `exemplos/livro-de-contribuicoes.fj` | Um clube de robótica registra quem contribuiu com o quê. Cada membro assina a própria entrada (Ed25519), cada entrada aponta pro hash da anterior e a coordenação assina o fechamento do período (quantidade + raiz Merkle). Recusa trabalho trocado, assinatura no nome de outro, entrada apagada, contribuição contada duas vezes e livro cortado no fim. A chave da Ana fica guardada com senha, e o Bruno prova a contribuição dele só com a raiz (prova Merkle). Tem 7 testes nativos no fim. |
-| `exemplos/livro-formato-1.fj` | O mesmo livro no [formato 1](formato-do-livro.md): cada entrada é uma linha de JSON canônico, gravada em `livro-do-clube.jsonl`. Agora a coordenação **cadastra** a chave de cada membro, e contribuição de chave sem cadastro não vale (no exemplo anterior, gerar um par e assinar bastava). Tem revogação de chave perdida, troca da chave da coordenação e o fechamento dentro do livro, com a raiz publicada fora. Recusa 8 fraudes. Tem 8 testes nativos no fim. |
+| `exemplos/livro-formato-1.fj` | O mesmo livro no [formato 1](formato-do-livro.md): cada entrada é uma linha de JSON canônico, gravada em `livro-do-clube.jsonl`. Agora a coordenação **cadastra** a chave de cada membro, e contribuição de chave sem cadastro não vale (no exemplo anterior, gerar um par e assinar bastava). Tem revogação de chave perdida, troca da chave da coordenação e o fechamento dentro do livro, com a raiz publicada fora. Recusa 8 fraudes. Tem 9 testes nativos no fim. |
 | `formato-do-livro.md` | A especificação do formato 1: campos, forma canônica, assinatura, regras de conferência e Merkle. |
 | `verificador/verificar_livro.py` | Verificador de referência em Python (só biblioteca padrão + `cryptography`): confere um livro sem a Fuji. A Fuji e ele são testados juntos e têm que concordar em todo livro. |
 | `exemplos/criptografia_tests.fj` | 20 testes nativos: SHA-256 oficial, assinatura, chave, senha, Merkle, cifrar e par de chaves. |
@@ -96,7 +96,7 @@ python trilhas/criptografia/verificador/verificar_livro.py livro-do-clube.jsonl
 # OK, 13 entradas, 3 membros ativos; último fechamento na entrada 13
 
 fuji --test trilhas/criptografia/exemplos
-# 4 suites, 40 casos, 0 falhas
+# 4 suites, 41 casos, 0 falhas
 ```
 
 ## A API (`import fuji.criptografia as cripto`)
@@ -104,6 +104,7 @@ fuji --test trilhas/criptografia/exemplos
 **Integridade: "ninguém mexeu nisso?"**
 - `cripto.hash(texto)`: SHA-256 em hexadecimal (64 caracteres).
 - `cripto.hash_arquivo(caminho)`: SHA-256 de um arquivo, lido em pedaços. Serve pra conferir firmware antes de gravar.
+- `cripto.normalizar(texto)`: o texto em Unicode NFC. "José" pode chegar com o `é` num caractere só ou com `e` + acento separado; na tela é igual, mas o hash muda. Normalize nome e texto antes de tirar hash ou assinar.
 - `cripto.raiz_merkle(lista)`: um hash só que representa uma lista inteira (por exemplo, os hashes de todos os arquivos de uma pasta). Mudou um item, a ordem ou a quantidade, a raiz muda.
 - `cripto.prova_merkle(lista, indice)`: a prova de que `lista[indice]` está na raiz, uma lista curta de hashes (um por nível: 10 hashes pra mil itens). Quem só tem a raiz confere sem precisar da lista inteira.
 - `cripto.conferir_prova_merkle(item, prova, raiz)`: `true` ou `false`. Prova estragada dá `false`. Ela prova que o item **está** na lista, não em que posição nem quantos itens a lista tem: pra isso, publique a quantidade junto da raiz, como o fechamento do `livro-de-contribuicoes.fj`.

@@ -20,6 +20,7 @@ import hmac
 import json
 import re
 import sys
+import unicodedata
 from dataclasses import dataclass, field
 
 FORMATO = 1
@@ -30,6 +31,7 @@ _HEX_128 = re.compile(r"[0-9a-f]{128}")
 _PASSO = re.compile(r"[ed]:[0-9a-f]{64}")
 _TETO_PASSOS = 64
 _TEXTO_MAX = 80
+_INTEIRO_MAX = 2**53 - 1
 
 _COMUNS = {"formato", "n", "tipo", "anterior", "assinatura"}
 _CAMPOS = {
@@ -142,7 +144,8 @@ def _mostrar(v) -> str:
 
 def _texto_valido(v) -> bool:
     return (isinstance(v, str) and 1 <= len(v) <= _TEXTO_MAX and v == v.strip()
-            and not any(ord(c) < 0x20 or c in '"\\' for c in v))
+            and not any(ord(c) < 0x20 or c in '"\\' for c in v)
+            and unicodedata.is_normalized("NFC", v))
 
 
 def _valor_valido(tipo_campo: str, v) -> bool:
@@ -150,7 +153,7 @@ def _valor_valido(tipo_campo: str, v) -> bool:
         return isinstance(v, str) and bool(_HEX_64.fullmatch(v))
     if tipo_campo == "texto":
         return _texto_valido(v)
-    return isinstance(v, int) and not isinstance(v, bool)
+    return isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= _INTEIRO_MAX
 
 
 def conferir_livro(linhas: list[str], raiz_publicada: str | None = None) -> Resultado:

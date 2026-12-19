@@ -36,20 +36,40 @@ cadastrada antes, no próprio livro, pela coordenação.
   nenhum campo aceita aspas (`"`), barra invertida (`\`) nem caractere de
   controle (quebra de linha, tab e os outros abaixo de U+0020), a forma
   canônica nunca tem escape: cada texto aparece entre aspas exatamente como é.
+- Texto em **Unicode NFC**. "José" pode ser escrito com o `é` num caractere só
+  (NFC) ou com `e` + acento separado (NFD): parecem iguais, mas são bytes
+  diferentes, e sem essa regra o mesmo nome entraria duas vezes. Quem escreve
+  normaliza pra NFC; quem confere recusa texto fora de NFC. Em Fuji:
+  `cripto.normalizar(texto)`.
+- Inteiro escrito em decimal, sem zero à esquerda, sem sinal de `+`, sem
+  ponto e sem expoente, de 0 a 9007199254740991 (2^53 − 1, o maior que toda
+  linguagem guarda sem perder precisão).
+- **Chave repetida** no mesmo objeto (`{"n":1,"n":2}`) é recusada. Um
+  verificador que relê a linha, escreve de novo na forma canônica e compara
+  byte a byte já pega isso (a releitura perde uma das duas); um que não faz
+  isso tem que conferir à parte.
 
 Em Python: `json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(",", ":"))`.
 Em Fuji: `json.canonico(obj)`.
 
 ### Hash de uma entrada
 
-`hash(entrada)` = SHA-256 dos bytes UTF-8 da linha **sem** o `\n`, em
-hexadecimal minúsculo (64 caracteres). Em Fuji: `cripto.hash(linha)`.
+`hash(entrada)` = SHA-256 dos bytes UTF-8 da linha **sem o terminador** (nem
+o `\n`, nem o `\r` antes dele), em hexadecimal minúsculo (64 caracteres). O
+mesmo livro gravado no Windows e no Linux tem os mesmos hashes. Em Fuji:
+`cripto.hash(linha)`, com a linha de `io.read_lines`, que já tira os dois.
 
 ### Assinatura
 
 Toda entrada tem o campo `assinatura`: Ed25519 (128 caracteres hexadecimais
 minúsculos) sobre os bytes UTF-8 da forma canônica da **mesma entrada sem o
 campo `assinatura`**. Quem deve assinar depende do tipo (tabela abaixo).
+
+A conferência é a **estrita** do RFC 8032 (seção 5.1.7): assinatura com `S`
+maior ou igual à ordem do grupo é recusada, e não vale "consertar" uma
+assinatura que não confere. Sem isso, a mesma assinatura teria mais de uma
+forma escrita. O verificador de referência usa a `cryptography`, que
+confere assim.
 
 ## Campos
 
@@ -78,13 +98,17 @@ Formato de cada valor:
 
 - chave pública, `anterior`, `trabalho` e `raiz`: 64 caracteres hexadecimais
   minúsculos (`0-9a-f`);
-- `livro`, `nome` e `motivo`: texto de 1 a 80 caracteres, sem aspas, sem
-  barra invertida, sem caractere de controle e sem espaço no começo nem no
-  fim;
-- `formato`, `n` e `entradas`: inteiro (em JSON, sem ponto nem expoente).
+- `livro`, `nome` e `motivo`: texto em NFC, de 1 a 80 caracteres, sem
+  aspas, sem barra invertida, sem caractere de controle e sem espaço no começo
+  nem no fim;
+- `formato`, `n` e `entradas`: inteiro de 0 a 2^53 − 1 (veja a forma
+  canônica).
 
-O `trabalho` é o hash do que foi feito (um texto, um arquivo), não o trabalho
-em si: o livro fica curto e não expõe o conteúdo.
+O `trabalho` é o hash do que foi feito, não o trabalho em si: o livro fica
+curto e não expõe o conteúdo. Pra todo mundo chegar no mesmo hash: se o
+trabalho é um arquivo, é o SHA-256 dos bytes do arquivo, como estão
+(`cripto.hash_arquivo`); se é um texto, é o SHA-256 dos bytes UTF-8 do texto
+em NFC (`cripto.hash(cripto.normalizar(texto))`).
 
 ## Como conferir
 
@@ -123,6 +147,22 @@ entrada:
 
 Se o arquivo terminar sem problema, o livro está OK.
 
+### Em quem se confia
+
+A abertura é assinada pela própria chave que ela apresenta. Então um livro
+inteiro inventado, com coordenação inventada, passa em todas as regras de
+dentro do livro. O que diz que **este** é o livro do clube vem de fora:
+
+- a coordenação publica, num lugar que o clube controla (o site, o mural), a
+  chave pública dela e a `raiz` de cada fechamento;
+- quem confere compara a `coordenacao` da abertura com a chave publicada e
+  passa a raiz publicada pro verificador.
+
+Se a chave privada da coordenação **se perder** (e não vazar), não há quem
+assine nada dentro do livro. A saída também é de fora: a coordenação publica
+a raiz do último fechamento como final e começa um livro novo, com abertura
+nova, e publica a chave nova junto.
+
 ### A raiz publicada
 
 Uma corrente certinha não mostra que alguém cortou as últimas entradas, e
@@ -143,7 +183,22 @@ As folhas são as linhas do livro (texto, sem o `\n`):
 - nó = SHA-256( `0x01` + bytes ASCII de (hex da esquerda + hex da direita) ),
   em hexadecimal;
 - num nível com quantidade ímpar, o último sobe sozinho, sem ser repetido;
-- a raiz é o que sobra quando o nível tem um só.
+- a raiz é o que sobra quando o nível tem um só. Com uma linha só, a raiz é a
+  folha dela.
+
+A regra do ímpar importa: existe a construção que repete o último nó, e ela
+dá outra raiz. Valores pra conferir uma implementação nova:
+
+| Linhas | Raiz |
+|---|---|
+| `a` | `022a6979e6dab7aa5ae4c3e5e45f7e977112a7e63593820dbec1ec738a24f93c` |
+| `a`, `b`, `c` | `506ca1fda9c643406e0ab9eb83a0c9db7dff8727f286af947eefc74aa9eb1df9` |
+| `a`, `b`, `c`, `c` | `d7c20f0abcde6851382762e1059ec0a93f002a23d4a524e6696c82b7e0b15b3d` |
+
+A prova de `c` em `a`, `b`, `c` é um passo só,
+`e:4c64254e6636add7f281ff49278beceb26378bd0021d1809974994e6e233ec35` (o `c`
+sobe sozinho do primeiro nível, e no segundo o irmão dele, à esquerda, é o
+nó de `a` e `b`).
 
 Os prefixos `0x00` e `0x01` separam folha de nó: uma folha não pode se passar
 por nó.

@@ -14,6 +14,8 @@ As versões de ensaio (`-rc`) estão na
 - `json.canonico(valor)`: JSON na forma canônica (chaves em ordem, sem
   espaço, acento como é), o mesmo texto em qualquer máquina, pra tirar hash ou
   assinar. Número com vírgula dá `Err`.
+- `cripto.normalizar(texto)`: o texto em Unicode NFC, pra o mesmo nome dar
+  sempre o mesmo hash.
 - Trilha Criptografia:
   - `formato-do-livro.md`: especificação do formato 1 do livro de
     contribuições (JSON canônico por linha, cadastro, revogação, rotação da
@@ -21,7 +23,7 @@ As versões de ensaio (`-rc`) estão na
   - `verificador/verificar_livro.py`: verificador de referência em Python,
     que confere um livro sem a Fuji.
   - Exemplo `livro-formato-1.fj`: o livro no formato 1, com 8 fraudes
-    recusadas e 8 testes nativos. Contribuição de chave sem cadastro não vale.
+    recusadas e 9 testes nativos. Contribuição de chave sem cadastro não vale.
 
 ## 1.1.0 (18/12/2026)
 

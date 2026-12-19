@@ -113,6 +113,18 @@ def hash(texto):
     return _hashlib.sha256(t.encode("utf-8")).hexdigest()
 
 
+def normalizar(texto):
+    """O texto em Unicode NFC: o mesmo nome sempre com os mesmos bytes.
+
+    "José" pode vir com o é num caractere só ou com e + acento separado; os
+    dois parecem iguais mas dão hashes diferentes. Normalize antes de tirar
+    hash, assinar ou comparar nome.
+    """
+    import unicodedata
+    t = _texto(texto, "texto", 'cripto.normalizar("José")')
+    return unicodedata.normalize("NFC", t)
+
+
 def hash_arquivo(caminho):
     """SHA-256 do conteúdo de um arquivo, lido em pedaços (serve pra arquivo grande)."""
     c = _texto(caminho, "caminho", 'cripto.hash_arquivo("firmware.bin")')
@@ -553,6 +565,7 @@ def conferir_com_publica(mensagem, assinatura, publica):
 MODULE = {
     "hash": hash,
     "hash_arquivo": hash_arquivo,
+    "normalizar": normalizar,
     "iguais": iguais,
     "assinar": assinar,
     "conferir_assinatura": conferir_assinatura,

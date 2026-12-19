@@ -77,7 +77,7 @@ def test_saida_do_exemplo(exemplo):
         "a mesma prova confere com a raiz 1? false",
         "confira sem a Fuji: python trilhas/criptografia/verificador/verificar_livro.py livro-do-clube.jsonl",
     ]
-    assert len(interp.test_results) == 8 and all(interp.test_results)
+    assert len(interp.test_results) == 9 and all(interp.test_results)
 
 
 def test_livro_da_fuji_passa_no_verificador_python(exemplo, capsys):
@@ -170,6 +170,16 @@ def test_livro_python_passa_nos_dois(exemplo, livro_python):
     assert conferir_fuji(interp, livro_python, raiz) == (True, 11)
 
 
+_L = 2**252 + 27742317777372353535851937790883648493   # ordem do grupo do Ed25519
+
+
+def _maleavel(assinatura_hex):
+    """A mesma assinatura com S + L: matematicamente 'confere', mas o RFC 8032 manda recusar."""
+    b = bytes.fromhex(assinatura_hex)
+    s = int.from_bytes(b[32:], "little") + _L
+    return (b[:32] + s.to_bytes(32, "little")).hex()
+
+
 def _trocar_campo(linha, campo, valor):
     e = json.loads(linha)
     e[campo] = valor
@@ -204,6 +214,12 @@ def _adulteracoes(linhas):
         ("nome com aspas", linhas[:1] + [_trocar_campo(linhas[1], "nome", 'Zé "Bala"')], None),
         ("nome com espaço na ponta", linhas[:1] + [_trocar_campo(linhas[1], "nome", "Zé ")], None),
         ("nome comprido", linhas[:1] + [_trocar_campo(linhas[1], "nome", "x" * 81)], None),
+        ("nome fora de NFC", linhas[:1] + [_trocar_campo(linhas[1], "nome", "Ze\u0301 Ávila")], None),
+        ("inteiro acima de 2^53", linhas[:5] + [_trocar_campo(linhas[5], "entradas", 2**53)], None),
+        ("inteiro negativo", linhas[:5] + [_trocar_campo(linhas[5], "entradas", -5)], None),
+        ("chave repetida no JSON", linhas[:3] + [linhas[3][:-1] + ',"n":4}'], None),
+        ("assinatura maleável (S + L)", linhas[:3] + [_trocar_campo(linhas[3], "assinatura",
+                                                                    _maleavel(json.loads(linhas[3])["assinatura"]))], None),
         ("assinatura curta", linhas[:3] + [_trocar_campo(linhas[3], "assinatura", "ab")], None),
         ("anterior errado", linhas[:3] + [_trocar_campo(linhas[3], "anterior", "1" * 64)], None),
         ("entrada do meio apagada", linhas[:3] + linhas[4:], None),
@@ -279,3 +295,42 @@ def test_json_canonico():
         '{"a":"ação","b":1,"c":[true,null]}'
     assert rodar('print(type(json.canonico({"x": 0.1})))') == "Err"
     assert "número com vírgula" in rodar('print(json.canonico([1.5]).valor)')
+
+
+def test_valores_de_merkle_da_especificacao():
+    """Os valores da tabela do formato-do-livro.md, conferidos com hashlib puro e com a Fuji."""
+    import hashlib
+    folha = lambda t: hashlib.sha256(b"\x00" + t.encode()).hexdigest()
+    no = lambda e, d: hashlib.sha256(b"\x01" + (e + d).encode()).hexdigest()
+    a, b, c = folha("a"), folha("b"), folha("c")
+    esperado = {
+        ("a",): a,
+        ("a", "b", "c"): no(no(a, b), c),
+        ("a", "b", "c", "c"): no(no(a, b), no(c, c)),
+    }
+    spec = open(os.path.join(RAIZ, "trilhas", "criptografia", "formato-do-livro.md"), encoding="utf-8").read()
+    for linhas, raiz in esperado.items():
+        assert ref.raiz_merkle(list(linhas)) == raiz
+        assert f"`{raiz}`" in spec, linhas
+        out = io.StringIO()
+        lista = "[" + ", ".join(f'"{l}"' for l in linhas) + "]"
+        Interpreter(output=FujiOutput(file=out)).run(Parser(Lexer(
+            f"import fuji.criptografia as cripto\nprint(cripto.raiz_merkle({lista}))").tokenize()).parse())
+        assert out.getvalue().strip() == raiz
+    assert ref.prova_merkle(["a", "b", "c"], 2) == ["e:" + no(a, b)]
+    assert "e:" + no(a, b) in spec
+
+
+def test_assinatura_maleavel_e_recusada_pela_cryptography():
+    k, pub = _par()
+    s = k.sign(b"oi").hex()
+    assert ref.conferir_assinatura("oi", s, pub)
+    assert not ref.conferir_assinatura("oi", _maleavel(s), pub)
+
+
+def test_normalizar():
+    out = io.StringIO()
+    Interpreter(output=FujiOutput(file=out)).run(Parser(Lexer(
+        'import fuji.criptografia as cripto\nlet n = cripto.normalizar("Jose\u0301")\n'
+        'print(len("Jose\u0301"), len(n), n == "José")').tokenize()).parse())
+    assert out.getvalue().strip() == "5 4 true"

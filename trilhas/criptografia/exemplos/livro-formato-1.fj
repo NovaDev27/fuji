@@ -22,6 +22,7 @@ import fuji.io as io
 
 let ZEROS = "0" * 64
 let HEX = "0123456789abcdef"
+let INTEIRO_MAX = 9007199254740991     // 2^53 - 1
 
 // Os campos de cada tipo, além de formato, n, tipo, anterior e assinatura.
 let CAMPOS = {
@@ -52,11 +53,15 @@ fn e_hex(t, tamanho: int) {
     return true
 }
 
-// Texto de 1 a 80 caracteres, sem espaço nas pontas, sem aspas, barra
-// invertida nem caractere de controle. Esses três são justamente o que a forma
-// canônica escaparia, então: o texto é válido se entre aspas ele já é canônico.
+// Texto em NFC, de 1 a 80 caracteres, sem espaço nas pontas, sem aspas,
+// barra invertida nem caractere de controle. Esses três são justamente o que a
+// forma canônica escaparia, então: o texto é válido se entre aspas ele já é
+// canônico.
 fn texto_valido(t) {
     if type(t) != "str" or len(t) < 1 or len(t) > 80 or t != t.strip() {
+        return false
+    }
+    if cripto.normalizar(t) != t {
         return false
     }
     return canonico(t) == "\"" + t + "\""
@@ -69,7 +74,7 @@ fn valor_valido(tipo_campo: str, v) {
     if tipo_campo == "texto" {
         return texto_valido(v)
     }
-    return type(v) == "int"
+    return type(v) == "int" and v >= 0 and v <= INTEIRO_MAX
 }
 
 // ── Escrever ───────────────────────────────────────────────────────────────
@@ -375,4 +380,12 @@ test "texto com aspas ou quebra de linha não entra" {
     esperar(texto_valido("A\"na")).ser(false)
     esperar(texto_valido("A\nna")).ser(false)
     esperar(texto_valido(" Ana")).ser(false)
+}
+
+test "nome fora de NFC não entra (o mesmo José com outros bytes)" {
+    // Aqui o "é" está escrito como "e" + acento separado (U+0301): na tela
+    // parece igual ao José normal, mas são outros bytes.
+    let jose_nfd = "José"
+    esperar(texto_valido(jose_nfd)).ser(false)
+    esperar(texto_valido(cripto.normalizar(jose_nfd))).ser(true)
 }
