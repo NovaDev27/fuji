@@ -417,6 +417,10 @@ class Parser:
         arms    = []
         while not self._check(TokenType.RBRACE):
             self._skip_newlines()
+            # o último braço pode terminar num bloco { }: sobra a quebra de
+            # linha antes do } do match, e ela não é outro braço
+            if self._check(TokenType.RBRACE) or self._check(TokenType.EOF):
+                break
             pt   = self._cur()
 
             # Optional leading | (Rust-style or-pattern)

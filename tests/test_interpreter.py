@@ -87,6 +87,30 @@ def test_match_wildcard():
     src = 'let s = 999\nmatch s { 200 -> print("ok") _ -> print("outro") }'
     assert run(src) == "outro"
 
+def test_match_ultimo_braco_com_bloco():
+    # o bloco { } no último braço deixava uma quebra de linha antes do }
+    # do match, e o parser tentava ler ela como outro braço
+    src = (
+        'fn f(x) {\n'
+        '    match x {\n'
+        '        Ok(v) -> {\n'
+        '            return v\n'
+        '        }\n'
+        '        Err(m) -> {\n'
+        '            print("erro", m)\n'
+        '            return 0\n'
+        '        }\n'
+        '    }\n'
+        '}\n'
+        'print(f(Ok(7)), f(Err("x")))\n'
+        'match 1 {\n'
+        '    x -> {\n'
+        '        print("so um braco")\n'
+        '    }\n'
+        '}\n'
+    )
+    assert run(src) == "erro x\n7 0\nso um braco"
+
 def test_lista():
     src = "let l = [10, 20, 30]\nprint(l[0])"
     assert run(src) == "10"
