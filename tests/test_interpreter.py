@@ -580,6 +580,30 @@ print(ok)
     assert run(src) == "true"
 
 
+def test_float_do_numpy_2_mostra_so_o_numero():
+    # o float64 do numpy 2 é um float, mas o repr dele é "np.float64(1.5)"
+    from fuji.interpreter import mostrar
+
+    class Float64(float):
+        def __repr__(self):
+            return f"np.float64({float.__repr__(self)})"
+
+    assert mostrar(Float64(1.5)) == "1.5"
+    assert mostrar(Float64(-1.2e-17)) == "-1.2e-17"
+    assert mostrar([Float64(1e20), Float64("inf")]) == "[1e20, infinito]"
+
+
+def test_check_no_nan_sem_pandas(monkeypatch):
+    # sem o pandas, o erro dizia que faltava o numpy
+    np = pytest.importorskip("numpy")
+    from fuji.interpreter import FujiOk, FujiErr
+    from fuji.stdlib import ml
+    monkeypatch.setitem(sys.modules, "pandas", None)
+    assert isinstance(ml.check_no_nan(np.array([1.0, 2.0])), FujiOk)
+    com_nan = ml.check_no_nan(np.array([1.0, float("nan")]))
+    assert isinstance(com_nan, FujiErr) and "NaN" in str(com_nan)
+
+
 try:
     import sklearn  # noqa
     SKLEARN_AVAILABLE = True

@@ -13,6 +13,8 @@ Uso no Fuji:
     import fuji.ml
     let modelo = fuji.ml.check_fitted(knn)?
 """
+import sys
+
 from fuji.interpreter import FujiOk, FujiErr, NULL
 
 
@@ -92,8 +94,9 @@ def check_no_nan(X, nome: str = "X") -> object:
         )
     try:
         import numpy as np
-        import pandas as pd
-        if isinstance(X, pd.DataFrame):
+        # o pandas é opcional: se X é um DataFrame, ele já foi importado
+        pd = sys.modules.get("pandas")
+        if pd is not None and isinstance(X, pd.DataFrame):
             # Seleciona apenas colunas numericas para o check
             numeric_cols = X.select_dtypes(include=[np.number]).columns.tolist()
             if len(numeric_cols) == 0:

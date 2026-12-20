@@ -174,7 +174,7 @@ _NOMES_INTERNOS = {"_Expectation": "Expectativa", "FujiNull": "null"}
 
 
 def _float_fuji(x: float) -> str:
-    r = repr(x)
+    r = float.__repr__(x)          # repr() do numpy 2 daria "np.float64(1.5)"
     if r in ("inf", "-inf", "nan"):
         return {"inf": "infinito", "-inf": "-infinito", "nan": "não é número"}[r]
     if "e" in r:                   # 1e-05 -> 1e-5, 1e+20 -> 1e20
