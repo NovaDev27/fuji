@@ -7,7 +7,7 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
-## Não lançado
+## 1.1.1 (20/12/2026)
 
 **Novidades**
 
@@ -24,6 +24,15 @@ As versões de ensaio (`-rc`) estão na
     que confere um livro sem a Fuji.
   - Exemplo `livro-formato-1.fj`: o livro no formato 1, com 8 fraudes
     recusadas e 9 testes nativos. Contribuição de chave sem cadastro não vale.
+
+**Consertos**
+
+- `match` com um bloco `{ }` no último braço dava "Não esperava '}' aqui" e o
+  programa não abria. Agora roda.
+- `print` de um número decimal do numpy 2 mostrava `np.float64(1.5)` ou dava
+  erro interno. Agora mostra só o número.
+- `fuji.ml.check_no_nan` pedia o pandas mesmo sem usar tabela dele, e o erro
+  dizia que faltava o numpy. Agora o pandas é opcional.
 
 ## 1.1.0 (18/12/2026)
 
