@@ -192,6 +192,7 @@ def main() -> None:
         pacote = Path(sys.argv[1])
     else:
         achados = sorted((RAIZ / "dist-release").glob("fuji-*"))
+        achados = [p for p in achados if p.suffix != ".exe"]     # o instalador tem teste próprio
         if len(achados) != 1:
             sys.exit(f"Esperava 1 pacote em dist-release/, achei {len(achados)}.")
         pacote = achados[0]

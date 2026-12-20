@@ -55,7 +55,22 @@ administrador.
 
 ### Windows
 
-Abra o **PowerShell** (menu Iniciar, digite "PowerShell") e cole:
+**Com dois cliques** (a partir da 1.2.0): baixe o
+`fuji-...-windows-x64-instalador.exe` na
+[página de versões](https://github.com/NovaDev27/fuji/releases), abra e clique em
+**Instalar**. Ele põe a Fuji no Menu Iniciar e o comando `fuji` no terminal, e
+desinstala por **Configurações > Aplicativos**. Um arquivo `.fj` abre no Bloco
+de Notas com dois cliques e roda pelo botão direito, em **Rodar na Fuji** (no
+Windows 11, dentro de **Mostrar mais opções**).
+
+O instalador ainda não tem assinatura digital. Se aparecer "O Windows protegeu
+o computador", clique em **Mais informações** e em **Executar assim mesmo**. Se
+o **Controle de Aplicativo Inteligente** bloquear, não há esse botão: use o
+comando abaixo. Se ele bloquear também o `fuji.exe`, espere e tente mais tarde,
+porque às vezes o Windows libera sozinho. Não desligue a proteção por causa da
+Fuji.
+
+**Pelo terminal:** abra o **PowerShell** (menu Iniciar, digite "PowerShell") e cole:
 
 ```powershell
 irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex

@@ -109,6 +109,7 @@ def construir() -> Path:
         "--add-data", f"{RAIZ / 'trilhas'}{os.pathsep}trilhas",
         # fuji.pinos: só no Linux arm64 (Raspberry Pi); nos outros sistemas, nada
         *extras_pinos(*alvo()),
+        *(["--icon", str(RAIZ / "empacotar" / "fuji.ico")] if sys.platform == "win32" else []),
         "--distpath", str(TRABALHO / "dist"),
         "--workpath", str(TRABALHO / "work"),
         "--specpath", str(TRABALHO),

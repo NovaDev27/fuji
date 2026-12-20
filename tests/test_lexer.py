@@ -174,7 +174,7 @@ def test_comentario_bloco_nao_fechado():
 
 def test_caractere_invalido():
     with pytest.raises(LexerError) as exc:
-        lex("let x = #")
+        lex("let x = ~")
     assert "não reconhecido" in str(exc.value)
 
 def test_exclamacao_sozinha():

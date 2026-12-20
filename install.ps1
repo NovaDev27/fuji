@@ -76,14 +76,35 @@ function Install-Fuji {
     # -- Desinstalar -----------------------------------------------------------
 
     if ($env:FUJI_DESINSTALAR -eq "1") {
-        if (Test-Path -LiteralPath $Destino) {
+        # So apaga o que a Fuji criou: $Destino pode ser uma pasta da pessoa
+        # (FUJI_DESTINO), com outros arquivos dentro.
+        if (Test-Path -LiteralPath $Exe) {
             try {
-                Remove-Item -Recurse -Force -LiteralPath $Destino
+                Remove-Item -Recurse -Force -LiteralPath $Pasta
             } catch {
-                Write-Erro @("Nao deu para apagar $Destino.",
+                Write-Erro @("Nao deu para apagar $Pasta.",
                              "Feche os terminais que estao rodando a Fuji e rode de novo.")
                 return $false
             }
+        }
+        # O que o instalador de dois cliques registrou, se foi ele que instalou aqui.
+        $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Fuji"
+        $local = (Get-ItemProperty -LiteralPath $apps -ErrorAction SilentlyContinue).InstallLocation
+        if ($local -and (Test-MesmaPasta $local $Destino)) {
+            Remove-Item -Recurse -Force -LiteralPath $apps
+            $tipo = "HKCU:\Software\Classes\Fuji.Programa"
+            if (Test-Path -LiteralPath $tipo) { Remove-Item -Recurse -Force -LiteralPath $tipo }
+            $fj = "HKCU:\Software\Classes\.fj"
+            if ((Get-ItemProperty -LiteralPath $fj -ErrorAction SilentlyContinue).'(default)' -eq "Fuji.Programa") {
+                Remove-ItemProperty -LiteralPath $fj -Name "(default)"
+            }
+            foreach ($arquivo in (Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"),
+                                 (Join-Path $Destino "desinstalar.exe")) {
+                if (Test-Path -LiteralPath $arquivo) { Remove-Item -Force -LiteralPath $arquivo }
+            }
+        }
+        if ((Test-Path -LiteralPath $Destino) -and -not (Get-ChildItem -Force -LiteralPath $Destino)) {
+            Remove-Item -Force -LiteralPath $Destino
         }
         if ($env:FUJI_SEM_PATH -ne "1") {
             $partes = @((Get-PathUsuario) -split ";" | Where-Object { $_ -and -not (Test-MesmaPasta $_ $Pasta) })

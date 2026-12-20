@@ -30,6 +30,7 @@ class Lexer:
         self.line    = 1
         self.col     = 1
         self._tokens: list[Token] = []
+        self._div_suspeita = 0     # linha de um `(7 // 2)`: o // comeu o parêntese
 
     # ── Utilitários de navegação ──────────────────────────────────────────────
 
@@ -74,7 +75,9 @@ class Lexer:
                     unidade = self._read_unit()
                     if unidade is not None:
                         self._tokens.append(unidade)
-        self._tokens.append(Token(TokenType.EOF, "", self.line, self.col))
+        fim = Token(TokenType.EOF, "", self.line, self.col)
+        fim.div_suspeita = self._div_suspeita
+        self._tokens.append(fim)
         return self._tokens
 
     def _scan(self) -> Token | None:
@@ -93,8 +96,13 @@ class Lexer:
 
         # Comentários // e /* */
         if ch == "/" and self._peek() == "/":
+            inicio = self.pos
             while self._cur() not in ("\n", "\0"):
                 self._advance()
+            texto = self.source[inicio:self.pos]
+            if (not self._div_suspeita and self._tokens and self._tokens[-1].line == line
+                    and texto.count(")") + texto.count("]") > texto.count("(") + texto.count("[")):
+                self._div_suspeita = line
             return None
 
         if ch == "/" and self._peek() == "*":
@@ -364,7 +372,8 @@ class Lexer:
                 return self._tok(TokenType.NEQ, "!=", line, col)
             raise LexerError(
                 f"Caractere '!' sozinho não é válido em Fuji. "
-                f"Você quis dizer '!=' (diferente)?",
+                f"Você quis dizer '!=' (diferente)?\n"
+                f"║  Dica: pra negar, use not: if not ligado {{ ... }}",
                 line, col
             )
 
@@ -426,6 +435,30 @@ class Lexer:
                 f"║  Dica: 2 N·m (torque) se escreve  2 N * 1 m",
                 line, col
             )
+        dica = {
+            "'": "A Fuji usa aspas duplas no texto, não aspas simples.\n"
+                 "║  Dica: print(\"oi\")",
+            "#": "Na Fuji, comentário começa com // e não com #.\n"
+                 "║  Dica: // isto é um comentário",
+            "&": "A Fuji não usa '&&': use and.\n"
+                 "║  Dica: if x > 3 and x < 10 { ... }",
+            "°": "O ° só vale na temperatura, depois de um número: 25 °C (ou 25 C).\n"
+                 "║  Dica: pra ângulo, use grau: 90 grau",
+            "$": "A Fuji não usa '$'.\n"
+                 "║  Dica: o nome vai sozinho (preco), e dentro do texto vai entre chaves: \"{preco}\"",
+            "√": "A Fuji não usa '√'.\n"
+                 "║  Dica: import fuji.math  e  fuji.math.sqrt(16)",
+            "÷": "A Fuji não usa '÷' pra dividir: use /.\n"
+                 "║  Dica: 10 / 2",
+            "≤": "Na Fuji, menor ou igual é <=", "≥": "Na Fuji, maior ou igual é >=",
+            "≠": "Na Fuji, diferente é !=",
+            "²": "Na unidade, o expoente vem colado como número normal: m/s2, m2.\n"
+                 "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 2)",
+            "³": "Na unidade, o expoente vem colado como número normal: m3.\n"
+                 "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 3)",
+        }.get(ch)
+        if dica:
+            raise LexerError(dica, line, col)
         raise LexerError(
             f"Caractere '{ch}' não reconhecido pela linguagem Fuji.\n"
             f"║  Dica: verifique se não é um caractere especial colado por engano.",

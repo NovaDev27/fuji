@@ -9,7 +9,48 @@ As versões de ensaio (`-rc`) estão na
 
 ## Não lançado
 
+**Novidades**
+
+- Instalador de dois cliques para Windows, sem Python, sem terminal e sem
+  administrador: Menu Iniciar, comando `fuji`, botão direito **Rodar na Fuji**
+  nos arquivos `.fj` e desinstalação em Configurações > Aplicativos. Ele testa a
+  versão nova antes de trocar a antiga.
+- Unidades de pressão (`Pa` `kPa` `MPa` `bar`) e elétricas (`V` `mV` `kV`, `A`
+  `mA`, `ohm` `kohm`, `Ah` `mAh`), mais `kN`, `MW`, `mg`, `mL` e `mm2`.
+  `12 V / 220 ohm` dá corrente e `5 V * 2 A` dá `10 W`.
+- `fuji.math.sqrt` e `fuji.math.pow` aceitam medida: a raiz de `392 m2/s2` é
+  `19.799 m/s`, e `pow(3 m, 2)` é `9 m2`.
+- `fuji.math`: `sum` (números ou medidas), `exp`, `log` e `log10`.
+- `fuji.unidades`: `arcsen`, `arccos`, `arctan` e `direcao(x, y)`, que devolvem
+  ângulo em graus.
+- Torque × rotação dá potência: `10 N * 0.5 m * 100 rpm` agora é `52.3599 W`
+  (dava `m2·kg·rad/s3`, que não virava W). Rotação × raio dá `m/s`.
+
+**⚠ Quebra código antigo**
+
+- No `catch e`, `e` é só a frase do erro. Antes vinha a caixa inteira, com
+  moldura. A caixa continua em `e.completo`.
+- Uma linha como `print "oi"` (sem parênteses) não mostrava nada e não
+  avisava. Agora é erro, como todo nome solto seguido de outra coisa e todo
+  valor que sobra no fim da linha.
+- Pressão sem nome aparecia como `50 kg/m·s2`; agora é `50 Pa`.
+
 **Consertos**
+
+- Quem vem de outra linguagem recebe a tradução: `def`, `elif`, `var`, `class`,
+  `switch`, `from ... import`, `+=`, `++`, `&&`, `||`, `#`, aspas simples,
+  `True`, `None`, `=>`, `f"..."`, `if x:`, `sin`, `sum`, `sqrt` e outras, além de
+  `se`, `enquanto`, `escreva` e `leia`.
+- `print(7 // 2)` dizia que faltava um `)`. Agora diz que `//` é comentário e
+  que a divisão inteira é `div`.
+- Módulo ou função que não existe sugere o nome parecido ou lista os que há.
+- `s[0] = "x"` num texto não fazia nada e não avisava. Agora é erro.
+- `break`, `continue` e `return` fora de lugar mostravam uma caixa vazia.
+- `for` num resultado `Err` mostrava o nome interno `FujiErr`.
+- Desinstalar pelo `install.ps1` com `FUJI_DESTINO` apagava a pasta escolhida
+  inteira, com o que mais houvesse nela. Agora só apaga a Fuji.
+- `fuji.math.max([])` e `min([])` davam ERRO INTERNO.
+- "casas decimalis" na dica de `{x:.2f}`.
 
 - `50 N/m` (constante de mola) dizia só que `m` não existe. Agora a mensagem
   mostra como escrever: `50 N / (1 m)`.

@@ -86,7 +86,7 @@ Saída esperada do último comando: `2 suites, 19 casos, 0 falhas`.
   O resultado vem no Sistema Internacional (use `.em(...)` para trocar).
   Se as unidades se cancelam (`m / m`), vira número comum.
 - Unidades: `mm cm m km`, `g kg t`, `ms s min h`, `Hz`, `m2 cm2 m3 L`,
-  `m/s km/h m/s2`, `N`, `J kJ Wh kWh`, `W kW cv`, `rad grau rad/s grau/s rpm`,
+  `m/s km/h m/s2`, `N kN`, `J kJ Wh kWh`, `W kW MW cv`, `Pa kPa MPa bar`, `V mV kV`, `A mA`, `ohm kohm`, `Ah mAh`, `rad grau rad/s grau/s rpm`,
   `K °C C °F F`.
   Lista completa: `fuji.unidades.lista()`.
 - Ângulo: `fuji.unidades.sen(a)`, `cos(a)` e `tan(a)` recebem um ângulo

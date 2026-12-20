@@ -86,17 +86,41 @@ Unidades que a Fuji conhece:
 
 | Grandeza | Unidades |
 |---|---|
-| comprimento, área, volume | `mm` `cm` `m` `km`, `cm2` `m2`, `L` `m3` |
-| massa | `g` `kg` `t` |
+| comprimento, área, volume | `mm` `cm` `m` `km`, `mm2` `cm2` `m2`, `mL` `L` `m3` |
+| massa | `mg` `g` `kg` `t` |
 | tempo, frequência | `ms` `s` `min` `h`, `Hz` |
 | velocidade, aceleração | `m/s` `km/h`, `m/s2` |
-| força, energia, potência | `N`, `J` `kJ` `Wh` `kWh`, `W` `kW` `cv` |
+| força, energia, potência | `N` `kN`, `J` `kJ` `Wh` `kWh`, `W` `kW` `MW` `cv` |
+| pressão | `Pa` `kPa` `MPa` `bar` |
+| elétrica (corrente, tensão, resistência, carga) | `A` `mA`, `V` `mV` `kV`, `ohm` `kohm`, `Ah` `mAh` |
 | ângulo, rotação | `rad` `grau`, `rad/s` `grau/s` `rpm` |
 | temperatura | `K`, `°C` `C`, `°F` `F` |
 
 A unidade vai colada ou com um espaço (`2 m/s`), mas sem espaço dentro dela:
 `2 m / s` é erro. Seno, cosseno e arco com ângulo ficam em `fuji.unidades`
 (veja Módulos).
+
+### Raiz, potência e elétrica
+
+```fuji
+import fuji.math
+import fuji.unidades
+
+let queda = fuji.math.sqrt(2 * (9.8 m/s2) * 20 m)      // velocidade depois de cair 20 m
+print(queda)                                           // → 19.799 m/s
+print(fuji.math.pow(3 m, 2))                           // → 9 m2
+print(10 N * 0.5 m * 100 rpm)                          // → 52.3599 W
+print((12 V / 220 ohm).em("mA"))                       // → 54.5455 mA
+print(fuji.math.sum([1 m, 2 m, 30 cm]))                // → 3.3 m
+print(fuji.unidades.direcao(3 m, 3 m))                 // → 45 grau
+```
+
+- A raiz só existe quando a unidade está ao quadrado (`m2`, `m2/s2`). Raiz de
+  `3 m` é erro, e costuma mostrar que faltou um termo na conta.
+- O radiano some quando a rotação vira outra grandeza: torque × rotação é
+  potência (W) e rotação × raio é velocidade (m/s).
+- `direcao(x, y)` é o ângulo de um ponto visto da origem, o que o robô usa para
+  saber para onde virar.
 
 ### Temperatura
 
@@ -344,7 +368,12 @@ try {
 } catch e {
     print("não era número")           // → não era número
 }
+
+try { print(1 / 0) } catch e { print("erro: {e}") }   // → erro: Divisão por zero não é permitida.
 ```
+
+`e` é a frase do erro, um texto comum. A caixa inteira, com a dica e a linha,
+fica em `e.completo`.
 
 Se der para escolher, prefira `Result`: quem chama vê que pode falhar.
 
@@ -381,9 +410,9 @@ print(limitado)                                          // → 100
 | `fuji.pinos` | Pinos do Raspberry Pi: LED, botão, PWM, servo em graus e motor por driver; `pinos.simulado()` treina no PC. [Trilha Robótica](../trilhas/robotica/README.md#do-simulador-pro-hardware-de-verdade) |
 | `fuji.serial` | Conversa com Arduino pelo USB (linha de texto, `Ok`/`Err` com tempo limite); `serial.simulado()` é um Arduino de mentira |
 | `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
-| `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo, `media` (de temperaturas também) e `lista()` das unidades. [Trilha Engenharia](../trilhas/engenharia/README.md) |
+| `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo, `arcsen`, `arccos`, `arctan` e `direcao(x, y)` que devolvem ângulo, `media` (de temperaturas também) e `lista()` das unidades. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.criptografia` | Hash, Merkle (raiz e prova), assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM, com chave ou com senha), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
-| `fuji.math` | `abs` `min` `max` `pow` `sqrt` `floor` `ceil` `round`, `PI` e `E` |
+| `fuji.math` | `abs` `min` `max` `sum` `pow` `sqrt` `exp` `log` `log10` `floor` `ceil` `round`, `PI` e `E`. Menos `exp`, `log` e `log10`, aceitam medida com unidade |
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`); `json.canonico` dá o JSON de forma única, pra tirar hash ou assinar |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
 

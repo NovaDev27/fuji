@@ -76,7 +76,7 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 | Trilha | Já tem | Próximo | Depois |
 |---|---|---|---|
 | Robótica | Robô 2D simulado, sensores, missões "ir ao alvo" e "seguir parede", animação; pinos do Raspberry Pi e Arduino pela serial, com modo simulado (testados sem placa) | Primeiro teste numa placa de verdade (Raspberry Pi e Arduino); ruído de sensor e escorregamento (opcional), encoder por roda, mais missões (labirinto, estacionar) | O mesmo controle rodando no robô simulado e no de verdade; sensores comuns prontos (ultrassom, encoder) |
-| Engenharia | Unidade na sintaxe (com ângulo e temperatura), conferida antes de rodar, PID, exemplo do piloto automático | Ler dado de sensor de verdade (CSV de data logger) já com unidade | Pressão, tensão e corrente elétrica como unidades |
+| Engenharia | Unidade na sintaxe (com ângulo, temperatura, pressão, tensão e corrente elétrica), conferida antes de rodar, PID, exemplo do piloto automático | Ler dado de sensor de verdade (CSV de data logger) já com unidade | Constante de mola e torque com nome próprio |
 | Criptografia | Hash, HMAC, PBKDF2, chave e token, Merkle, comando assinado com proteção contra replay, cifrar com AES-256-GCM, par de chaves (Ed25519) e atualização de firmware assinada | Guardar o último contador e a versão instalada em arquivo (sobreviver ao reinício) | Cofre de chaves; combinar chave pela rede (X25519) |
 
 Cada passo novo entra com testes e no CI, como o resto da linguagem.

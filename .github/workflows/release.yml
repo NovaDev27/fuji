@@ -71,6 +71,17 @@ jobs:
       - name: Testar o pacote
         run: python empacotar/testar_exe.py
 
+      # O instalador de dois cliques: leva o zip dentro e é montado com o
+      # compilador C# que já vem no Windows. O runner é descartável, então o
+      # segundo teste usa o PATH e o Menu Iniciar de verdade.
+      - name: Montar e testar o instalador de dois cliques (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          python empacotar/instalador.py
+          python empacotar/testar_instalador.py
+          python empacotar/testar_instalador.py --de-verdade
+
       - uses: actions/upload-artifact@v4
         with:
           name: fuji-${{ matrix.nome }}

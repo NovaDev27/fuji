@@ -4,8 +4,9 @@ Fase 2: converte lista de tokens em AST.
 """
 
 from typing import Any
-from .token import Token, TokenType
+from .token import Token, TokenType, KEYWORDS
 from . import ast as A
+from . import dicas
 
 
 class ParseError(Exception):
@@ -107,11 +108,95 @@ class Parser:
             if tok.type in (TokenType.IDENT, TokenType.UNIT) and tok.value in _UNIDADES:
                 dica += (f"\n║  Se '{tok.value}' era unidade: ela só cola num número escrito no código,"
                          f" como 2 {tok.value}. Pra uma variável x, use x * 1 {tok.value}.")
+            especial = self._dica_do_esperado(expected, tok)
+            if especial:
+                raise ParseError(especial, tok.line, tok.col)
             raise ParseError(
                 f"Esperava {exp_txt}, mas encontrei {_legivel(tok)}.\n" + dica,
                 tok.line, tok.col
             )
         return self._advance()
+
+    def _dica_do_esperado(self, esperado: str, tok: Token) -> str | None:
+        """Mensagem inteira pros tropeços de quem vem de outra linguagem."""
+        antes = self.tokens[self.pos - 1] if self.pos else tok
+        linha_da_divisao = getattr(self.tokens[-1], "div_suspeita", 0)
+        if esperado in (")", "]") and linha_da_divisao and linha_da_divisao <= tok.line:
+            return (f"O '//' da linha {linha_da_divisao} começa um comentário e apagou o resto dela, "
+                    f"com o '{esperado}' junto.\n"
+                    "║  Dica: divisão inteira na Fuji é div: 7 div 2 dá 3.")
+        if tok.type == TokenType.PIPE and self._peek().type == TokenType.PIPE:
+            return ("A Fuji não usa '||' pra \"ou\": use or.\n"
+                    "║  Dica: if x < 3 or x > 10 { ... }")
+        if (antes.type == TokenType.IDENT and antes.value in ("f", "r")
+                and tok.type in (TokenType.STRING, TokenType.INTERP)):
+            return (f"A Fuji não usa o '{antes.value}' antes das aspas.\n"
+                    "║  Dica: o texto comum já aceita valor entre chaves: \"valor: {x}\"")
+        if tok.type == TokenType.IDENT and tok.value == "em":
+            return ("Pra converter, a Fuji usa .em() com a unidade entre aspas.\n"
+                    "║  Dica: v.em(\"km/h\")")
+        if esperado == "{" and tok.type == TokenType.COLON:
+            return ("A Fuji não usa ':' pra abrir um bloco: use chaves { }.\n"
+                    "║  Dica: if x > 3 { print(x) }")
+        if esperado == "{" and tok.type == TokenType.DOTDOT:
+            return ("A Fuji não usa '..' no for: use range.\n"
+                    "║  Dica: for i in range(1, 4) { ... } passa por 1, 2 e 3 (o último fica de fora)")
+        if esperado == "]" and tok.type == TokenType.KEYWORD and tok.value == "for":
+            return ("A Fuji não monta lista com for dentro de [ ].\n"
+                    "║  Dica: use map: [1, 2, 3].map(|x| x * 2)")
+        if esperado == "->" and tok.type == TokenType.ASSIGN:
+            return ("No match, a seta é '->'.\n"
+                    "║  Dica: match x { 1 -> print(\"um\")  _ -> print(\"outro\") }  (um caso por linha)")
+        if esperado == "um nome" and antes.type == TokenType.KEYWORD:
+            if tok.type in (TokenType.INT, TokenType.FLOAT):
+                return (f"Nome não pode começar com número ('{tok.value}...').\n"
+                        "║  Dica: ponha o número no fim: x2")
+            if tok.type in (TokenType.KEYWORD, TokenType.BOOL, TokenType.NULL):
+                return (f"'{tok.value}' é uma palavra da própria Fuji e não pode ser nome.\n"
+                        f"║  Dica: escolha outro, ex.: {tok.value}_1")
+        if esperado == "=" and antes.type == TokenType.IDENT:
+            if tok.type == TokenType.MINUS:
+                return ("Nome não pode ter '-'.\n"
+                        f"║  Dica: use _ no lugar: let {antes.value}_{self._peek().value} = ...")
+            if tok.type in (TokenType.NEWLINE, TokenType.EOF):
+                return (f"Faltou o valor de '{antes.value}'.\n"
+                        f"║  Dica: toda variável nasce com um valor: let {antes.value} = 0")
+        return None
+
+    def _conferir_fim_do_comando(self, stmt) -> None:
+        """Sobrou coisa na mesma linha que não faz nada sozinha?
+
+        `print "oi"` virava dois comandos, `print` e `"oi"`, e o programa não
+        mostrava nada nem reclamava. Só acusa o que nunca serve pra nada: um
+        nome solto seguido de outra coisa, ou um valor solto depois do comando.
+        """
+        antes, tok = self.tokens[self.pos - 1], self._cur()
+        if antes.type == TokenType.NEWLINE or tok.type in (
+                TokenType.NEWLINE, TokenType.EOF, TokenType.RBRACE, TokenType.SEMICOLON):
+            return
+        solto = stmt.expr if isinstance(stmt, A.ExprStatement) else None
+        if isinstance(solto, A.Identifier):
+            if tok.type == TokenType.COLON:      # `else:` e parecidos caem no erro de sempre
+                return
+            dica = dicas.do_comando(solto.name)
+            if dica is None:
+                certo = solto.name.lower()
+                if certo != solto.name and certo in KEYWORDS:
+                    dica = (f"'{solto.name}' com maiúscula não existe: na Fuji é '{certo}'.",
+                            "Dica: todas as palavras da Fuji são minúsculas.")
+                else:
+                    dica = (f"Não entendi '{solto.name}' seguido de {_legivel(tok)}.",
+                            "Dica: se é uma conta, falta o operador (+, -, *, /). "
+                            f"Se é uma função, use parênteses: {solto.name}(...)")
+            raise ParseError("\n║  ".join(dica), solto.line, solto.col)
+        if tok.type == TokenType.PIPE and self._peek().type == TokenType.PIPE:
+            raise ParseError(self._dica_do_esperado("", tok), tok.line, tok.col)
+        if tok.type in (TokenType.STRING, TokenType.INTERP, TokenType.INT, TokenType.FLOAT,
+                        TokenType.BOOL, TokenType.NULL, TokenType.UNIT):
+            raise ParseError(
+                f"Sobrou {_legivel(tok)} no fim da linha, e sozinho ele não faz nada.\n"
+                "║  Dica: falta um operador (+, -, *, /) ou uma vírgula antes dele?",
+                tok.line, tok.col)
 
     def _kw(self, kw: str) -> bool:
         return self._check(TokenType.KEYWORD, kw)
@@ -132,6 +217,12 @@ class Parser:
     # ── Statements ───────────────────────────────────────────────────────────
 
     def _parse_statement(self) -> A.Statement:
+        stmt = self._parse_um_comando()
+        if stmt is not None:
+            self._conferir_fim_do_comando(stmt)
+        return stmt
+
+    def _parse_um_comando(self) -> A.Statement:
         self._skip_newlines()
         if self._check(TokenType.EOF):
             return None
@@ -730,6 +821,7 @@ class Parser:
             self._negativo = True
             return self._parse_postfix()
         if tok.type == TokenType.MINUS:
+            self._erro_se_mais_mais(tok)
             self._advance()
             return A.UnaryOp(op="-", operand=self._parse_unary(),
                               line=tok.line, col=tok.col)
@@ -742,6 +834,18 @@ class Parser:
             return A.AwaitExpression(expr=self._parse_unary(),
                                       line=tok.line, col=tok.col)
         return self._parse_postfix()
+
+    def _erro_se_mais_mais(self, tok: Token) -> None:
+        """x++ e x-- de C: o segundo sinal colado no primeiro, e nada depois."""
+        antes, depois = self.tokens[self.pos - 1] if self.pos else tok, self._peek()
+        if (antes.type == tok.type and antes.line == tok.line and antes.col + 1 == tok.col
+                and depois.type in (TokenType.NEWLINE, TokenType.EOF, TokenType.RBRACE,
+                                    TokenType.RPAREN, TokenType.SEMICOLON)):
+            s = tok.value
+            raise ParseError(
+                f"A Fuji não tem '{s}{s}'.\n"
+                f"║  Dica: escreva a conta inteira: x = x {s} 1",
+                antes.line, antes.col)
 
     def _parse_postfix(self) -> A.Expression:
         expr = self._parse_primary()
@@ -950,6 +1054,36 @@ class Parser:
                 "A Fuji não tem '**'. Pra potência use fuji.math.pow(base, expoente).\n"
                 "║  Exemplo: import fuji.math  e depois  fuji.math.pow(2, 3)  // 8",
                 tok.line, tok.col)
+        antes, depois = self.tokens[self.pos - 1] if self.pos else tok, self._peek()
+        colado = antes.line == tok.line and antes.col + len(str(antes.value)) == tok.col
+        if tok.type == TokenType.ASSIGN and colado and antes.type in (
+                TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH, TokenType.PERCENT):
+            raise ParseError(
+                f"A Fuji não tem '{antes.value}='.\n"
+                f"║  Dica: escreva a conta inteira: x = x {antes.value} 2",
+                antes.line, antes.col)
+        if tok.type == TokenType.PLUS:
+            self._erro_se_mais_mais(tok)
+        if tok.type == TokenType.GT and colado and antes.type == TokenType.ASSIGN:
+            raise ParseError(
+                "A Fuji não usa '=>'.\n"
+                "║  Dica: função curta é |x| x * 2. No match, a seta é '->'.",
+                antes.line, antes.col)
+        if tok.type == TokenType.KEYWORD and tok.value == "fn":
+            raise ParseError(
+                "Função sem nome, dentro de uma conta, se escreve com | |.\n"
+                "║  Dica: let dobro = |x| x * 2",
+                tok.line, tok.col)
+        if tok.type == TokenType.KEYWORD and tok.value in ("if", "match"):
+            raise ParseError(
+                f"Na Fuji, '{tok.value}' é um comando: não devolve valor pra guardar ou mostrar.\n"
+                f"║  Dica: crie a variável antes e mude dentro do {tok.value}:\n"
+                "║        let r = 0   e, na linha de baixo,   if x > 3 { r = 1 }",
+                tok.line, tok.col)
+        if tok.type == TokenType.KEYWORD:
+            dica = dicas.do_comando(tok.value)
+            if dica:
+                raise ParseError("\n║  ".join(dica), tok.line, tok.col)
         if tok.type == TokenType.SEMICOLON:
             # Quem vem de C, Java ou MATLAB tenta (achado da Aeri no teste da 1.0.2)
             raise ParseError(
@@ -957,7 +1091,6 @@ class Parser:
                 "║  Dica: apague o ';'. Se tinha outro comando depois dele, passe esse\n"
                 "║  comando para a linha de baixo.",
                 tok.line, tok.col)
-        antes, depois = self.tokens[self.pos - 1] if self.pos else tok, self._peek()
         if (tok.type == TokenType.COMMA and antes.type == TokenType.INT
                 and depois.type == TokenType.INT and depois.line == tok.line
                 and antes.col + len(antes.value) == tok.col and tok.col + 1 == depois.col):
@@ -989,8 +1122,8 @@ class Parser:
                 if formato:
                     nome, casas = formato
                     if casas is not None:
-                        dica = (f"pra {casas} casa{'s' if casas != 1 else ''} decimal"
-                                f"{'is' if casas != 1 else ''}, arredonde com fuji.math.round: "
+                        dica = (f"pra {casas} casa{'s' if casas != 1 else ''} "
+                                f"{'decimais' if casas != 1 else 'decimal'}, arredonde com fuji.math.round: "
                                 f"\"{{fuji.math.round({nome}, {casas})}}\"")
                     else:
                         dica = (f"escreva só o valor: \"{{{nome}}}\". Pra casas decimais, "

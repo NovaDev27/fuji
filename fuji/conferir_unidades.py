@@ -349,7 +349,7 @@ class _Conferidor:
                         "Dica: converta pra kelvin antes: t.em(\"K\").")
             if med_e and med_d:
                 sinal = 1 if op == "*" else -1
-                dim = tuple(a + sinal * b for a, b in zip(e.dim, d.dim))
+                dim = U._sem_rad(tuple(a + sinal * b for a, b in zip(e.dim, d.dim)))
                 if dim == U._SEM_DIMENSAO:
                     return _NUM
                 return _Med(dim, 0.0, U._SI_DA_DIMENSAO.get(dim, U._composta(dim)))

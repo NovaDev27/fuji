@@ -24,7 +24,8 @@ Regras:
     %          não existe para medidas (erro em português).
 
 Ângulo: "rad", "grau", "rad/s", "grau/s", "rpm". Funções sen, cos, tan
-recebem ângulo; arco(angulo, raio) dá o comprimento do arco.
+recebem ângulo; arcsen, arccos, arctan e direcao(x, y) devolvem ângulo em
+graus; arco(angulo, raio) dá o comprimento do arco.
 
 Temperatura: "K", "°C" (ou "C") e "°F" (ou "F"). Celsius e Fahrenheit têm
 deslocamento (0 °C não é "zero de calor"), então:
@@ -39,57 +40,77 @@ Internamente tudo é guardado no Sistema Internacional (m, kg, s, rad).
 
 import math as _math
 
-# Dimensão = expoentes de (comprimento, massa, tempo, ângulo, temperatura).
-# Ex.: m/s2 = (1, 0, -2, 0, 0)
+# Dimensão = expoentes de (comprimento, massa, tempo, ângulo, temperatura, corrente).
+# Ex.: m/s2 = (1, 0, -2, 0, 0, 0)
 _UNIDADES = {
     # comprimento
-    "mm": (0.001, (1, 0, 0, 0, 0)),
-    "cm": (0.01, (1, 0, 0, 0, 0)),
-    "m": (1.0, (1, 0, 0, 0, 0)),
-    "km": (1000.0, (1, 0, 0, 0, 0)),
+    "mm": (0.001, (1, 0, 0, 0, 0, 0)),
+    "cm": (0.01, (1, 0, 0, 0, 0, 0)),
+    "m": (1.0, (1, 0, 0, 0, 0, 0)),
+    "km": (1000.0, (1, 0, 0, 0, 0, 0)),
     # massa
-    "g": (0.001, (0, 1, 0, 0, 0)),
-    "kg": (1.0, (0, 1, 0, 0, 0)),
-    "t": (1000.0, (0, 1, 0, 0, 0)),
+    "mg": (0.000001, (0, 1, 0, 0, 0, 0)),
+    "g": (0.001, (0, 1, 0, 0, 0, 0)),
+    "kg": (1.0, (0, 1, 0, 0, 0, 0)),
+    "t": (1000.0, (0, 1, 0, 0, 0, 0)),
     # tempo
-    "ms": (0.001, (0, 0, 1, 0, 0)),
-    "s": (1.0, (0, 0, 1, 0, 0)),
-    "min": (60.0, (0, 0, 1, 0, 0)),
-    "h": (3600.0, (0, 0, 1, 0, 0)),
+    "ms": (0.001, (0, 0, 1, 0, 0, 0)),
+    "s": (1.0, (0, 0, 1, 0, 0, 0)),
+    "min": (60.0, (0, 0, 1, 0, 0, 0)),
+    "h": (3600.0, (0, 0, 1, 0, 0, 0)),
     # frequência
-    "Hz": (1.0, (0, 0, -1, 0, 0)),
+    "Hz": (1.0, (0, 0, -1, 0, 0, 0)),
     # área e volume
-    "m2": (1.0, (2, 0, 0, 0, 0)),
-    "cm2": (0.0001, (2, 0, 0, 0, 0)),
-    "m3": (1.0, (3, 0, 0, 0, 0)),
-    "L": (0.001, (3, 0, 0, 0, 0)),
+    "mm2": (0.000001, (2, 0, 0, 0, 0, 0)),
+    "m2": (1.0, (2, 0, 0, 0, 0, 0)),
+    "cm2": (0.0001, (2, 0, 0, 0, 0, 0)),
+    "m3": (1.0, (3, 0, 0, 0, 0, 0)),
+    "mL": (0.000001, (3, 0, 0, 0, 0, 0)),
+    "L": (0.001, (3, 0, 0, 0, 0, 0)),
     # velocidade e aceleração
-    "m/s": (1.0, (1, 0, -1, 0, 0)),
-    "km/h": (1 / 3.6, (1, 0, -1, 0, 0)),
-    "m/s2": (1.0, (1, 0, -2, 0, 0)),
+    "m/s": (1.0, (1, 0, -1, 0, 0, 0)),
+    "km/h": (1 / 3.6, (1, 0, -1, 0, 0, 0)),
+    "m/s2": (1.0, (1, 0, -2, 0, 0, 0)),
     # força, energia, potência
-    "N": (1.0, (1, 1, -2, 0, 0)),
-    "J": (1.0, (2, 1, -2, 0, 0)),
-    "kJ": (1000.0, (2, 1, -2, 0, 0)),
-    "Wh": (3600.0, (2, 1, -2, 0, 0)),
-    "kWh": (3_600_000.0, (2, 1, -2, 0, 0)),
-    "W": (1.0, (2, 1, -3, 0, 0)),
-    "kW": (1000.0, (2, 1, -3, 0, 0)),
-    "cv": (735.49875, (2, 1, -3, 0, 0)),
+    "N": (1.0, (1, 1, -2, 0, 0, 0)),
+    "kN": (1000.0, (1, 1, -2, 0, 0, 0)),
+    "J": (1.0, (2, 1, -2, 0, 0, 0)),
+    "kJ": (1000.0, (2, 1, -2, 0, 0, 0)),
+    "Wh": (3600.0, (2, 1, -2, 0, 0, 0)),
+    "kWh": (3_600_000.0, (2, 1, -2, 0, 0, 0)),
+    "W": (1.0, (2, 1, -3, 0, 0, 0)),
+    "kW": (1000.0, (2, 1, -3, 0, 0, 0)),
+    "MW": (1_000_000.0, (2, 1, -3, 0, 0, 0)),
+    "cv": (735.49875, (2, 1, -3, 0, 0, 0)),
+    # pressão
+    "Pa": (1.0, (-1, 1, -2, 0, 0, 0)),
+    "kPa": (1000.0, (-1, 1, -2, 0, 0, 0)),
+    "MPa": (1_000_000.0, (-1, 1, -2, 0, 0, 0)),
+    "bar": (100_000.0, (-1, 1, -2, 0, 0, 0)),
+    # elétrica
+    "A": (1.0, (0, 0, 0, 0, 0, 1)),
+    "mA": (0.001, (0, 0, 0, 0, 0, 1)),
+    "V": (1.0, (2, 1, -3, 0, 0, -1)),
+    "mV": (0.001, (2, 1, -3, 0, 0, -1)),
+    "kV": (1000.0, (2, 1, -3, 0, 0, -1)),
+    "ohm": (1.0, (2, 1, -3, 0, 0, -2)),
+    "kohm": (1000.0, (2, 1, -3, 0, 0, -2)),
+    "Ah": (3600.0, (0, 0, 1, 0, 0, 1)),
+    "mAh": (3.6, (0, 0, 1, 0, 0, 1)),
     # ângulo e rotação
-    "rad": (1.0, (0, 0, 0, 1, 0)),
-    "grau": (_math.pi / 180, (0, 0, 0, 1, 0)),
-    "rad/s": (1.0, (0, 0, -1, 1, 0)),
-    "grau/s": (_math.pi / 180, (0, 0, -1, 1, 0)),
-    "rpm": (2 * _math.pi / 60, (0, 0, -1, 1, 0)),
+    "rad": (1.0, (0, 0, 0, 1, 0, 0)),
+    "grau": (_math.pi / 180, (0, 0, 0, 1, 0, 0)),
+    "rad/s": (1.0, (0, 0, -1, 1, 0, 0)),
+    "grau/s": (_math.pi / 180, (0, 0, -1, 1, 0, 0)),
+    "rpm": (2 * _math.pi / 60, (0, 0, -1, 1, 0, 0)),
     # temperatura: K é a escala absoluta (0 K = zero de calor) e vale em
     # qualquer conta. °C e °F têm deslocamento (ver _DESLOCAMENTO); C e F são
     # o mesmo sem o °, pra quem não acha o ° no teclado.
-    "K": (1.0, (0, 0, 0, 0, 1)),
-    "°C": (1.0, (0, 0, 0, 0, 1)),
-    "C": (1.0, (0, 0, 0, 0, 1)),
-    "°F": (5 / 9, (0, 0, 0, 0, 1)),
-    "F": (5 / 9, (0, 0, 0, 0, 1)),
+    "K": (1.0, (0, 0, 0, 0, 1, 0)),
+    "°C": (1.0, (0, 0, 0, 0, 1, 0)),
+    "C": (1.0, (0, 0, 0, 0, 1, 0)),
+    "°F": (5 / 9, (0, 0, 0, 0, 1, 0)),
+    "F": (5 / 9, (0, 0, 0, 0, 1, 0)),
 }
 
 # Quanto somar (em K) depois de multiplicar pela escala: 0 °C = 273,15 K e
@@ -103,45 +124,70 @@ _DESLOCAMENTO = {
 
 # Unidade SI usada quando uma conta cria uma dimensão nova
 _SI_DA_DIMENSAO = {
-    (1, 0, 0, 0, 0): "m",
-    (0, 1, 0, 0, 0): "kg",
-    (0, 0, 1, 0, 0): "s",
-    (0, 0, -1, 0, 0): "Hz",
-    (2, 0, 0, 0, 0): "m2",
-    (3, 0, 0, 0, 0): "m3",
-    (1, 0, -1, 0, 0): "m/s",
-    (1, 0, -2, 0, 0): "m/s2",
-    (1, 1, -2, 0, 0): "N",
-    (2, 1, -2, 0, 0): "J",
-    (2, 1, -3, 0, 0): "W",
-    (0, 0, 0, 1, 0): "rad",
-    (0, 0, -1, 1, 0): "rad/s",
-    (0, 0, 0, 0, 1): "K",
+    (1, 0, 0, 0, 0, 0): "m",
+    (0, 1, 0, 0, 0, 0): "kg",
+    (0, 0, 1, 0, 0, 0): "s",
+    (0, 0, -1, 0, 0, 0): "Hz",
+    (2, 0, 0, 0, 0, 0): "m2",
+    (3, 0, 0, 0, 0, 0): "m3",
+    (1, 0, -1, 0, 0, 0): "m/s",
+    (1, 0, -2, 0, 0, 0): "m/s2",
+    (1, 1, -2, 0, 0, 0): "N",
+    (2, 1, -2, 0, 0, 0): "J",
+    (2, 1, -3, 0, 0, 0): "W",
+    (-1, 1, -2, 0, 0, 0): "Pa",
+    (0, 0, 0, 0, 0, 1): "A",
+    (2, 1, -3, 0, 0, -1): "V",
+    (2, 1, -3, 0, 0, -2): "ohm",
+    (0, 0, 0, 1, 0, 0): "rad",
+    (0, 0, -1, 1, 0, 0): "rad/s",
+    (0, 0, 0, 0, 1, 0): "K",
 }
 
 _NOME_DA_DIMENSAO = {
-    (1, 0, 0, 0, 0): "comprimento",
-    (0, 1, 0, 0, 0): "massa",
-    (0, 0, 1, 0, 0): "tempo",
-    (0, 0, -1, 0, 0): "frequência",
-    (2, 0, 0, 0, 0): "área",
-    (3, 0, 0, 0, 0): "volume",
-    (1, 0, -1, 0, 0): "velocidade",
-    (1, 0, -2, 0, 0): "aceleração",
-    (1, 1, -2, 0, 0): "força",
-    (2, 1, -2, 0, 0): "energia",
-    (2, 1, -3, 0, 0): "potência",
-    (0, 0, 0, 1, 0): "ângulo",
-    (0, 0, -1, 1, 0): "velocidade angular",
-    (0, 0, 0, 0, 1): "temperatura",
+    (1, 0, 0, 0, 0, 0): "comprimento",
+    (0, 1, 0, 0, 0, 0): "massa",
+    (0, 0, 1, 0, 0, 0): "tempo",
+    (0, 0, -1, 0, 0, 0): "frequência",
+    (2, 0, 0, 0, 0, 0): "área",
+    (3, 0, 0, 0, 0, 0): "volume",
+    (1, 0, -1, 0, 0, 0): "velocidade",
+    (1, 0, -2, 0, 0, 0): "aceleração",
+    (1, 1, -2, 0, 0, 0): "força",
+    (2, 1, -2, 0, 0, 0): "energia",
+    (2, 1, -3, 0, 0, 0): "potência",
+    (-1, 1, -2, 0, 0, 0): "pressão",
+    (0, 0, 0, 0, 0, 1): "corrente elétrica",
+    (2, 1, -3, 0, 0, -1): "tensão elétrica",
+    (2, 1, -3, 0, 0, -2): "resistência elétrica",
+    (0, 0, 1, 0, 0, 1): "carga elétrica",
+    (0, 0, 0, 1, 0, 0): "ângulo",
+    (0, 0, -1, 1, 0, 0): "velocidade angular",
+    (0, 0, 0, 0, 1, 0): "temperatura",
 }
 
-_SEM_DIMENSAO = (0, 0, 0, 0, 0)
-_TEMPO = (0, 0, 1, 0, 0)
-_ANGULO = (0, 0, 0, 1, 0)
-_COMPRIMENTO = (1, 0, 0, 0, 0)
-_VELOCIDADE = (1, 0, -1, 0, 0)
-_TEMPERATURA = (0, 0, 0, 0, 1)
+_SEM_DIMENSAO = (0, 0, 0, 0, 0, 0)
+_TEMPO = (0, 0, 1, 0, 0, 0)
+_ANGULO = (0, 0, 0, 1, 0, 0)
+_COMPRIMENTO = (1, 0, 0, 0, 0, 0)
+_VELOCIDADE = (1, 0, -1, 0, 0, 0)
+_TEMPERATURA = (0, 0, 0, 0, 1, 0)
+
+# O radiano é metro sobre metro: some quando a rotação vira outra grandeza.
+# Torque × rotação é potência (N·m × rad/s = W), rotação × raio é velocidade.
+_RAD_SOME_EM = {
+    (1, 0, 0, 0, 0, 0), (1, 0, -1, 0, 0, 0), (1, 0, -2, 0, 0, 0),
+    (1, 1, -2, 0, 0, 0), (2, 1, -2, 0, 0, 0), (2, 1, -3, 0, 0, 0),
+}
+
+
+def _sem_rad(dim):
+    """A dimensão sem o radiano, se sem ele ela é uma grandeza conhecida."""
+    if dim[3] and dim not in _SI_DA_DIMENSAO:
+        limpa = dim[:3] + (0,) + dim[4:]
+        if limpa in _RAD_SOME_EM:
+            return limpa
+    return dim
 
 
 def _piso_sem_ruido(q):
@@ -169,7 +215,7 @@ def _erro(*linhas):
 
 def _composta(dim):
     """Escreve uma dimensão sem nome conhecido, ex.: m2·kg/s3."""
-    simbolos = ("m", "kg", "s", "rad", "K")
+    simbolos = ("m", "kg", "s", "rad", "K", "A")
     cima, baixo = [], []
     for simb, exp in zip(simbolos, dim):
         if exp == 0:
@@ -199,7 +245,7 @@ def _combinar_dim(a, b, sinal):
     chave = (a, b, sinal)
     dim = _DIM_COMBINADA.get(chave)
     if dim is None:
-        dim = tuple(x + sinal * y for x, y in zip(a, b))
+        dim = _sem_rad(tuple(x + sinal * y for x, y in zip(a, b)))
         _DIM_COMBINADA[chave] = dim
     return dim
 
@@ -425,10 +471,52 @@ class Medida:
         self._nao_existe("O resto da divisão (%)",
                          "use m.valor_em(\"unidade\") % n se precisar do resto de um número.")
 
-    def __pow__(self, outra):
-        self._nao_existe("A potência", "multiplique a medida por ela mesma (v * v).")
+    def __pow__(self, expoente):
+        """medida ** 2, pelo fuji.math.pow: 3 m ao quadrado é 9 m2."""
+        if not _eh_numero(expoente) or not float(expoente).is_integer():
+            self._nao_existe(f"Potência com expoente {_formatar(expoente)}",
+                             "o expoente vai inteiro (2, 3, -1). Pra raiz quadrada, use fuji.math.sqrt.")
+        self._sem_deslocamento(self, "elevar")
+        n = int(expoente)
+        if n == 1:
+            return self
+        if n < 0 and self._si == 0:
+            raise _erro(f"Divisão por zero: {self} elevado a {n}.")
+        dim = _sem_rad(tuple(d * n for d in self._dim))
+        try:
+            si = self._si ** n
+        except OverflowError:
+            raise _erro(f"{self} elevado a {n} ficou grande demais pra Fuji calcular.") from None
+        if dim == _SEM_DIMENSAO:
+            return si
+        return Medida(si, dim, _unidade_si(dim), 1.0)
 
-    __rpow__ = __pow__
+    def __rpow__(self, base):
+        raise _erro(f"O expoente é um número sem unidade, mas veio {self}.",
+                    "Dica: divida pela unidade antes, ex.: pow(2, t / (1 s)).")
+
+    def raiz(self):
+        """Raiz quadrada, pelo fuji.math.sqrt: raiz de 400 m2/s2 é 20 m/s."""
+        self._sem_deslocamento(self, "tirar a raiz de")
+        if self._si < 0:
+            raise _erro(f"Não existe raiz quadrada de medida negativa ({self}).",
+                        "Dica: confira o sinal das contas que vieram antes.")
+        if any(d % 2 for d in self._dim):
+            raise _erro(f"A raiz quadrada de {self} não dá uma unidade que exista.",
+                        "Dica: a raiz pede unidade ao quadrado: raiz de m2 é m, de m2/s2 é m/s. "
+                        "Confira se não faltou multiplicar por alguma medida.")
+        dim = tuple(d // 2 for d in self._dim)
+        return Medida(_math.sqrt(self._si), dim, _unidade_si(dim), 1.0)
+
+    def __floor__(self):
+        return self._arredondar(_math.floor)
+
+    def __ceil__(self):
+        return self._arredondar(_math.ceil)
+
+    def _arredondar(self, f):
+        return Medida(f(self.valor) * self._escala + self._desloc, self._dim, self._unidade,
+                      self._escala, self._desloc)
 
     def __float__(self):
         self._nao_existe("Transformar em número com float()",
@@ -476,6 +564,10 @@ _NOMES_POR_EXTENSO = {
     "rad": "radiano", "grau": "grau", "rpm": "rotação por minuto",
     "K": "kelvin", "°C": "grau Celsius", "C": "grau Celsius",
     "°F": "grau Fahrenheit", "F": "grau Fahrenheit",
+    "mg": "miligrama", "mL": "mililitro", "kN": "quilonewton", "MW": "megawatt",
+    "Pa": "pascal", "kPa": "quilopascal", "MPa": "megapascal",
+    "A": "ampere", "mA": "miliampere", "V": "volt", "mV": "milivolt", "kV": "quilovolt",
+    "kohm": "quilo-ohm", "Ah": "ampere-hora", "mAh": "miliampere-hora",
 }
 
 
@@ -515,6 +607,62 @@ def cos(angulo):
 
 def tan(angulo):
     return _math.tan(_angulo_em_rad(angulo, "tan"))
+
+
+def _razao(x, funcao):
+    if isinstance(x, Medida):
+        raise _erro(
+            f"{funcao}() recebe um número sem unidade, mas veio {x}.",
+            "Dica: divida duas medidas do mesmo tipo, ex.: altura / hipotenusa.")
+    if not _eh_numero(x):
+        raise _erro(f"{funcao}() recebe um número, mas veio {_formatar(x)}.")
+    return x
+
+
+def _em_grau(rad):
+    escala, dim = _UNIDADES["grau"]
+    return Medida(rad, dim, "grau", escala)
+
+
+def _seno_ou_cosseno(x, funcao):
+    x = _razao(x, funcao)
+    if not -1 - 1e-12 <= x <= 1 + 1e-12:
+        raise _erro(
+            f"{funcao}() só existe entre -1 e 1, mas veio {_formatar(x)}.",
+            "Dica: num triângulo, é o cateto dividido pela hipotenusa, que é sempre o lado maior.")
+    return max(-1.0, min(1.0, x))
+
+
+def arcsen(x):
+    """O ângulo que tem esse seno, em graus."""
+    return _em_grau(_math.asin(_seno_ou_cosseno(x, "arcsen")))
+
+
+def arccos(x):
+    """O ângulo que tem esse cosseno, em graus."""
+    return _em_grau(_math.acos(_seno_ou_cosseno(x, "arccos")))
+
+
+def arctan(x):
+    """O ângulo que tem essa tangente, em graus."""
+    return _em_grau(_math.atan(_razao(x, "arctan")))
+
+
+def direcao(x, y):
+    """Ângulo do ponto (x, y) visto da origem, de -180 a 180 graus.
+
+    É o que o robô usa pra saber pra onde virar. Ao contrário de arctan(y / x),
+    acerta o quadrante e aceita x = 0.
+    """
+    if isinstance(x, Medida) and isinstance(y, Medida) and x._dim == y._dim:
+        x._sem_deslocamento(y, "usar em direcao()")
+        return _em_grau(_math.atan2(y._si, x._si))
+    if _eh_numero(x) and _eh_numero(y):
+        return _em_grau(_math.atan2(y, x))
+    raise _erro(
+        f"direcao(x, y) recebe dois números ou duas medidas do mesmo tipo, "
+        f"mas veio {_formatar(x)} e {_formatar(y)}.",
+        "Exemplo: fuji.unidades.direcao(3 m, 4 m)")
 
 
 def arco(angulo, raio):
@@ -564,6 +712,10 @@ MODULE = {
     "sen": sen,
     "cos": cos,
     "tan": tan,
+    "arcsen": arcsen,
+    "arccos": arccos,
+    "arctan": arctan,
+    "direcao": direcao,
     "arco": arco,
     "media": media,
     "lista": lista,
