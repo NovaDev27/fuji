@@ -309,15 +309,15 @@ trilhas sem tropeçar.
 Depois da 1.0, nesta ordem:
 
 1. ✅ **Windows com o Defender ligado** (17/12/2026): sem aviso nem bloqueio.
-2. **Placa simulada no GitHub** (workflow *Placa simulada*): o Raspberry Pi com
+2. ✅ **Placa simulada no GitHub** (workflow *Placa simulada*): o Raspberry Pi com
    o chip de GPIO simulado pelo Linux (gpio-sim) e o Arduino Uno rodando o
    sketch compilado num ATmega328P emulado (simavr). Prova o caminho do
    software até o chip; a parte elétrica só uma placa de verdade prova.
-3. **Motor mais rápido** que o de hoje (que roda em cima do Python), começando
-   por medir onde a lentidão aparece de verdade (simulação longa, com passo de
-   tempo pequeno).
-4. **Site da Fuji**: instalar, aprender e ver as trilhas sem passar pelo
-   GitHub.
+3. ✅ **Motor mais rápido** (1.0.4 e 1.0.5): listas não são mais copiadas a cada
+   chamada, e contas com unidade ficaram 1,5× mais rápidas. Outro salto, só se
+   um programa de verdade precisar.
+4. ✅ **[Site da Fuji](https://novadev27.github.io/fuji/)** (18/12/2026):
+   instalar, aprender e experimentar no navegador sem passar pelo GitHub.
 5. **Estudantes instalando do zero**, com o roteiro de teste, quando a Fuji
    estiver pronta para eles.
 

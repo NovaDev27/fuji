@@ -420,6 +420,12 @@ class Lexer:
                 "║        Pra potência de número: import fuji.math  e  fuji.math.pow(2, 3)",
                 line, col
             )
+        if ch in "\u00b7\u22c5\u00d7":
+            raise LexerError(
+                f"A Fuji não usa '{ch}' pra multiplicar: use *.\n"
+                f"║  Dica: 2 N·m (torque) se escreve  2 N * 1 m",
+                line, col
+            )
         raise LexerError(
             f"Caractere '{ch}' não reconhecido pela linguagem Fuji.\n"
             f"║  Dica: verifique se não é um caractere especial colado por engano.",

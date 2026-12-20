@@ -7,6 +7,19 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Não lançado
+
+**Consertos**
+
+- `50 N/m` (constante de mola) dizia só que `m` não existe. Agora a mensagem
+  mostra como escrever: `50 N / (1 m)`.
+- `2 N·m` e `2 × 3` davam "caractere não reconhecido". Agora a mensagem diz
+  para usar `*`.
+
+**Documentação**
+
+- Roadmap do README em dia: placa simulada, motor mais rápido e site prontos.
+
 ## 1.1.1 (20/12/2026)
 
 **Novidades**

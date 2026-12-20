@@ -84,3 +84,29 @@ def test_erro_de_execucao_mostra_a_linha(src, linha):
 def test_caixa_fecha_com_borda_do_mesmo_tamanho():
     m = erro("print(naoExiste)")
     assert m.rstrip().splitlines()[-1] == "╚" + "═" * 43
+
+
+def test_newton_por_metro_mostra_como_escrever():
+    m = erro("let k = 50 N/m")
+    assert "'m' não existe aqui" in m and "50 N / (1 m)" in m and "let m =" in m
+
+
+def test_newton_por_metro_do_jeito_da_dica_roda():
+    out = io.StringIO()
+    prog = Parser(Lexer("let k = 50 N / (1 m)\nprint(k * 10 cm)\nprint(2 N * 1 m)").tokenize()).parse()
+    Interpreter(output=FujiOutput(file=out)).run(prog)
+    assert out.getvalue().splitlines() == ["5 N", "2 J"]
+
+
+def test_forca_dividida_pela_variavel_m_continua_conta():
+    # Por isso N/m não virou unidade: com m = 2 kg, 10 N/m é aceleração.
+    out = io.StringIO()
+    prog = Parser(Lexer("let m = 2 kg\nprint(10 N/m)").tokenize()).parse()
+    Interpreter(output=FujiOutput(file=out)).run(prog)
+    assert out.getvalue().strip() == "5 m/s2"
+
+
+@pytest.mark.parametrize("src", ["let t = 2 N·m", "let t = 2 N⋅m", "print(2 × 3)"])
+def test_sinal_de_vezes_diz_para_usar_asterisco(src):
+    m = erro(src)
+    assert "use *" in m and "2 N * 1 m" in m

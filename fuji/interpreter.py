@@ -229,6 +229,7 @@ def _erro_fuji(titulo: str, *linhas: str) -> RuntimeError:
 def _erro_nome_indefinido(name: str, env: "Environment", chamada: bool = False) -> RuntimeError:
     # Quem está começando erra o nome (Print, velocidde) ou esquece as aspas
     # do texto (print(Ola)). A dica tenta adivinhar qual dos dois foi.
+    from .stdlib.unidades import _UNIDADES
     nomes: set[str] = set()
     e = env
     while e is not None:
@@ -244,6 +245,10 @@ def _erro_nome_indefinido(name: str, env: "Environment", chamada: bool = False) 
         elif chamada:
             dica = (f"Dica: se a função é sua, crie antes com  fn {name}(...) {{ ... }}",
                     "      Se vem de uma biblioteca, confira o import no começo do arquivo.")
+        elif name in _UNIDADES:
+            # 50 N/m (constante de mola): o N cola no 50, e o m sobra sozinho.
+            dica = (f"Dica: se é a unidade {name}, ela só vem depois de um número:  50 N / (1 {name})",
+                    f"      Se é uma variável, crie antes com  let {name} = ...")
         else:
             dica = (f'Dica: se é texto, ponha entre aspas: "{name}".',
                     f"      Se é uma variável, crie antes com  let {name} = ...")
