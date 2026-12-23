@@ -231,6 +231,26 @@ def test_uma_rota_por_vez(aberto):
     assert conta["n"] == 60
 
 
+def test_muita_gente_chegando_junta_espera_na_fila():
+    """A fila padrão do Python é de 5: com o servidor ocupado, o sistema derrubava o sexto cliente."""
+    app = nuvem.servidor("fila")
+    app.rota("GET", "/", lambda p: "ok")
+    http_ = nuvem._fazer_http(app, "127.0.0.1", 0)
+    fila = []
+    try:
+        for _ in range(60):                       # ninguém atendendo ainda
+            fila.append(socket.create_connection(http_.server_address, timeout=1))
+        for s in fila:
+            s.sendall(b"GET / HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+        threading.Thread(target=http_.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+        assert [s.recv(12) for s in fila] == [b"HTTP/1.1 200"] * 60
+        http_.shutdown()
+    finally:
+        for s in fila:
+            s.close()
+        http_.server_close()
+
+
 def test_recursao_sem_fim_na_rota_nao_derruba_o_servico():
     """Roda num processo separado: se a pilha estourar de verdade, só ele cai."""
     codigo = r'''

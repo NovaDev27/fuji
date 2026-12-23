@@ -54,6 +54,7 @@ METODOS = ("GET", "POST", "PUT", "PATCH", "DELETE")
 MAX_CORPO = 1_000_000          # bytes
 MAX_RESPOSTA = 10_000_000      # bytes que buscar/enviar aceitam ler
 MAX_CONEXOES = 64
+FILA = 128                     # quem chegou e ainda não foi atendido (o padrão do Python, 5, derruba gente)
 ESPERA_CONEXAO = 15            # segundos sem mandar nada
 ESPERA_CLIENTE = 30
 PORTA_PADRAO = 8080
@@ -461,6 +462,7 @@ def _fazer_http(app, endereco, porta):
     class Http(ThreadingHTTPServer):
         daemon_threads = False         # ao parar, espera acabar o que está atendendo
         block_on_close = True
+        request_queue_size = FILA
         # No Windows, SO_REUSEADDR deixaria dois programas na mesma porta.
         allow_reuse_address = _sys.platform != "win32"
 
