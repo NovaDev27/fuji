@@ -9,6 +9,8 @@ import operator
 import types
 import re
 import sys
+from collections.abc import Mapping
+from pathlib import Path
 from . import dicas as _dicas
 from .ast import *
 from .bridges.python_bridge import (
@@ -120,7 +122,7 @@ class FujiInstance:
 class FujiModule:
     def __init__(self, name: str, members: dict | None = None, py_module=None):
         self.name      = name
-        self.members   = members or {}
+        self.members   = {} if members is None else members
         self.py_module = py_module
     def __repr__(self): return f"<module {self.name}>"
 
@@ -294,9 +296,40 @@ def _com_linha(e: RuntimeError) -> RuntimeError:
     partes = msg.rstrip().rsplit("\n", 1)
     if not linha or "Linha " in msg or len(partes) < 2 or not partes[1].startswith("╚"):
         return e
-    novo = RuntimeError(f"{partes[0]}\n║  Linha {linha}\n╚═══════════════════════════════════════════")
+    onde = f"Linha {linha}"
+    if getattr(linha, "arquivo", None):
+        onde += f" de {linha.arquivo}"
+    novo = RuntimeError(f"{partes[0]}\n║  {onde}\n╚═══════════════════════════════════════════")
     novo.linha_fuji = linha
     return novo
+
+
+class _LinhaDe(int):
+    """Número de linha que sabe de qual arquivo importado ela é."""
+
+    def __new__(cls, linha, arquivo):
+        novo = super().__new__(cls, linha)
+        novo.arquivo = arquivo
+        return novo
+
+
+class _MembrosDoArquivo(Mapping):
+    """O que um arquivo .fj importado oferece, sempre com o valor de agora."""
+
+    def __init__(self, env, embutidos):
+        self._env, self._embutidos = env, embutidos
+
+    def __getitem__(self, nome):
+        valor = self._env._vars[nome]
+        if self._embutidos.get(nome) is valor:      # print, len...: não são do arquivo
+            raise KeyError(nome)
+        return valor[0]
+
+    def __iter__(self):
+        return (n for n, v in self._env._vars.items() if self._embutidos.get(n) is not v)
+
+    def __len__(self):
+        return sum(1 for _ in self)
 
 
 # ── Sinais de controle ────────────────────────────────────────────────────────
@@ -426,13 +459,15 @@ _LIMITE_RECURSAO = 50_000          # ~5 mil chamadas Fuji aninhadas
 
 
 class Interpreter:
-    def __init__(self, output: FujiOutput | None = None, check_types: bool = False):
+    def __init__(self, output: FujiOutput | None = None, check_types: bool = False, pasta=None):
         if sys.getrecursionlimit() < _LIMITE_RECURSAO:
             sys.setrecursionlimit(_LIMITE_RECURSAO)
         self.globals = Environment()
         self._output = output or FujiOutput()
         self._setup_builtins()
-        self._nomes_embutidos = set(self.globals._vars)
+        self._embutidos = dict(self.globals._vars)
+        self._pastas = [Path(pasta) if pasta is not None else Path.cwd()]   # a do arquivo que está rodando
+        self._arquivos: dict = {}                   # caminho → módulo (null enquanto carrega)
         self.test_results: list[bool] = []
         self._ex = _tabela_de_despacho(self, "_exec_")
         self._ev = _tabela_de_despacho(self, "_eval_")
@@ -748,6 +783,9 @@ class Interpreter:
 
     def _exec_ImportStatement(self, node: ImportStatement, env: Environment):
         path = node.path
+        if isinstance(path, str):
+            env.set(node.alias, self._importar_arquivo(path))
+            return
 
         # ── stdlib nativa (fuji.xxx) ────────────────────────────────────────
         if len(path) >= 2 and path[0] == "fuji":
@@ -799,6 +837,55 @@ class Interpreter:
                 except RuntimeError:
                     pass
             env.set(top_name, tree)
+
+    def _importar_arquivo(self, nome: str) -> FujiModule:
+        """import "motor.fj" as motor: roda o arquivo uma vez, sem os testes dele.
+
+        O caminho conta a partir da pasta de quem importa."""
+        from .conferir_unidades import conferir as _conferir_unidades
+        from .fonte import ler_fonte
+        from .lexer import Lexer, LexerError
+        from .parser import ParseError, Parser
+        if not nome.endswith(".fj"):
+            raise _erro_fuji("Import", f'"{nome}" não é um arquivo .fj.',
+                             "Módulo da Fuji ou do Python vai sem aspas: import fuji.math")
+        caminho = (self._pastas[-1] / nome).resolve()
+        if caminho in self._arquivos:
+            if self._arquivos[caminho] is None:
+                raise _erro_fuji("Import", f'"{nome}" já está sendo importado: um arquivo importa o outro em círculo.',
+                                 "Dica: ponha o que os dois usam num terceiro arquivo.")
+            return self._arquivos[caminho]
+        try:
+            fonte = ler_fonte(caminho)
+        except OSError:
+            raise _erro_fuji("Import", f'Não achei o arquivo "{nome}".', f"Procurei em: {caminho.parent}") from None
+        try:
+            tokens = Lexer(fonte).tokenize()
+            for t in tokens:
+                t.line = _LinhaDe(t.line, nome)
+            programa = Parser(tokens).parse()
+        except (LexerError, ParseError) as e:
+            linhas = [l.strip("║ ") for l in str(e).splitlines() if l.startswith("║")]
+            raise _erro_fuji("Import", f'O arquivo "{nome}" tem um erro:', *linhas) from None
+        problema = _conferir_unidades(programa)
+        if problema is not None:
+            raise _erro_fuji("Unidades", *problema.linhas, f"Linha {problema.linha} de {nome}")
+        env = Environment()
+        env._vars.update(self._embutidos)
+        self._arquivos[caminho] = None
+        self._pastas.append(caminho.parent)
+        try:
+            for stmt in programa.body:
+                if not isinstance(stmt, TestBlock):
+                    self._exec(stmt, env)
+        except BaseException:
+            del self._arquivos[caminho]
+            raise
+        finally:
+            self._pastas.pop()
+        modulo = FujiModule(caminho.stem, _MembrosDoArquivo(env, self._embutidos))
+        self._arquivos[caminho] = modulo
+        return modulo
 
     def _exec_TestBlock(self, node: TestBlock, env: Environment):
         self._output.write(f"  teste '{node.name}' ... ")
@@ -894,7 +981,7 @@ class Interpreter:
     def _eh_variavel_do_usuario(self, nome, env) -> bool:
         while env is not None:
             if nome in env._vars:
-                return env is not self.globals or nome not in self._nomes_embutidos
+                return env._vars[nome] is not self._embutidos.get(nome)
             env = env.parent
         return False
     def _eval_StringLiteral(self, n: StringLiteral, env): return n.value

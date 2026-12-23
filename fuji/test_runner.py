@@ -77,7 +77,7 @@ def run_tests(directory: str | Path | None = None) -> bool:
         print(f"\n--- {path.name} {'-' * (35 - len(path.name))}")
 
         out = io.StringIO()
-        interp = Interpreter(output=FujiOutput(file=out))
+        interp = Interpreter(output=FujiOutput(file=out), pasta=path.parent)
         try:
             interp.run(program)
         except Exception as e:

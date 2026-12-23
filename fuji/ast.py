@@ -110,7 +110,7 @@ class TestBlock:
 
 @dataclass
 class ImportStatement:
-    path:  list
+    path:  Any              # ["fuji", "math"], ou o texto "arquivo.fj"
     alias: Any  = None
     line:  int  = field(default=0, repr=False)
     col:   int  = field(default=0, repr=False)

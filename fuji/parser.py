@@ -611,6 +611,8 @@ class Parser:
 
     def _parse_import(self) -> A.ImportStatement:
         tok  = self._expect_kw("import")
+        if self._check(TokenType.STRING):
+            return self._parse_import_arquivo(tok)
         path = [self._expect(TokenType.IDENT).value]
         while self._check(TokenType.DOT):
             self._advance()
@@ -622,6 +624,16 @@ class Parser:
             self._advance()
             alias = self._expect(TokenType.IDENT).value
         return A.ImportStatement(path=path, alias=alias, line=tok.line, col=tok.col)
+
+    def _parse_import_arquivo(self, tok) -> A.ImportStatement:
+        """import "pecas/motor.fj" as motor"""
+        arquivo = self._advance().value
+        if not self._kw("as"):
+            raise ParseError("Falta dar um nome para o arquivo importado.\n"
+                             f'║  Exemplo: import "{arquivo}" as pecas', tok.line, tok.col)
+        self._advance()
+        alias = self._expect(TokenType.IDENT).value
+        return A.ImportStatement(path=arquivo, alias=alias, line=tok.line, col=tok.col)
 
     def _parse_test(self) -> A.TestBlock:
         tok  = self._expect_kw("test")

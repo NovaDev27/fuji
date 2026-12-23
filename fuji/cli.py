@@ -124,7 +124,7 @@ def run_source(source: str, show_tokens: bool = False,
         return True
 
     try:
-        interp = Interpreter(check_types=check_types)
+        interp = Interpreter(check_types=check_types, pasta=None if filename == "<repl>" else Path(filename).parent)
         interp.run(program)
     except RuntimeError as e:
         print(e)

@@ -414,7 +414,8 @@ print(limitado)                                          // → 100
 | `fuji.criptografia` | Hash, Merkle (raiz e prova), assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM, com chave ou com senha), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
 | `fuji.math` | `abs` `min` `max` `sum` `pow` `sqrt` `exp` `log` `log10` `floor` `ceil` `round`, `PI` e `E`. Menos `exp`, `log` e `log10`, aceitam medida com unidade |
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`); `json.canonico` dá o JSON de forma única, pra tirar hash ou assinar |
-| `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, servidor web e banco SQLite |
+| `fuji.nuvem` | Serviço na rede (HTTP + JSON) e a conversa com ele: rotas, chave, tarefa que se repete. [Exemplo](#um-serviço-na-nuvem) |
+| `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Data e hora, log, pedidos HTTP (`get`, `post`) e banco SQLite |
 
 Esconder um texto e assinar com par de chaves:
 
@@ -431,6 +432,60 @@ let sig = cripto.assinar_com_privada("firmware v2", par.privada)
 print(cripto.conferir_com_publica("firmware v2", sig, par.publica))   // → true
 print(cripto.conferir_com_publica("firmware v3", sig, par.publica))   // → false
 ```
+
+### Mais de um arquivo
+
+Um programa pode usar outro arquivo `.fj`. O caminho conta a partir da pasta de
+quem importa, e o `as` é obrigatório:
+
+```text
+import "motor.fj" as motor
+import "pecas/roda.fj" as roda
+
+print(motor.velocidade(roda.RAIO))
+```
+
+O arquivo roda uma vez só, sem os blocos `test` dele, e não enxerga as
+variáveis de quem importa. Erro lá dentro mostra a linha e o nome do arquivo.
+
+## Um serviço na nuvem
+
+`fuji.nuvem` faz um programa Fuji atender pedidos pela rede. O que a função da
+rota devolve vira a resposta:
+
+```fuji
+import fuji.nuvem as nuvem
+
+let app = nuvem.servidor("estufa")
+let leituras = {}
+
+fn guardar(pedido) {
+    let corpo = pedido.json()?                  // corpo torto vira erro 400 sozinho
+    leituras[pedido.parametros["sensor"]] = corpo["graus"]
+    return Ok({"guardadas": len(leituras)})
+}
+app.rota("POST", "/sensores/:sensor", guardar)
+
+let r = app.simular("POST", "/sensores/norte", {"graus": 24.5})   // testa sem rede
+print(r.status, r.corpo)                        // → 200 {"guardadas": 1}
+print(app.simular("GET", "/nada").status)       // → 404
+```
+
+Depois de montar as rotas, `app.abrir()` atende até o Ctrl+C. Quem fala com ele
+usa `nuvem.buscar(url)` e `nuvem.enviar(url, valor)`, que dão `Ok` ou `Err`.
+
+| O quê | Como |
+|---|---|
+| A função devolve | dicionário, lista, número → JSON; texto → texto; `null` → 204; `Err(motivo)` → 400; `nuvem.resposta(404, valor)` → o que você escolher; `nuvem.html(texto)` → página |
+| O pedido traz | `metodo`, `caminho`, `parametros`, `consulta`, `cabecalhos`, `corpo` e `json()` |
+| Porta | A variável `PORT`, que os serviços de nuvem definem; sem ela, 8080 e **só este computador** alcança |
+| Chave | `app.exigir_chave("MINHA_CHAVE")` lê a chave da variável de ambiente e recusa quem não mandar; `nuvem.enviar(url, valor, chave)` manda |
+| Tarefa que se repete | `app.a_cada(5 s, funcao)`, enquanto o serviço está aberto |
+| Está vivo? | `GET /saude` responde `{"ok": true}` sem pedir chave |
+
+Limites: as rotas rodam uma de cada vez (conta certa, mas não é para milhares de
+pedidos por segundo); o HTTPS é feito pelo serviço de nuvem, na frente; e a
+memória some quando o serviço reinicia, então guarde o que importa com `fuji.db`.
 
 ## Um robô em 21 linhas
 

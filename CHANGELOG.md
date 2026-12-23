@@ -7,6 +7,19 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Próxima versão
+
+**Novidades**
+
+- `fuji.nuvem`: um programa Fuji atende pedidos pela rede, sem instalar nada.
+  Tem rotas, JSON, chave de acesso, tarefa que se repete, limite de tamanho, log sem
+  dado sensível e `simular` para testar sem rede.
+- `import "motor.fj" as motor`: um programa em mais de um arquivo.
+
+**Conserta**
+
+- A referência dizia que `fuji.http` era servidor web. Ele só faz pedidos.
+
 ## 1.2.0 (20/12/2026)
 
 **Novidades**
