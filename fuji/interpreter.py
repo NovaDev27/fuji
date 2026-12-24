@@ -1155,8 +1155,13 @@ class Interpreter:
                 raise self._erro_de_operador(op, l, r, e)
         if op == "div":
             return self._divisao_inteira(l, r)
-        if op == "==": return self._fuji_eq(l, r)
-        if op == "!=": return not self._fuji_eq(l, r)
+        if op == "==" or op == "!=":
+            try:
+                return self._igual_ou_diferente(op, l, r)
+            except RuntimeError:
+                raise
+            except Exception as e:
+                raise self._erro_de_operador(op, l, r, e)
         if op == "<":
             try:
                 return l < r
@@ -1362,6 +1367,13 @@ class Interpreter:
             return _erro_fuji("Conta", f"O resultado de {nome}() ficou grande demais pra caber num número.")
         if isinstance(e, ZeroDivisionError):
             return _erro_fuji("Conta", f"{nome}() acabou dividindo por zero.")
+        modulo = getattr(callee, "__module__", None) or type(dono).__module__
+        if isinstance(modulo, str) and modulo.split(".")[0] not in ("fuji", "builtins"):
+            detalhe = [l.strip() for l in str(e).strip().split("\n")[:3]]
+            return _erro_fuji("Biblioteca Python",
+                              f"{nome}() da biblioteca {modulo.split('.')[0]} parou com erro:",
+                              f"{type(e).__name__}: {detalhe[0]}", *detalhe[1:],
+                              "Dica: confira o que você passou pra ela. Pra tratar o erro, use try { ... } catch e { ... }")
         return self._internal_error(e)
 
     def _call_fuji_fn(self, fn: FujiFunction, args: list, kwargs: dict | None = None) -> object:
@@ -1804,8 +1816,7 @@ class Interpreter:
     def _eval_AwaitExpression(self, n: AwaitExpression, env: Environment):
         val = self._eval(n.expr, env)
         if inspect.isawaitable(val):
-            import asyncio
-            return asyncio.run(val)
+            return _esperar(val)
         return val
 
     def _eval_ResultPropagate(self, n: ResultPropagate, env: Environment):
@@ -1912,6 +1923,19 @@ class Interpreter:
             return float(v) != 0.0
         return True
 
+    def _igual_ou_diferente(self, op, a, b):
+        """O == e o != do programa. Entre valores da Fuji dá true ou false; coluna do
+        pandas, array do numpy e campo de banco respondem do jeito deles (item por item)."""
+        if not isinstance(a, FujiNull) and not isinstance(b, FujiNull):
+            r = a == b
+            if isinstance(r, bool):
+                if isinstance(a, bool) != isinstance(b, bool):
+                    r = False                                    # 1 == true é false
+                return r if op == "==" else not r
+            if getattr(r, "shape", None) != ():                  # () = um valor só, do numpy
+                return r if op == "==" else a != b
+        return self._fuji_eq(a, b) == (op == "==")
+
     def _fuji_eq(self, a, b) -> bool:
         if isinstance(a, bool) != isinstance(b, bool): return False   # 1 == true é false
         if isinstance(a, FujiNull) and isinstance(b, FujiNull): return True
@@ -1926,6 +1950,31 @@ class Interpreter:
             f"║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues\n"
             f"╚═══════════════════════════════════════════"
         )
+
+
+def _esperar(tarefa):
+    """O await: espera a tarefa acabar. Cada await abre o próprio laço do asyncio, e o
+    asyncio não deixa abrir um dentro do outro (await dentro de async fn): o de fora
+    fica guardado enquanto o de dentro roda."""
+    import asyncio
+    if asyncio.isfuture(tarefa):                     # asyncio.gather, create_task
+        tarefa.cancel()
+        raise _erro_fuji("Runtime", "O await da Fuji espera uma tarefa de cada vez: gather e create_task não funcionam.",
+                         "Dica: espere uma por uma (await a() e depois await b()) ou use py.threading.")
+    if sys.platform == "emscripten":                 # no navegador o Python não pode parar pra esperar
+        try:
+            tarefa.send(None)                        # async fn da Fuji acaba no primeiro passo
+        except StopIteration as fim:
+            return fim.value
+        tarefa.close()
+        raise _erro_fuji("Navegador", "Esperar uma biblioteca com await ainda não funciona no navegador.",
+                         "Dica: rode na Fuji instalada no seu computador.")
+    de_fora = asyncio._get_running_loop()
+    asyncio._set_running_loop(None)
+    try:
+        return asyncio.run(tarefa)
+    finally:
+        asyncio._set_running_loop(de_fora)
 
 
 def _copiar(v, feitas=None):

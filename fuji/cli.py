@@ -21,6 +21,7 @@ for _fluxo in (sys.stdout, sys.stderr):
     if hasattr(_fluxo, "reconfigure"):
         _fluxo.reconfigure(encoding="utf-8", errors="replace")
 
+from fuji.ast          import FnDeclaration, Identifier
 from fuji.lexer        import Lexer, LexerError
 from fuji.parser       import Parser, ParseError
 from fuji.interpreter  import Interpreter
@@ -96,6 +97,33 @@ def run_file(path: str, show_tokens: bool = False, show_ast: bool = False, check
     return run_source(source, show_tokens, show_ast, check_types=check_types, filename=path)
 
 
+def _usa_o_nome(no, nome: str) -> bool:
+    """O nome aparece em algum lugar deste pedaço do programa?"""
+    if isinstance(no, (list, tuple)):
+        return any(_usa_o_nome(x, nome) for x in no)
+    if isinstance(no, Identifier) and no.name == nome:
+        return True
+    return hasattr(no, "__dataclass_fields__") and _usa_o_nome(list(vars(no).values()), nome)
+
+
+def _avisar_main_esquecida(program) -> None:
+    """`fn main()` que ninguém chama: o programa termina calado, e quem vem de
+    outra linguagem acha que a Fuji quebrou. Vai pro stderr: não é saída do programa."""
+    principal = next((d for d in program.body if isinstance(d, FnDeclaration) and d.name == "main"), None)
+    if principal is None or principal.decorators:
+        return
+    if _usa_o_nome([s for s in program.body if s is not principal], "main"):
+        return
+    chamada = f"main({', '.join(p.name for p in principal.params)})"
+    if principal.is_async:
+        chamada = "await " + chamada
+    print(f"\n╔══ AVISO FUJI ═══════════════════════════════\n"
+          f"║  A função main foi criada, mas ninguém chamou: nada dela rodou.\n"
+          f"║  Dica: na Fuji ela não roda sozinha. Escreva na última linha:  {chamada}\n"
+          f"║  Linha {principal.line}\n"
+          f"╚═══════════════════════════════════════════", file=sys.stderr)
+
+
 def run_source(source: str, show_tokens: bool = False,
                show_ast: bool = False, check_types: bool = False, filename: str = "<repl>"):
     try:
@@ -126,6 +154,8 @@ def run_source(source: str, show_tokens: bool = False,
     try:
         interp = Interpreter(check_types=check_types, pasta=None if filename == "<repl>" else Path(filename).parent)
         interp.run(program)
+        sys.stdout.flush()
+        _avisar_main_esquecida(program)
     except RuntimeError as e:
         print(e)
         return False

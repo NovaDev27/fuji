@@ -283,9 +283,7 @@ fallback genérico com `hasattr`/`getattr`
 
 | Funcionalidade | Por quê | Impacto |
 |----------------|---------|---------|
-| ❌ **Gerenciadores de contexto** (`with ...`) | Fuji não tem sintaxe `with` | Impede uso de `with app.app_context():`, `with db.session():` |
-| ✅ **Herança de classes Python** (`type X extends py.Y.Z`) | `type X extends py_path { let ... fn ... }` | Implementado jun/2026 — gera classe Python com `type(name, (base,), {...})` |
-| ❌ **Async/await** (`async def`, `await`) | Fuji tem tokens `async`/`await` mas não implementa execução assíncrona | Impede rotas FastAPI `async def` e `await` |
+| ❌ **Várias tarefas `async` ao mesmo tempo** | `async fn` e `await` funcionam, mas o `await` espera uma tarefa de cada vez | `asyncio.gather` e decorador em `async fn` não funcionam |
 | ❌ **Propriedades com getter/setter** | Acesso via `getattr()` funciona, mas propriedás que lançam exceção no getter são capturadas como erro interno | Pode causar falso positivo em objetos com propriedades voláteis |
 | ❌ **Reload de módulos** | Módulos importados são cacheados no ambiente; não há `importlib.reload` | Esperado — linguagens não costumam ter reload nativo |
 
@@ -298,6 +296,7 @@ fallback genérico com `hasattr`/`getattr`
 | ✅ **FujiFunction como callable Python** | `FujiFunction.__call__` implementado — Flask, FastAPI e outros frameworks podem chamar funções Fuji diretamente | jun/2026 |
 | ✅ **Submódulos aninhados** (`import py.os.path as path`) | Navegação correta pela árvore de módulos | jun/2026 |
 | ✅ **Múltiplos imports py.xxx** | Mescla no mesmo módulo `py` (ex: `import py.flask` + `import py.json` não sobrescreve) | jun/2026 |
+| ✅ **Herança de classes Python** (`type X extends py.Y.Z`) | `type X extends py_path { let ... fn ... }` — gera classe Python com `type(name, (base,), {...})` | jun/2026 |
 | ✅ **Gerenciador de contexto** (`with`) | `with expr [as name] { ... }` — chama `__enter__`/`__exit__` do objeto | jun/2026 |
 | ✅ **Tratamento de erros** (`try`/`catch`) | `try { ... } catch e { ... }` — captura exceções em runtime | jun/2026 |
 | ✅ **Lambda** (`\|x\| expr`) | `\|params\| expr` — expressão lambda anônima com corpo de expressão ou bloco | jun/2026 |

@@ -7,6 +7,26 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Próxima versão
+
+**Conserta**
+
+- `fn main() { ... }` sem `main()` no fim do arquivo terminava calado. Agora aparece um
+  aviso que diz a linha e o que escrever.
+- **⚠ Quebra código antigo:** `==` e `!=` com coluna do pandas ou array do numpy paravam
+  com erro. Agora respondem item por item, e `df[df.cidade == "SP"]` funciona. Quem
+  comparava array de um item só recebia `true` ou `false`, e agora recebe um array.
+- `await` dentro de `async fn` parava com erro em inglês. Agora funciona, uma tarefa de
+  cada vez; `asyncio.gather` diz que não dá e o que fazer.
+- `await` de uma `async fn` não funcionava na página Experimente. Agora funciona.
+- Erro que veio de uma biblioteca Python (JSON torto no `py.json`, por exemplo) dizia
+  "erro dentro da própria Fuji". Agora diz qual biblioteca parou e por quê.
+
+**Documentação**
+
+- As páginas de compatibilidade com bibliotecas e de uso em servidor eram de junho e
+  negavam coisas que a Fuji já faz. Foram refeitas, e os exemplos delas viraram teste.
+
 ## 1.3.1 (24/12/2026)
 
 **Conserta**
