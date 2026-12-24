@@ -19,6 +19,10 @@ As versões de ensaio (`-rc`) estão na
 **Conserta**
 
 - A referência dizia que `fuji.http` era servidor web. Ele só faz pedidos.
+- `"a" in dicionario` e `x in tupla` respondiam `false` mesmo quando tinha. Agora
+  procuram de verdade; no dicionário, procuram a chave.
+- **⚠ Quebra código antigo:** `in` onde não dá para procurar (`1 in 5`, `x in null`)
+  respondia `false` calado. Agora é erro, e a mensagem diz o que fazer.
 
 ## 1.2.0 (20/12/2026)
 

@@ -211,6 +211,7 @@ let d = {"kp": 0.5, "ki": 0.1}
 d["kd"] = 0.02
 print(d["kp"], len(d))          // → 0.5 3
 print(d.keys())                 // → ["kp", "ki", "kd"]
+print("kp" in d, "z" in d)      // → true false
 for chave, valor in d {
     print(chave, valor)         // → kp 0.5
     break

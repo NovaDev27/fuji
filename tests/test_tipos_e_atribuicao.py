@@ -206,3 +206,41 @@ def test_atribuir_campo_que_nao_existe():
 def test_atribuir_campo_com_tipo_errado():
     msg = erro_runtime(GASTO + 'let g = Gasto("Luz", 12790, "casa")\ng.centavos = "cem"')
     assert "centavos" in msg
+
+
+# ── 4. Operador `in` ─────────────────────────────────────────────────────────
+
+@pytest.mark.parametrize("conta, resposta", [
+    ('"a" in {"a": 1}', "true"),            # no dicionário, procura a chave
+    ('"b" in {"a": 1}', "false"),
+    ('1 in {"a": 1}', "false"),             # não o valor
+    ('"a" in {}', "false"),
+    ('not ("a" in {"a": 1})', "false"),
+    ('1 in tup(1, 2)', "true"),
+    ('3 in tup(1, 2)', "false"),
+    ('2 in [1, 2]', "true"),
+    ('2 in range(3)', "true"),
+    ('"b" in "abc"', "true"),
+])
+def test_in_procura_em_dicionario_tupla_lista_e_texto(conta, resposta):
+    assert run(f"print({conta})") == resposta
+
+
+def test_in_num_dicionario_montado_aos_poucos():
+    assert run('let v = {}\nlet k = "x"\nv[k] = 0\nif k in v { print("tem") }') == "tem"
+
+
+@pytest.mark.parametrize("conta, tipo", [("1 in 5", "int"), ("1 in true", "bool"), ("1 in null", "null")])
+def test_in_onde_nao_da_pra_procurar_avisa_em_vez_de_responder_false(conta, tipo):
+    msg = erro_runtime(f"print({conta})")
+    assert f"procurar com 'in' dentro de {tipo}" in msg and "INTERNO" not in msg
+
+
+def test_in_numero_dentro_de_texto_ensina_a_converter():
+    msg = erro_runtime('print(1 in "abc1")')
+    assert "str(" in msg and "INTERNO" not in msg
+
+
+def test_in_lista_nao_pode_ser_chave_de_dicionario():
+    msg = erro_runtime('print([1] in {"a": 1})')
+    assert "chave" in msg and "INTERNO" not in msg

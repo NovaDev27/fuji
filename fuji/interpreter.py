@@ -1051,6 +1051,20 @@ class Interpreter:
             linhas.append("Dica: confira os tipos com type(valor) antes da conta.")
         return _erro_fuji("Tipos", *linhas)
 
+    def _erro_do_in(self, l, r, e):
+        if not isinstance(e, TypeError):
+            return self._internal_error(e)
+        tl, tr = nome_do_tipo(l), nome_do_tipo(r)
+        conta = f"(em '{mostrar_dentro(l)} in {mostrar_dentro(r)}')"
+        if isinstance(r, str):
+            return _erro_fuji("Tipos", f"Dentro de um texto só dá pra procurar outro texto, não {tl} {conta}.",
+                              "Dica: converta antes, com str(valor) in texto.")
+        if isinstance(r, dict):
+            return _erro_fuji("Tipos", f"{tl} não pode ser chave de dicionário {conta}.",
+                              "Dica: 'in' num dicionário procura a chave. Pra procurar um valor, use dicionario.values().")
+        return _erro_fuji("Tipos", f"Não dá pra procurar com 'in' dentro de {tr} {conta}.",
+                          "Dica: 'in' procura em lista, tupla, texto e nas chaves de um dicionário.")
+
     def _eval_BinaryOp(self, n: BinaryOp, env: Environment):
         op = n.op
         l = self._eval(n.left,  env)
@@ -1154,9 +1168,12 @@ class Interpreter:
         if op == "and":return self._truthy(l) and self._truthy(r)
         if op == "or": return self._truthy(l) or self._truthy(r)
         if op == "in":
-            if isinstance(r, list): return l in r
-            if isinstance(r, str):  return l in r
-            return False
+            try:
+                return l in r
+            except RuntimeError:
+                raise
+            except Exception as e:
+                raise self._erro_do_in(l, r, e)
         raise RuntimeError(
                 f"\n╔══ ERRO FUJI — Runtime ════════════════════\n"
                 f"║  Operador binário '{op}' não é reconhecido.\n"
