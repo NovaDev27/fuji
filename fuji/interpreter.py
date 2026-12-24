@@ -9,6 +9,7 @@ import operator
 import types
 import re
 import sys
+import threading
 from collections.abc import Mapping
 from pathlib import Path
 from . import dicas as _dicas
@@ -186,8 +187,24 @@ def _float_fuji(x: float) -> str:
     return r
 
 
+_MOSTRANDO = threading.local()       # o que está sendo mostrado agora: g.push(g) não vira laço sem fim
+
+
 def mostrar(v) -> str:
     """Texto que print() mostra."""
+    if not isinstance(v, (list, dict, tuple, FujiOk, FujiErr, FujiInstance)):
+        return _mostrar(v)
+    abertos = _MOSTRANDO.__dict__.setdefault("ids", set())
+    if id(v) in abertos:
+        return "{...}" if isinstance(v, dict) else "[...]" if isinstance(v, list) else "..."
+    abertos.add(id(v))
+    try:
+        return _mostrar(v)
+    finally:
+        abertos.discard(id(v))
+
+
+def _mostrar(v) -> str:
     if v is None or isinstance(v, FujiNull): return "null"
     if isinstance(v, bool):  return "true" if v else "false"
     if isinstance(v, float): return _float_fuji(v)
@@ -683,8 +700,9 @@ class Interpreter:
             raise _erro_fuji("Runtime", f"O for passa por uma lista, mas veio {nome_do_tipo(iterable)} "
                              f"({mostrar_dentro(iterable)}): não é iterável.", dica)
         nomes = node.variables
-        if nomes and isinstance(iterable, dict):
-            iterable = iterable.items()          # for chave, valor in dicionario
+        if isinstance(iterable, dict):           # for chave, valor in dicionario
+            # list(): o corpo do for pode pôr e tirar chaves do próprio dicionário
+            iterable = list(iterable.items() if nomes else iterable)
         reaproveita = _for_reaproveita_escopo(node)
         if reaproveita:
             body_env = Environment(env)       # um só para o laço todo: o corpo não guarda escopo
@@ -1030,6 +1048,8 @@ class Interpreter:
         if not isinstance(obj, (list, str, tuple)) and nome_do_tipo(obj) in _TIPOS_FUJI:
             raise _erro_fuji("Tipos", f"Não dá pra fatiar {nome_do_tipo(obj)}.",
                              "Dica: fatia ([inicio:fim]) funciona em lista, texto e tupla.")
+        if type(obj) in (list, str, tuple):
+            return obj[fatia]                    # lista nova, com os mesmos itens
         return py_to_fuji(obj[fatia])
 
     def _erro_de_operador(self, op, l, r, e):
@@ -1326,6 +1346,18 @@ class Interpreter:
             valores = ", ".join(mostrar_dentro(a) for a in args)
             return _erro_fuji("Conta", f"{nome}({valores}) não existe nos números reais.",
                               "Ex.: raiz de número negativo, log de zero ou de negativo.")
+        dono = getattr(getattr(callee, "__wrapped__", callee), "__self__", None)
+        if (isinstance(e, ValueError) and isinstance(dono, (str, list, tuple)) and args
+                and nome in ("index", "rindex", "remove")):
+            onde = "nesse texto" if isinstance(dono, str) else "nessa lista" if isinstance(dono, list) else "nessa tupla"
+            return _erro_fuji("Runtime", f"{nome}() não achou {mostrar_dentro(args[0])} {onde}.",
+                              "Dica: confira antes com in: if x in y { ... }")
+        if isinstance(e, ValueError) and str(e) == "empty separator":
+            return _erro_fuji("Runtime", f"{nome}() não funciona com separador vazio (\"\").",
+                              "Dica: pra passar letra por letra, use for letra in texto { ... }")
+        if isinstance(e, LookupError) and str(e).startswith("unknown encoding"):
+            return _erro_fuji("Runtime", f"{nome}() não conhece a codificação {mostrar_dentro(args[0])}.",
+                              'Dica: quase sempre é "utf-8".')
         if isinstance(e, OverflowError):
             return _erro_fuji("Conta", f"O resultado de {nome}() ficou grande demais pra caber num número.")
         if isinstance(e, ZeroDivisionError):
@@ -1548,6 +1580,8 @@ class Interpreter:
         if isinstance(obj, FujiInstance):
             if n.member in obj.attrs:
                 return obj.attrs[n.member]
+        if isinstance(obj, (FujiOk, FujiErr)) and n.member in ("valor", "value"):
+            return obj.value          # o próprio valor: r.valor["b"] = 2 muda r
         if isinstance(obj, _TextoDoErro) and n.member == "completo":
             return obj.completo
         if isinstance(obj, str):
@@ -1591,6 +1625,12 @@ class Interpreter:
         if isinstance(obj, _Expectation):
             if hasattr(obj, n.member):
                 return getattr(obj, n.member)
+        if type(obj) in (list, dict, tuple):
+            metodo = getattr(obj, n.member, None)
+            if inspect.isbuiltin(metodo):
+                return self._metodo_sem_copia(obj, metodo, n.member)
+            if type(obj) is dict and metodo is None and n.member in obj:
+                return obj[n.member]             # d.nome: o próprio valor
         # Fallback genérico para objetos Python nativos (com py_getattr)
         try:
             return py_getattr(obj, n.member)
@@ -1609,12 +1649,49 @@ class Interpreter:
                 + "╚═══════════════════════════════════════════"
             )
 
+    def _metodo_sem_copia(self, obj, metodo, nome):
+        """Método do Python em lista, dicionário ou tupla da Fuji (get, values, append...).
+
+        Não passa pelo conversor de bibliotecas: ele copia listas e dicionários, e
+        d.get("a").push(2) mudava só a cópia. Também não troca null por None.
+        """
+        def chamar(*args, **kwargs):
+            if nome == "copy" and not args and not kwargs:
+                return _copiar(obj)
+            if nome in ("setdefault", "fromkeys") and len(args) == 1 and not kwargs:
+                args += (NULL,)
+            if nome == "sort":
+                kwargs = {k: None if isinstance(v, FujiNull) else v for k, v in kwargs.items()}
+            try:
+                r = metodo(*args, **kwargs)
+            except KeyError:
+                if nome == "popitem":
+                    raise _erro_fuji("Runtime", "popitem() tira um par, mas o dicionário está vazio.",
+                                     "Dica: confira antes com len(dicionario) > 0.")
+                raise _erro_fuji("Runtime", f"A chave {mostrar_dentro(args[0])} não existe nesse dicionário.",
+                                 f"Dica: dic.{nome}({mostrar_dentro(args[0])}, null) devolve null "
+                                 "em vez de parar o programa.")
+            except TypeError as e:
+                if nome == "sort" and "not supported between" in str(e):
+                    raise _erro_fuji("Tipos", "sort() só ordena itens que dá pra comparar entre si, e essa "
+                                     f"lista tem: {', '.join(dict.fromkeys(nome_do_tipo(x) for x in obj))}.",
+                                     "Dica: deixe só um tipo na lista, ou diga o que comparar: "
+                                     "lista.sort(key = |x| x.nome)")
+                raise
+            if r is None:
+                return NULL
+            return list(r) if isinstance(r, _VISOES_DE_DICT) else r
+        chamar.__wrapped__ = metodo              # pra dica "Jeito certo: get(key, default)"
+        return _batizar(chamar, nome)
+
     def _chamar_na_lista(self, f, item, metodo):
         if not callable(f):
             raise _erro_fuji(
                 "Tipos",
                 f".{metodo}() recebe uma função, mas veio {nome_do_tipo(f)} ({mostrar_dentro(f)}).",
                 f"Dica: lista.{metodo}(|x| x * 2)  — o |x| é o item da vez.")
+        if isinstance(f, FujiFunction):
+            return self._call_fuji_fn(f, [item])     # direto: f(item) passaria pelo conversor
         return f(item)
 
     def _eval_IndexExpression(self, n: IndexExpression, env: Environment):
@@ -1849,6 +1926,22 @@ class Interpreter:
             f"║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues\n"
             f"╚═══════════════════════════════════════════"
         )
+
+
+def _copiar(v, feitas=None):
+    """O .copy() da Fuji: lista e dicionário novos em todos os níveis."""
+    feitas = {} if feitas is None else feitas        # id -> cópia: g.push(g) não vira laço sem fim
+    if id(v) in feitas:
+        return feitas[id(v)]
+    if isinstance(v, list):
+        nova = feitas[id(v)] = []
+        nova.extend(_copiar(x, feitas) for x in v)
+        return nova
+    if type(v) is dict:
+        nova = feitas[id(v)] = {}
+        nova.update((k, _copiar(x, feitas)) for k, x in v.items())
+        return nova
+    return v
 
 
 def _batizar(f, nome):

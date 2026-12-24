@@ -4,13 +4,12 @@ Envolve chamadas sqlite3 e psycopg2 em Ok/Err para evitar exceções Python crua
 """
 import sqlite3 as _sqlite3
 import queue as _queue
+from fuji.bridges.python_bridge import py_to_fuji
 from fuji.interpreter import FujiOk, FujiErr, NULL
 
 
 def _ok(value):
-    if value is None:
-        return FujiOk(NULL)
-    return FujiOk(value)
+    return FujiOk(py_to_fuji(value))      # .valor não converte: None vira null aqui
 
 def _err(msg):
     return FujiErr(msg)

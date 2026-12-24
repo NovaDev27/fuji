@@ -7,6 +7,28 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## 1.3.1 (ainda não publicada)
+
+**Conserta**
+
+- **⚠ Quebra código antigo:** `r.valor["b"] = 2`, `r.valor.push(2)` e `r.valor.sort()`
+  não mudavam o `Ok` nem o `Err`, e não davam erro: `.valor` (e o antigo `.value`)
+  devolvia uma cópia. Agora é a mesma lista ou o mesmo dicionário, como em `lista[0]`.
+- **⚠ Quebra código antigo:** o mesmo acontecia com `d.get("a")`, `d.a`, `d.values()`,
+  `d.pop("a")`, `d.setdefault("a", [])`, com a fatia `lista[1:]`, com o que `append`,
+  `insert`, `extend` e `update` guardavam e com o item que `map` e `filter` entregam.
+  Quem contava com a cópia passa a mudar o original. Para separar de propósito, use
+  `.copy()`, que continua copiando todos os níveis.
+- `null` guardado com `append`, `insert`, `update` ou `setdefault`, ou devolvido no
+  `map`, não era igual a `null`. Agora é. E `filter` com função que devolve `null`
+  ficava com o item; agora tira.
+- Pôr ou tirar chave de um dicionário dentro do `for` que passa por ele parava com
+  erro em inglês. Agora funciona: o `for` passa pelas chaves que havia no começo.
+- `print` de uma lista ou dicionário que contém ele mesmo estourava. Agora mostra `[...]`.
+- `d.pop` de chave que não existe, `popitem` em dicionário vazio, `index` e `remove`
+  do que não está lá, `split("")` e `sort` com tipos misturados diziam "erro dentro da
+  própria Fuji" ou nada útil. Agora a mensagem diz o que houve e o que fazer.
+
 ## 1.3.0 (24/12/2026)
 
 **Novidades**

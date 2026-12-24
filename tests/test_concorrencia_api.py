@@ -10,7 +10,7 @@ Cenarios:
   2. Leitura durante escrita — GETs intercalados com POSTs
   3. Verificacao de integridade — contagem, unicidade, sequencia
 
-Requer: pip install flask
+Requer: pip install flask (sem ele, estes testes são pulados)
 Uso: pytest tests/test_concorrencia_api.py -v
 """
 import subprocess
@@ -20,6 +20,8 @@ import time
 import json
 import urllib.request
 import urllib.error
+import unittest
+from importlib.util import find_spec
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 FUJI_MAIN = os.path.join(os.path.dirname(__file__), "..", "main.py")
@@ -57,6 +59,8 @@ def post_item(nome):
 
 def start_server():
     """Inicia servidor Fuji em processo separado. Retorna o processo."""
+    if find_spec("flask") is None:
+        raise unittest.SkipTest("Flask não instalado (pip install flask)")
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     proc = subprocess.Popen(

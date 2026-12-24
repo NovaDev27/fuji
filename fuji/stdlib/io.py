@@ -3,13 +3,12 @@ fuji/stdlib/io.py — Operacoes de entrada/saida (arquivos CSV, texto)
 Retorna Result<T, str> (Ok/Err) para operacoes com arquivos.
 """
 import os, csv, io as _py_io
-from fuji.interpreter import FujiOk, FujiErr, NULL
+from fuji.bridges.python_bridge import py_to_fuji
+from fuji.interpreter import FujiOk, FujiErr
 
 
 def _ok(value):
-    if value is None:
-        return FujiOk(NULL)
-    return FujiOk(value)
+    return FujiOk(py_to_fuji(value))      # .valor não converte: None vira null aqui
 
 
 def _err(msg):
