@@ -453,10 +453,17 @@ _PAGINA = r"""<!DOCTYPE html>
 <script>
 const D=__DADOS__;
 const c=document.getElementById('c'),g=c.getContext('2d');
-const larg=Math.min(900,window.innerWidth-40), esc=Math.min(larg/D.w,560/D.h);
-const dpr=window.devicePixelRatio||1;
-c.width=D.w*esc*dpr; c.height=D.h*esc*dpr; c.style.width=D.w*esc+'px'; c.style.height=D.h*esc+'px';
-g.scale(dpr,dpr);
+let esc=0;
+// Num quadro (iframe) recém-aberto a janela pode ainda ter largura 0: espera.
+function medir(){
+  const larg=Math.min(900,window.innerWidth-40);
+  if(larg<=0) return false;
+  esc=Math.min(larg/D.w,560/D.h);
+  const dpr=window.devicePixelRatio||1;
+  c.width=D.w*esc*dpr; c.height=D.h*esc*dpr; c.style.width=D.w*esc+'px'; c.style.height=D.h*esc+'px';
+  g.setTransform(dpr,0,0,dpr,0,0);
+  return true;
+}
 const X=x=>x*esc, Y=y=>(D.h-y)*esc;
 const st=document.getElementById('status'); st.textContent=D.resumo; st.className=D.status;
 document.getElementById('aviso').textContent=D.aviso;
@@ -464,6 +471,7 @@ const linha=document.getElementById('linha'); linha.max=D.quadros.length-1;
 let i=0,tocando=true,vel=1,acum=0,ultimo=null;
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n);
 function desenhar(){
+  if(!esc&&!medir()) return;
   g.clearRect(0,0,D.w*esc,D.h*esc);
   g.strokeStyle=css('--linha'); g.lineWidth=1;
   for(let x=0;x<=D.w+1e-9;x+=0.5){g.beginPath();g.moveTo(X(x),0);g.lineTo(X(x),D.h*esc);g.stroke()}
@@ -488,6 +496,7 @@ function desenhar(){
     `t ${t.toFixed(2)} s · x ${x.toFixed(2)} m · y ${y.toFixed(2)} m · ${((th*180/Math.PI)%360+360)%360|0}° · sensor ${s.toFixed(2)} m · rodas ${ve} / ${vd} m/s`;
 }
 function quadro(ts){
+  if(!esc){desenhar(); requestAnimationFrame(quadro); return}
   if(ultimo===null) ultimo=ts; const dt=(ts-ultimo)/1000; ultimo=ts;
   if(tocando&&i<D.quadros.length-1){acum+=dt*vel;
     while(i<D.quadros.length-1&&D.quadros[i+1][0]-D.quadros[i][0]<=acum){acum-=D.quadros[i+1][0]-D.quadros[i][0];i++}
@@ -498,6 +507,7 @@ document.getElementById('play').onclick=e=>{tocando=!tocando;e.target.textConten
 document.getElementById('vel').onclick=e=>{vel=vel>=8?1:vel*2;e.target.textContent=vel+'x'};
 document.getElementById('volta').onclick=()=>{i=0;acum=0;desenhar()};
 linha.oninput=()=>{i=+linha.value;acum=0;desenhar()};
+window.addEventListener('resize',()=>{if(medir()) desenhar()});
 desenhar(); requestAnimationFrame(quadro);
 </script></body></html>
 """

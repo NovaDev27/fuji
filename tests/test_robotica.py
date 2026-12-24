@@ -4,7 +4,11 @@ Casos de ERRO (que o `fuji --test` ainda não testa), o lexer da unidade
 colada no número e as duas missões rodando de ponta a ponta.
 """
 import io
+import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -310,3 +314,45 @@ def test_readme_principal_diz_o_limite_na_frente():
     txt = open(os.path.join(RAIZ, "README.md"), encoding="utf-8").read()
     topo = txt[:txt.index("## Para que serve")]
     assert "simulado" in topo and "não roda em microcontrolador" in topo
+
+
+# No site, a animação roda num quadro (iframe) que às vezes ainda não tem
+# tamanho: a largura da janela chega como 0. O desenho precisa esperar a largura
+# de verdade, em vez de parar com raio negativo e ficar em branco.
+_NAVEGADOR_DE_MENTIRA = """
+const erros = [], quadros = [], ouvintes = {}, els = {};
+let desenhos = 0;
+const caneta = new Proxy({}, { get: (o, k) => k in o ? o[k] : (...a) => {
+    if (k === "arc") { if (a[2] < 0) throw new Error("raio negativo " + a[2]); desenhos++; }
+}, set: (o, k, v) => { o[k] = v; return true; } });
+const el = () => ({ style: {}, getContext: () => caneta, value: 0, width: 300, height: 150 });
+globalThis.document = { getElementById: (i) => els[i] ??= el(), documentElement: {} };
+globalThis.getComputedStyle = () => ({ getPropertyValue: () => "#fff" });
+globalThis.window = globalThis;
+globalThis.innerWidth = 0; globalThis.innerHeight = 0; globalThis.devicePixelRatio = 1;
+globalThis.requestAnimationFrame = (f) => quadros.push(f);
+globalThis.addEventListener = (n, f) => { ouvintes[n] = f; };
+const passar = (ts) => { for (const f of quadros.splice(0)) f(ts); };
+"""
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="precisa do node")
+def test_animacao_espera_a_janela_ter_largura(tmp_path):
+    arq = tmp_path / "volta.html"
+    run('let a = robo.arena(3 m, 2 m)\na.alvo(2 m, 1 m)\nlet r = robo.robo(a, 1 m, 1 m, 0 grau)\n'
+       f'r.rodas(0.3 m/s, 0.3 m/s)\nr.passo(1 s)\nr.animar("{arq.as_posix()}")')
+    script = re.search(r"<script>(.*)</script>", arq.read_text(encoding="utf-8"), re.S).group(1)
+    prova = tmp_path / "prova.js"
+    prova.write_text(_NAVEGADOR_DE_MENTIRA + script + """
+passar(0); passar(16);
+const antes = desenhos;
+innerWidth = 940; passar(32);
+const largura = els.c.width, depois = desenhos;
+innerWidth = 340; ouvintes.resize?.();
+console.log(JSON.stringify({ antes, depois, largura, estreita: els.c.width }));
+""", encoding="utf-8")
+    r = subprocess.run(["node", str(prova)], capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, r.stderr
+    v = json.loads(r.stdout)
+    assert v["antes"] == 0 and v["depois"] > 0
+    assert v["largura"] == pytest.approx(840) and v["estreita"] == pytest.approx(300)

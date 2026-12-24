@@ -7,7 +7,7 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
-## Próxima versão
+## 1.3.0 (24/12/2026)
 
 **Novidades**
 
@@ -18,6 +18,8 @@ As versões de ensaio (`-rc`) estão na
 
 **Conserta**
 
+- A animação do robô às vezes abria em branco na página Experimente. Agora ela
+  espera a janela ter largura e se ajusta quando a janela muda de tamanho.
 - A referência dizia que `fuji.http` era servidor web. Ele só faz pedidos.
 - `"a" in dicionario` e `x in tupla` respondiam `false` mesmo quando tinha. Agora
   procuram de verdade; no dicionário, procuram a chave.
