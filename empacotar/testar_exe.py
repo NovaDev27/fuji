@@ -22,7 +22,8 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
 SUITES = ["tests/examples", "trilhas/engenharia/exemplos",
-          "trilhas/robotica/exemplos", "trilhas/criptografia/exemplos"]
+          "trilhas/robotica/exemplos", "trilhas/criptografia/exemplos",
+          "trilhas/financeiro/exemplos"]
 PAGINAS = ["docs/referencia.md", "docs/primeiros-passos.md"]
 PITON = re.compile(r"FujiOk|FujiErr|NoneType|Traceback|<fn _|Errno|_Expectation|\bNone\b")
 

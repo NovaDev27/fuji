@@ -11,8 +11,9 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
 | **Robótica** | Quem quer programar robô sem ter o robô ainda: estudante de engenharia, maker, professor de robótica | Robô de duas rodas simulado com sensor de distância, bússola, batida e alvo, e animação no navegador (`fuji.robo`); pinos do Raspberry Pi (`fuji.pinos`) e Arduino pelo USB (`fuji.serial`), com modo simulado pra treinar no PC | [`trilhas/robotica`](../trilhas/robotica/README.md) |
 | **Engenharia** (carros, drones, máquinas, energia) | Estudante de engenharia, técnico, quem mexe com Arduino/Raspberry | Unidade escrita direto no número e conferida pela linguagem (com ângulo e rotação), controlador PID com anti-windup (`fuji.controle`), simulação física passo a passo | [`trilhas/engenharia`](../trilhas/engenharia/README.md) |
 | **Criptografia** (sistemas conectados) | Quem faz robô, sensor ou placa que conversa por rádio ou rede | Hash (SHA-256) de texto e de arquivo, assinatura de comando (HMAC), assinatura com par de chaves (Ed25519) e atualização de firmware assinada, cifrar e decifrar (AES-256-GCM), senha guardada do jeito certo (PBKDF2), chave e token aleatórios, raiz de Merkle (`fuji.criptografia`) | [`trilhas/criptografia`](../trilhas/criptografia/README.md) |
+| **Financeiro** (pagamentos, cobrança, crédito) | Quem faz sistema que mexe com dinheiro | Dinheiro em centavos exatos, taxa com período, Price e SAC, CPF e CNPJ com letras, Pix copia e cola, boleto, dia útil bancário e livro-razão (`fuji.financeiro`) | [`trilhas/financeiro`](../trilhas/financeiro/README.md) |
 
-## Por que essas três
+## Por que essas quatro
 
 - **Robótica:** quase ninguém aprende robótica porque o robô custa caro e
   quebra. Na Fuji dá pra escrever o controle, ver o robô bater, corrigir e
@@ -28,6 +29,9 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
   com biblioteca auditada e com erro que explica o que fazer, e exemplos de
   robô que recusa comando falso, comando repetido e firmware que não veio do
   fabricante.
+- **Financeiro:** é o mesmo problema da unidade. Real com dólar, taxa ao mês com
+  taxa ao ano e centavo que some no arredondamento são erros que passam calados.
+  Na Fuji eles param o programa e a mensagem explica.
 
 ## O que a Fuji NÃO faz (e a gente fala isso de frente)
 
@@ -56,6 +60,12 @@ ver ele andar, e a criptografia que todo sistema conectado precisa vem pronta.
   trata isso: diferença sai em K, somar duas temperaturas ou multiplicar °C é
   erro com explicação. Unidade elétrica (volt, ampère) e pressão ainda não
   existem.
+
+**Financeiro**
+- São as contas, os formatos e o registro. A Fuji **não fala com banco**, não
+  envia Pix, não registra boleto e não calcula imposto.
+- Ninguém de fora auditou. A lista completa está na
+  [trilha](../trilhas/financeiro/README.md#o-que-ela-não-faz).
 
 **Criptografia**
 - Cifrar (AES-256-GCM) e o par de chaves (Ed25519) vêm da biblioteca

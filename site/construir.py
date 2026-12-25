@@ -106,6 +106,7 @@ DOCS = {
     "trilhas/robotica/README.md": ("trilhas/robotica.html", "Trilha Robótica"),
     "trilhas/engenharia/README.md": ("trilhas/engenharia.html", "Trilha Engenharia"),
     "trilhas/criptografia/README.md": ("trilhas/criptografia.html", "Trilha Criptografia"),
+    "trilhas/financeiro/README.md": ("trilhas/financeiro.html", "Trilha Financeiro"),
     "docs/objetivos.md": ("docs/objetivos.html", "Objetivos e limites"),
     "CHANGELOG.md": ("docs/mudancas.html", "O que mudou em cada versão"),
 }
@@ -253,6 +254,14 @@ TRILHAS = [
      "print(cripto.conferir_assinatura(\"andar 2 m\", assinatura, CHAVE))\n"
      "print(cripto.conferir_assinatura(\"andar 9 m\", assinatura, CHAVE))",
      "trilhas/criptografia.html"),
+    ("Financeiro",
+     "Para sistemas que mexem com dinheiro: centavo que não some, juros e parcelas, "
+     "Pix copia e cola, boleto, CPF e CNPJ, dia útil e livro-razão.",
+     "import fuji.financeiro as fin\n",
+     "let conta = fin.reais(\"100,00\")\n"
+     "print(conta.dividir(3))\n"
+     "print(fin.taxa(2, \"mes\").em(\"ano\"))",
+     "trilhas/financeiro.html"),
 ]
 
 INSTALAR = [
@@ -333,7 +342,7 @@ def pagina_inicio() -> str:
 </section>
 
 <section class="secao">
-  <h2>Três trilhas para começar</h2>
+  <h2>Quatro trilhas para começar</h2>
   <p>Cada trilha tem missões com exemplo pronto, teste e o que fazer depois.
   O código abaixo é de verdade, e a saída ao lado é o que a Fuji {VERSAO} imprime.</p>
   {"".join(linhas_trilhas)}
@@ -389,6 +398,8 @@ EXEMPLOS = [
     ("aquecedor", "Engenharia: aquecedor", "trilhas/engenharia/exemplos/aquecedor.fj"),
     ("piloto-automatico", "Engenharia: piloto automático", "trilhas/engenharia/exemplos/piloto-automatico.fj"),
     ("comando-assinado", "Criptografia: comando assinado", "trilhas/criptografia/exemplos/comando-assinado.fj"),
+    ("cobranca", "Financeiro: Pix e boleto", "trilhas/financeiro/exemplos/cobranca.fj"),
+    ("emprestimo", "Financeiro: empréstimo", "trilhas/financeiro/exemplos/emprestimo.fj"),
     ("pinos-raspberry", "Raspberry Pi (simulado)", "trilhas/robotica/exemplos/pinos-raspberry.fj"),
 ]
 

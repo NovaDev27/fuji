@@ -1,0 +1,29 @@
+// emprestimo.fj — parcelas, vencimento em dia útil e custo efetivo total
+// Rode: fuji trilhas/financeiro/exemplos/emprestimo.fj
+
+import fuji.financeiro as fin
+
+let pedido = fin.reais("5.000,00")
+let tarifa = fin.reais("150,00")
+let taxa = fin.taxa(2.5, "mes")
+let vencimentos = ["2027-02-15", "2027-03-15", "2027-04-15", "2027-05-15", "2027-06-15", "2027-07-15"]
+
+let tabela = fin.price(pedido, taxa, len(vencimentos))
+let pagamentos = []
+print("Empréstimo de {pedido} a {taxa}")
+for linha in tabela {
+    let dia = fin.proximo_dia_util(vencimentos[linha["numero"] - 1])
+    pagamentos.push({"data": dia, "valor": linha["parcela"]})
+    print("  {linha["numero"]}  {dia}  parcela {linha["parcela"]}  juros {linha["juros"]}  falta {linha["saldo"]}")
+}
+
+let total = fin.somar(tabela.map(|l| l["parcela"]))
+print("Total pago: {total}  (juros: {total - pedido})")
+
+// A tarifa sai do que a pessoa recebe, então o custo de verdade é maior que a taxa.
+print("Taxa anunciada: {taxa.em("ano")}")
+print("Custo efetivo:  {fin.cet(pedido - tarifa, "2027-01-15", pagamentos)}")
+
+// Atrasou 10 dias a primeira parcela: 2% de multa e 1% ao mês.
+let atrasada = fin.atraso(tabela[0]["parcela"], 2, 1, 10)
+print("Primeira parcela com 10 dias de atraso: {atrasada["total"]}")

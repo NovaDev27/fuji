@@ -38,6 +38,7 @@ r.animar("robo.html")         // abra no navegador
 | **Robótica** | Robô de duas rodas simulado, com sensor de distância, bússola, batida e alvo, animação no navegador (`fuji.robo`); pinos do Raspberry Pi (`fuji.pinos`) e Arduino pelo USB (`fuji.serial`), com modo simulado | [`trilhas/robotica`](trilhas/robotica/README.md) |
 | **Engenharia** (carros, drones, máquinas, energia) | Unidade escrita direto no número (inclusive temperatura) e conferida antes de rodar, controlador PID (`fuji.controle`) | [`trilhas/engenharia`](trilhas/engenharia/README.md) |
 | **Criptografia** (sistemas conectados) | Hash de texto e de arquivo, comando assinado (HMAC), assinatura com par de chaves (Ed25519), cifrar (AES-256-GCM), senha guardada do jeito certo, chave aleatória (`fuji.criptografia`) | [`trilhas/criptografia`](trilhas/criptografia/README.md) |
+| **Financeiro** (pagamentos, cobrança, crédito) | Dinheiro em centavos exatos, juros e parcelas, CPF e CNPJ, Pix copia e cola, boleto, dia útil e livro-razão (`fuji.financeiro`). Não fala com banco | [`trilhas/financeiro`](trilhas/financeiro/README.md) |
 
 O que cada trilha faz, o que não faz e os próximos passos: [`docs/objetivos.md`](docs/objetivos.md).
 
@@ -256,6 +257,7 @@ fuji/
 │       ├── unidades.py        # fuji.unidades (engenharia)
 │       ├── controle.py        # fuji.controle: PID (engenharia)
 │       ├── criptografia.py    # fuji.criptografia (hash, HMAC, senha)
+│       ├── financeiro.py      # fuji.financeiro: dinheiro, Pix, boleto, livro-razão
 │       ├── robo.py            # fuji.robo: robô simulado (robótica)
 │       ├── pinos.py           # fuji.pinos: pinos do Raspberry Pi
 │       ├── serial.py          # fuji.serial: Arduino pelo USB
@@ -277,7 +279,8 @@ fuji/
 ├── trilhas/
 │   ├── robotica/              # Robô simulado: missões, testes e animação
 │   ├── engenharia/            # Unidades e PID: exemplos e testes
-│   └── criptografia/          # Comando assinado: exemplos e testes
+│   ├── criptografia/          # Comando assinado: exemplos e testes
+│   └── financeiro/            # Conta, empréstimo e cobrança: exemplos e testes
 ├── docs/
 │   ├── referencia.md          # Fuji em uma página (cada exemplo é testado)
 │   ├── primeiros-passos.md    # Da conta no papel ao programa, para quem não programa

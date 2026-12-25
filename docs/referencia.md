@@ -413,6 +413,7 @@ print(limitado)                                          // → 100
 | `fuji.controle` | PID com anti-windup, `limitar`, `interpolar`. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.unidades` | `medida(valor, "un")`, `sen`, `cos`, `tan`, `arco` com ângulo, `arcsen`, `arccos`, `arctan` e `direcao(x, y)` que devolvem ângulo, `media` (de temperaturas também) e `lista()` das unidades. [Trilha Engenharia](../trilhas/engenharia/README.md) |
 | `fuji.criptografia` | Hash, Merkle (raiz e prova), assinatura (HMAC e par de chaves Ed25519), cifrar (AES-256-GCM, com chave ou com senha), senha, chave e token. [Trilha Criptografia](../trilhas/criptografia/README.md) |
+| `fuji.financeiro` | Dinheiro em centavos exatos, taxa com período, Price e SAC, CPF e CNPJ, Pix copia e cola, boleto, dia útil bancário e livro-razão. [Trilha Financeiro](../trilhas/financeiro/README.md) |
 | `fuji.math` | `abs` `min` `max` `sum` `pow` `sqrt` `exp` `log` `log10` `floor` `ceil` `round`, `PI` e `E`. Menos `exp`, `log` e `log10`, aceitam medida com unidade |
 | `fuji.io`, `fuji.json` | Ler e gravar arquivo, texto, CSV e JSON (devolvem `Ok`/`Err`); `json.canonico` dá o JSON de forma única, pra tirar hash ou assinar |
 | `fuji.nuvem` | Serviço na rede (HTTP + JSON) e a conversa com ele: rotas, chave, tarefa que se repete. [Exemplo](#um-serviço-na-nuvem) |
@@ -432,6 +433,18 @@ let par = cripto.gerar_par()                             // par.privada assina, 
 let sig = cripto.assinar_com_privada("firmware v2", par.privada)
 print(cripto.conferir_com_publica("firmware v2", sig, par.publica))   // → true
 print(cripto.conferir_com_publica("firmware v3", sig, par.publica))   // → false
+```
+
+Dinheiro não se mistura com número solto, e centavo não some:
+
+```fuji
+import fuji.financeiro as fin
+
+let conta = fin.reais("100,00")
+print(conta.dividir(3))                                  // → [R$ 33,34, R$ 33,33, R$ 33,33]
+print(fin.reais(0.1) + fin.reais(0.2))                   // → R$ 0,30
+print(fin.somar_dias_uteis("2027-02-05", 1))             // → 2027-02-10
+print(fin.ler_dinheiro("10 reais"))                      // → Err("\"10 reais\" não é um valor em dinheiro (ex.: \"1.234,56\" ou \"1234.56\")")
 ```
 
 ### Mais de um arquivo

@@ -1,0 +1,52 @@
+// financeiro_tests.fj — testes da Trilha Financeiro
+// Rode: fuji --test trilhas/financeiro/exemplos
+
+import fuji.financeiro as fin
+
+test "0,10 + 0,20 dá 0,30 exato" {
+    esperar(fin.reais(0.1) + fin.reais(0.2)).ser(fin.reais("0,30"))
+}
+
+test "dividir em 3 não perde centavo" {
+    let partes = fin.reais("100,00").dividir(3)
+    esperar(fin.somar(partes)).ser(fin.reais("100,00"))
+    esperar(partes[0]).ser(fin.reais("33,34"))
+}
+
+test "1 mil reais vira 1.000,00" {
+    esperar(str(fin.reais(1000))).ser("R$ 1.000,00")
+}
+
+test "1% ao mês é mais que 12% ao ano" {
+    esperar(fin.taxa(1, "mes").em("ano") > fin.taxa(12, "ano")).ser(true)
+}
+
+test "a Price termina com saldo zero" {
+    let tabela = fin.price(fin.reais(1000), fin.taxa(2, "mes"), 12)
+    esperar(tabela[-1]["saldo"]).ser(fin.reais(0))
+    esperar(fin.somar(tabela.map(|l| l["amortizacao"]))).ser(fin.reais(1000))
+}
+
+test "CNPJ com letras, no exemplo da Receita" {
+    esperar(fin.cnpj("12ABC34501DE35").valor).ser("12.ABC.345/01DE-35")
+}
+
+test "Pix com o valor trocado é recusado" {
+    let pix = fin.pix_copia_e_cola("ana@exemplo.com.br", "Ana", "Londrina", fin.reais(10)).valor
+    esperar(fin.ler_pix(pix).valor["valor"]).ser(fin.reais(10))
+    esperar(type(fin.ler_pix(pix.replace("10.00", "90.00")))).ser("Err")
+}
+
+test "depois da sexta de Carnaval, o próximo dia útil é quarta" {
+    esperar(fin.somar_dias_uteis("2027-02-05", 1)).ser("2027-02-10")
+}
+
+test "o mesmo lançamento duas vezes conta uma só" {
+    let livro = fin.razao()
+    livro.conta("banco", "ativo")
+    livro.conta("ana", "passivo")
+    let v = fin.reais(50)
+    livro.lancar("dep-1", "Depósito", {"banco": v}, {"ana": v})
+    livro.lancar("dep-1", "Depósito", {"banco": v}, {"ana": v})
+    esperar(livro.saldo("ana")).ser(v)
+}

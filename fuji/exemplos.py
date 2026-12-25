@@ -2,7 +2,7 @@
 fuji/exemplos.py — `fuji exemplos`: copia as trilhas para a pasta do aluno
 
 Quem instala pelo comando de uma linha recebe só o executável. As trilhas
-(engenharia, robótica, criptografia) mandam rodar `fuji trilhas/.../x.fj`, então
+(engenharia, robótica, criptografia, financeiro) mandam rodar `fuji trilhas/.../x.fj`, então
 este comando cria `fuji-exemplos/trilhas/...` com os mesmos caminhos do
 repositório: o mesmo comando da trilha funciona dentro de `fuji-exemplos` e no
 código clonado do GitHub.

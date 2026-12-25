@@ -7,6 +7,15 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Próxima versão (ainda não lançada)
+
+**Novidades**
+
+- `fuji.financeiro`: dinheiro em centavos exatos, taxa com período, juros, Price, SAC
+  e custo efetivo total, CPF e CNPJ (com letras também), Pix copia e cola, boleto, dia
+  útil bancário e livro-razão de partidas dobradas. Não fala com banco.
+- Trilha Financeiro, com três exemplos e testes.
+
 ## 1.3.2 (24/12/2026)
 
 **Conserta**
