@@ -368,7 +368,7 @@ def test_sigterm_ends_cleanly(tmp_path):
     file.write_text('import fuji.cloud as cloud\ncloud.server("s").open()\n', encoding="utf-8")
     env = {**os.environ, "PORT": "0", "PYTHONUTF8": "1"}
     p = subprocess.Popen([sys.executable, os.path.join(ROOT, "main.py"), str(file)], stdout=subprocess.PIPE, env=env, encoding="utf-8")
-    assert "serving" in p.stdout.readline()
+    assert "running" in p.stdout.readline()
     p.send_signal(signal.SIGTERM)
     assert p.wait(10) == 0
     assert "stopped" in p.stdout.read()

@@ -37,7 +37,7 @@ let app = py.flask.Flask("api_concurrency")
 // ─── POST /items — Create an item (own connection) ─────────────────────────
 @app.route("/items", methods = tup("POST"))
 fn create_item() {
-    let date = py.flask.request.get_json()
+    let data = py.flask.request.get_json()
 
     if data == null {
         return tup(

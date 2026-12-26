@@ -254,7 +254,7 @@ def test_real_gpiozero_with_mock(mock_gpio):
     led.off()
     assert mock_gpio.pin(17).state == 0
 
-    button = pins_mod.input(27)
+    button = pins_mod.input_(27)
     assert button.is_pressed is False and button.level == 1
     mock_gpio.pin(27).drive_low()
     assert button.is_pressed is True and button.level == 0
@@ -355,7 +355,7 @@ def test_loopback_round_trip():
 
 def test_loopback_piece_without_end_of_line():
     pytest.importorskip("serial")
-    p = serial_mod.open("loop://")
+    p = serial_mod.open_("loop://")
     p._con.write(b"middle")
     r = p.read_line()
     assert isinstance(r, FujiErr) and "piece" in r.value
@@ -382,7 +382,7 @@ def test_busy_port(monkeypatch):
         raise ps.SerialException("could not open port 'COM3': PermissionError(13, 'Access is denied.', None, 5)")
     monkeypatch.setattr(ps, "serial_for_url", busy)
     msg = error('serial.open("COM3", 9600)')
-    assert "busy" in msg and "Monitor Serial" in msg
+    assert "busy" in msg and "Serial Monitor" in msg
 
 
 def test_ports_returns_a_list_of_text():

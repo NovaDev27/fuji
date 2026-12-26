@@ -42,7 +42,7 @@ fn list_tasks() {
 // ─── POST /tasks — Create a task (with validation) ────────────────────────
 @app.route("/tasks", methods = tup("POST"))
 fn create_task() {
-    let date = py.flask.request.get_json()
+    let data = py.flask.request.get_json()
 
     // 1. The body must be valid JSON
     if data == null {
