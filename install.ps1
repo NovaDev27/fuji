@@ -110,7 +110,10 @@ function Install-Fuji {
             }
             $fj = "HKCU:\Software\Classes\.fj"
             if ((Get-ItemProperty -LiteralPath $fj -ErrorAction SilentlyContinue).'(default)' -in $types) {
-                Remove-ItemProperty -LiteralPath $fj -Name "(default)"
+                # Remove-ItemProperty cannot delete the "(default)" value.
+                $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($fj.Substring("HKCU:\".Length), $true)
+                $key.DeleteValue("", $false)
+                $key.Close()
             }
             foreach ($file in (Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"),
                               (Join-Path $Dest "uninstall.exe"),
@@ -260,23 +263,44 @@ function Install-Fuji {
         Move-Item -LiteralPath (Join-Path $New "fuji") -Destination $Folder
         $Exe = Get-Launcher $Folder
 
-        # Fuji came from the two-click installer before: the right-click menu and the
-        # Start Menu still point to the fuji.exe that is gone.
-        $run = "HKCU:\Software\Classes\Fuji.Program\shell\run\command"
+        # Fuji came from the two-click installer before: the right-click menu, the Start
+        # Menu and "Installed apps" still point to the fuji.exe that is gone.
         $old = Join-Path $Folder "fuji.exe"
-        if ($Exe -ne $old -and (Test-Path -LiteralPath $run)) {
-            $command = [string](Get-Item -LiteralPath $run).GetValue("", "", "DoNotExpandEnvironmentNames")
-            if ($command.Contains($old)) {
-                $icon = Join-Path $Folder "fuji.ico"
-                Set-ItemProperty -LiteralPath $run -Name "(default)" -Value $command.Replace($old, $Exe) -Type ExpandString
-                Set-ItemProperty -LiteralPath "HKCU:\Software\Classes\Fuji.Program\DefaultIcon" -Name "(default)" -Value "`"$icon`""
-                $lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"
-                if (Test-Path -LiteralPath $lnk) {
-                    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+        $icon = Join-Path $Folder "fuji.ico"
+        if ($Exe -ne $old) {
+            foreach ($menu in "Fuji.Program\shell\run", "Fuji.Programa\shell\rodar") {    # the second one: before 2.1
+                $key = "HKCU:\Software\Classes\$menu"
+                if (-not (Test-Path -LiteralPath "$key\command")) { continue }
+                $command = [string](Get-Item -LiteralPath "$key\command").GetValue("", "", "DoNotExpandEnvironmentNames")
+                if (-not $command.Contains($old)) { continue }
+                $type = "HKCU:\Software\Classes\" + $menu.Split("\")[0]
+                Set-ItemProperty -LiteralPath "$key\command" -Name "(default)" -Value $command.Replace($old, $Exe) -Type ExpandString
+                Set-ItemProperty -LiteralPath $key -Name "(default)" -Value "Run with Fuji"
+                Set-ItemProperty -LiteralPath $type -Name "(default)" -Value "Fuji program"
+                if (Test-Path -LiteralPath "$type\DefaultIcon") {
+                    Set-ItemProperty -LiteralPath "$type\DefaultIcon" -Name "(default)" -Value "`"$icon`""
+                }
+            }
+            $lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"
+            if (Test-Path -LiteralPath $lnk) {
+                $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+                if ($s.TargetPath -ieq $old) {
                     $s.TargetPath = $Exe
                     $s.IconLocation = $icon
+                    $s.Description = "Fuji, the language that understands physics"
                     $s.Save()
                 }
+            }
+            $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Fuji"
+            $app = Get-ItemProperty -LiteralPath $apps -ErrorAction SilentlyContinue
+            if ($app.InstallLocation -and (Test-SameFolder $app.InstallLocation $Dest) -and
+                ([string]$app.DisplayIcon).Contains($old)) {
+                # The old uninstaller looks for fuji.exe and would leave the folder behind.
+                $remove = "powershell.exe -NoProfile -Command `"`$env:FUJI_UNINSTALL='1'; `$env:FUJI_DEST='" +
+                    $Dest.Replace("'", "''") + "'; irm https://raw.githubusercontent.com/$Repo/master/install.ps1 | iex`""
+                Set-ItemProperty -LiteralPath $apps -Name DisplayIcon -Value $icon
+                Set-ItemProperty -LiteralPath $apps -Name UninstallString -Value $remove
+                Set-ItemProperty -LiteralPath $apps -Name QuietUninstallString -Value $remove
             }
         }
 
@@ -303,6 +327,11 @@ function Install-Fuji {
                               "If the antivirus blocked it, allow Fuji there and run this again.",
                               "Report it at https://github.com/$Repo/issues")
             return $false
+        }
+        $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Fuji"
+        $location = (Get-ItemProperty -LiteralPath $apps -ErrorAction SilentlyContinue).InstallLocation
+        if ($location -and (Test-SameFolder $location $Dest)) {
+            Set-ItemProperty -LiteralPath $apps -Name DisplayVersion -Value ([string]$Version).Replace("Fuji ", "")
         }
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $Temp -ErrorAction SilentlyContinue
