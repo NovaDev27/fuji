@@ -21,6 +21,10 @@ As versões de ensaio (`-rc`) estão na
 - `fuji examples` copia nove programas em inglês, do primeiro `print` a um serviço web.
 - README em inglês; o português está em `README.pt-BR.md`.
 
+**Conserta**
+
+- O rodapé do site dizia "licença MIT". A licença é, e sempre foi, a Apache 2.0.
+
 ## 1.4.0 (25/12/2026)
 
 **Novidades**

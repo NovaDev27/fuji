@@ -79,8 +79,8 @@ self.onmessage = async (evento) => {
     const inicio = performance.now();
     try {
       // AES e o par de chaves usam a biblioteca 'cryptography': só baixa quando precisa.
-      if (!criptoCarregada && /criptografia/.test(msg.codigo) &&
-          /cifrar|decifrar|gerar_par|com_privada|com_publica/.test(msg.codigo)) {
+      if (!criptoCarregada && /criptografia|crypto/.test(msg.codigo) &&
+          /cifrar|gerar_par|com_privada|com_publica|encrypt|decrypt|generate_pair|with_private|with_public/.test(msg.codigo)) {
         postMessage({ tipo: "aviso", texto: "Baixando a biblioteca de criptografia…" });
         await py.loadPackage("cryptography", { messageCallback: () => {}, errorCallback: () => {} });
         criptoCarregada = true;

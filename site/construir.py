@@ -207,7 +207,7 @@ def pagina(destino: str, titulo: str, corpo: str, ativo: str = "", classe: str =
 {corpo}
 </main>
 <footer class="rodape">
-  <p>Fuji {VERSAO}. Código aberto, licença MIT. <a href="{GITHUB}">Código no GitHub</a>,
+  <p>Fuji {VERSAO}. Código aberto, licença Apache 2.0. <a href="{GITHUB}">Código no GitHub</a>,
   <a href="{raiz}docs/mudancas.html">o que mudou</a>,
   <a href="{GITHUB}/issues">avisar de um problema</a>.</p>
 </footer>
