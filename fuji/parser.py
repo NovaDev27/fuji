@@ -253,7 +253,7 @@ class Parser:
         # async fn
         if tok.type == TokenType.KEYWORD and tok.value == "async":
             if self._peek().type == TokenType.KEYWORD and self._peek().value == "fn":
-                self._advance()  # consome async
+                self._advance()  # async
                 fn_decl = self._parse_fn()
                 fn_decl.is_async = True
                 return fn_decl
@@ -262,7 +262,7 @@ class Parser:
         if tok.type == TokenType.KEYWORD and tok.value == "pub":
             next_tok = self._peek()
             if next_tok.type == TokenType.KEYWORD and next_tok.value in ("fn", "type", "let"):
-                self._advance()  # consome pub
+                self._advance()  # pub
                 if next_tok.value == "fn":
                     decl = self._parse_fn()
                     decl.is_pub = True
@@ -274,6 +274,7 @@ class Parser:
                     elif isinstance(decl, A.TypeExtendsStatement):
                         decl.is_pub = True
                     return decl
+                return self._parse_let()
 
         if tok.type == TokenType.KEYWORD:
             if tok.value == "let":    return self._parse_let()
@@ -294,12 +295,12 @@ class Parser:
             if tok.value == "with":      return self._parse_with()
             if tok.value == "try":       return self._parse_try_catch()
 
-        return A.ExprStatement(expr=self._parse_expr(), line=tok.line, col=tok.col)
+        return A.ExprStatement(expr=self._parse_expr(assign=True), line=tok.line, col=tok.col)
 
     def _parse_decorators(self) -> list:
         decors = []
         while self._check(TokenType.AT):
-            self._advance()  # consome @
+            self._advance()  # @
             # the expression after @ can be app.route("/hello")
             expr = self._parse_expr()
             decors.append(expr)
@@ -375,7 +376,7 @@ class Parser:
         return self._parse_type_decl(name, tok)
 
     def _parse_type_extends(self, name: str, tok: Token) -> A.TypeExtendsStatement:
-        self._advance()  # consome extends
+        self._advance()  # extends
         # Parse dotted path: py.torch.nn.Module
         path = [self._expect(TokenType.IDENT).value]
         while self._check(TokenType.DOT):
@@ -430,7 +431,7 @@ class Parser:
 
     def _parse_if(self) -> A.IfStatement:
         tok  = self._expect_kw("if")
-        cond = self._parse_expr()
+        cond = self._parse_expr(assign=True)
         self._check_condition(cond, "if")
         then = self._parse_block()
         self._skip_newlines()
@@ -474,7 +475,7 @@ class Parser:
 
     def _parse_while(self) -> A.WhileStatement:
         tok  = self._expect_kw("while")
-        cond = self._parse_expr()
+        cond = self._parse_expr(assign=True)
         self._check_condition(cond, "while")
         body = self._parse_block()
         return A.WhileStatement(condition=cond, body=body, line=tok.line, col=tok.col)
@@ -544,7 +545,7 @@ class Parser:
             if self._check(TokenType.LBRACE):
                 body: A.Expression | A.Block = self._parse_block()
             else:
-                body = self._parse_expr()
+                body = self._parse_expr(assign=True)
             arms.append(A.MatchArm(pattern=pat, guard=guard, body=body,
                                     line=pt.line, col=pt.col))
         self._expect(TokenType.RBRACE)
@@ -566,7 +567,7 @@ class Parser:
         if tok.type == TokenType.LPAREN:
             return self._parse_tuple_pattern()
 
-        # Ok(v) / Err(e): desembrulha o resultado
+        # Ok(v) / Err(e): unwraps the result
         if (tok.type in (TokenType.IDENT, TokenType.KEYWORD) and tok.value in ("Ok", "Err")
                 and self._peek().type == TokenType.LPAREN):
             self._advance()
@@ -771,7 +772,11 @@ class Parser:
             nullable = bool(self._match(TokenType.QUESTION))
             return A.TypeAnnotation(name="Result", nullable=nullable,
                                      params=params, line=tok.line, col=tok.col)
-        name     = self._expect(TokenType.IDENT).value
+        if self._kw("fn"):                       # fn apply(f: fn)
+            self._advance()
+            name = "fn"
+        else:
+            name = self._expect(TokenType.IDENT).value
         nullable = bool(self._match(TokenType.QUESTION))
         return A.TypeAnnotation(name=name, nullable=nullable,
                                  line=tok.line, col=tok.col)
@@ -784,17 +789,19 @@ class Parser:
 
     # ── Expressions (Pratt parser) ────────────────────────────────────────────
 
-    def _parse_expr(self, min_prec: int = 0) -> A.Expression:
+    def _parse_expr(self, min_prec: int = 0, assign: bool = False) -> A.Expression:
+        """`assign`: this is a place where `x = value` makes sense (a statement, not a value)."""
         self._skip_newlines()
-        left = self._parse_unary()
+        left = self._parse_unary(min_prec)
 
         while True:
             tok = self._cur()
 
             # Assignment: x = expr
             if tok.type == TokenType.ASSIGN and min_prec == 0:
+                self._check_target(left, tok, assign)
                 self._advance()
-                right = self._parse_expr(0)
+                right = self._parse_expr(0, assign)
                 left  = A.AssignExpression(target=left, value=right,
                                             line=tok.line, col=tok.col)
                 continue
@@ -819,23 +826,32 @@ class Parser:
 
         return left
 
-    def _binary_prec(self, tok: Token) -> int:
-        if tok.type in (TokenType.OR,):                 return 1
-        if tok.type in (TokenType.AND,):                return 2
-        if tok.type in (TokenType.EQ, TokenType.NEQ):   return 3
-        if tok.type in (TokenType.LT, TokenType.GT,
-                        TokenType.LTE, TokenType.GTE):  return 4
-        if tok.type in (TokenType.PLUS, TokenType.MINUS):return 5
-        if tok.type in (TokenType.STAR, TokenType.SLASH,
-                        TokenType.PERCENT):              return 6
-        # keyword ops
-        if tok.type == TokenType.KEYWORD and tok.value == "div":
-            return 6
-        if tok.type == TokenType.KEYWORD and tok.value in ("and", "or", "in"):
-            return 2 if tok.value != "in" else 4
-        return -1
+    def _check_target(self, left, tok: Token, assign: bool) -> None:
+        """What comes before a single '=' has to be a place that keeps a value."""
+        keeps = isinstance(left, (A.Identifier, A.MemberAccess, A.IndexExpression))
+        after = self._peek()
+        arrow = after.type == TokenType.GT and (after.line, after.col) == (tok.line, tok.col + 1)
+        if (keeps and assign) or arrow:          # => has a message of its own
+            return
+        raise ParseError(
+            "A single '=' stores a value, and here there is nothing to store it in.\n"
+            "║  Tip: to compare, use two: '=='." if not keeps else
+            "A single '=' stores a value, and it does not work in the middle of a calculation.\n"
+            "║  Tip: to compare, use two: '=='. To store, use a line of its own: x = 3",
+            tok.line, tok.col)
 
-    def _parse_unary(self) -> A.Expression:
+    # From the loosest to the tightest: ??, or, and, not, == !=, < > <= >= in, + -, * / % div
+    _NOT_PREC = 4
+    _PREC = {"or": 2, "and": 3, "==": 5, "!=": 5, "<": 6, ">": 6, "<=": 6, ">=": 6, "in": 6,
+             "+": 7, "-": 7, "*": 8, "/": 8, "%": 8, "div": 8}
+    _OPERATORS = (TokenType.OR, TokenType.AND, TokenType.EQ, TokenType.NEQ, TokenType.LT, TokenType.GT,
+                  TokenType.LTE, TokenType.GTE, TokenType.PLUS, TokenType.MINUS, TokenType.STAR,
+                  TokenType.SLASH, TokenType.PERCENT, TokenType.KEYWORD)
+
+    def _binary_prec(self, tok: Token) -> int:
+        return self._PREC.get(tok.value, -1) if tok.type in self._OPERATORS else -1
+
+    def _parse_unary(self, min_prec: int = 9) -> A.Expression:
         self._skip_newlines()
         tok = self._cur()
         if tok.type == TokenType.MINUS and self._peek().type in (TokenType.INT, TokenType.FLOAT):
@@ -851,7 +867,8 @@ class Parser:
                               line=tok.line, col=tok.col)
         if self._kw("not"):
             self._advance()
-            return A.UnaryOp(op="not", operand=self._parse_unary(),
+            # not x == 3 is not (x == 3)
+            return A.UnaryOp(op="not", operand=self._parse_expr(max(self._NOT_PREC, min_prec)),
                               line=tok.line, col=tok.col)
         if self._kw("await"):
             self._advance()
@@ -1084,7 +1101,7 @@ class Parser:
                 TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH, TokenType.PERCENT):
             raise ParseError(
                 ("Fuji does not have '{0}='.\n"
-                 "║  Tip: write the whole thing: x = x {1} 2").format(before.value, before.value),
+                 "║  Tip: write the whole thing. For example, x {1}= 1 is x = x {1} 1").format(before.value, before.value),
                 before.line, before.col)
         if tok.type == TokenType.PLUS:
             self._error_if_plus_plus(tok)
@@ -1167,7 +1184,7 @@ class Parser:
         return A.InterpolatedString(parts=parts, line=tok.line, col=tok.col)
 
     def _parse_dict_literal(self) -> A.DictLiteral:
-        tok = self._advance()  # consome {
+        tok = self._advance()  # {
         pairs = []
         while not self._check(TokenType.RBRACE):
             key = self._parse_expr()
@@ -1177,7 +1194,7 @@ class Parser:
                      "║  Tip: write { key: value } for dictionaries."),
                     key.line, key.col
                 )
-            self._advance()  # consome :
+            self._advance()  # :
             val = self._parse_expr()
             pairs.append((key, val))
             if not self._match(TokenType.COMMA):
@@ -1186,7 +1203,7 @@ class Parser:
         return A.DictLiteral(pairs=pairs, line=tok.line, col=tok.col)
 
     def _parse_lambda(self) -> A.LambdaExpression:
-        tok = self._advance()  # consome |
+        tok = self._advance()  # |
         params = []
         while not self._check(TokenType.PIPE):
             pt = self._cur()
@@ -1202,6 +1219,6 @@ class Parser:
         if self._check(TokenType.LBRACE):
             body = self._parse_block()
         else:
-            body = self._parse_expr()
+            body = self._parse_expr(assign=True)
         return A.LambdaExpression(params=params, body=body,
                                    line=tok.line, col=tok.col)

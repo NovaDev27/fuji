@@ -212,7 +212,7 @@ def test_measurement_division_by_zero():
     assert "Division by zero" in msg
 
 
-# ── controle ────────────────────────────────────────────────────────────────
+# ── control ─────────────────────────────────────────────────────────────────
 
 def test_pid_with_integral_and_derivative():
     # error 4 -> 2 with dt 0.5: P=1*2, I=1*(4*0.5+2*0.5)=3, D=0.5*(2-4)/0.5=-2

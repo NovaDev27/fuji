@@ -98,32 +98,32 @@ def run_file(path: str, show_tokens: bool = False, show_ast: bool = False, check
     return run_source(source, show_tokens, show_ast, check_types=check_types, filename=path)
 
 
-def _uses_name(no, name: str) -> bool:
+def _uses_name(node, name: str) -> bool:
     """Does the name show up anywhere in this piece of the program?"""
-    if isinstance(no, (list, tuple)):
-        return any(_uses_name(x, name) for x in no)
-    if isinstance(no, Identifier) and no.name == name:
+    if isinstance(node, (list, tuple)):
+        return any(_uses_name(x, name) for x in node)
+    if isinstance(node, Identifier) and node.name == name:
         return True
-    return hasattr(no, "__dataclass_fields__") and _uses_name(list(vars(no).values()), name)
+    return hasattr(node, "__dataclass_fields__") and _uses_name(list(vars(node).values()), name)
 
 
 def _warn_forgotten_main(program) -> None:
     """`fn main()` that nobody calls: the program ends in silence, and people who come
     from another language think Fuji is broken. Goes to stderr: it is not program output."""
-    principal = next((d for d in program.body if isinstance(d, FnDeclaration) and d.name == "main"), None)
-    if principal is None or principal.decorators:
+    main_fn = next((d for d in program.body if isinstance(d, FnDeclaration) and d.name == "main"), None)
+    if main_fn is None or main_fn.decorators:
         return
-    if _uses_name([s for s in program.body if s is not principal], "main"):
+    if _uses_name([s for s in program.body if s is not main_fn], "main"):
         return
-    call = f"main({', '.join(p.name for p in principal.params)})"
-    if principal.is_async:
+    call = f"main({', '.join(p.name for p in main_fn.params)})"
+    if main_fn.is_async:
         call = "await " + call
     print(("\n"
            "╔══ FUJI WARNING ═════════════════════════════\n"
            "║  The function main was created, but nobody called it: none of it ran.\n"
            "║  Tip: in Fuji it does not run by itself. Write on the last line:  {0}\n"
            "║  Line {1}\n"
-           "╚═══════════════════════════════════════════").format(call, principal.line), file=sys.stderr)
+           "╚═══════════════════════════════════════════").format(call, main_fn.line), file=sys.stderr)
 
 
 def run_source(source: str, show_tokens: bool = False,
@@ -183,7 +183,7 @@ def repl():
             print("\n富士  See you soon!")
             break
 
-        if line.strip() in ("sair", "exit", "quit"):
+        if line.strip() in ("exit", "quit"):
             print("富士  See you soon!")
             break
 
@@ -238,8 +238,31 @@ def _print_ast(node, indent: int):
                     print(f"{pad}  {field}: {val!r}")
 
 
+_OPTIONS = ("--version", "--help", "--repl", "--test", "--tokens", "--ast", "--check-types")
+
+
+def _usage(file=None):
+    print("Usage: fuji <file.fj>", file=file)
+    print("       fuji --repl", file=file)
+    print("       fuji --tokens <file.fj>", file=file)
+    print("       fuji --ast    <file.fj>", file=file)
+    print("       fuji --check-types <file.fj>", file=file)
+    print("       fuji --test   [<folder>]      (no folder: the current one)", file=file)
+    print("       fuji examples [<folder>]      (copies the example programs)", file=file)
+    print("       fuji --version", file=file)
+
+
 def main():
     args = sys.argv[1:]
+
+    if "--help" in args or "-h" in args:
+        _usage()
+        return
+    for a in args:
+        if a.startswith("-") and a not in _OPTIONS:
+            print("Unknown option: {0}".format(a), file=sys.stderr)
+            _usage(sys.stderr)
+            sys.exit(1)
 
     if "--version" in args:
         print(f"Fuji {__version__}")
@@ -266,14 +289,7 @@ def main():
     files       = [a for a in args if not a.startswith("--")]
 
     if not files:
-        print("Usage: fuji <file.fj>")
-        print("     fuji --repl")
-        print("     fuji --tokens <file.fj>")
-        print("     fuji --ast    <file.fj>")
-        print("     fuji --check-types <file.fj>")
-        print("     fuji --test   [<folder>]      (no folder: the current one)")
-        print("     fuji examples [<folder>]      (copies the example programs)")
-        print("     fuji --version")
+        _usage()
         sys.exit(1)
 
     all_good = True

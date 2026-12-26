@@ -6,7 +6,7 @@ version stop or show something else.
 The trial versions (`-rc`) are on the [releases page](https://github.com/NovaDev27/fuji/releases).
 0.1.0, 0.2.0 and 0.2.1 have no tag: the commit of each one is in parentheses.
 
-## 2.1.0 (not released yet)
+## 2.1.0 (2026-12-26)
 
 **New**
 
@@ -20,10 +20,23 @@ The trial versions (`-rc`) are on the [releases page](https://github.com/NovaDev
 - The installers take `FUJI_VERSION`, `FUJI_DEST`, `FUJI_NO_PATH` and `FUJI_UNINSTALL`, and the
   Windows file is now called `fuji-<version>-windows-x64-installer.exe`.
 - The contribution ledger of the crypto track (format 1) has its field names in English.
+- `not x == 3` is now `not (x == 3)`, and `and` comes before `or`: `true or false and false` is
+  `true`. It used to give the opposite answer with no warning.
+- `=` in the middle of a calculation (`print(1 = 1)`, `let y = (x = 3)`) is now an error: to
+  compare, use `==`.
+- An option that doesn't exist (`--check-type`) is now an error. It used to be ignored.
 
 **Fixed**
 
 - `r.saturated` didn't exist on the robot under that name.
+- Uninstalling with `install.sh` and `FUJI_DEST` (Mac and Linux) deleted the whole chosen folder,
+  with whatever else was in it. Now it only deletes Fuji.
+- `--check-types` refused correct programs (`let a: float = 7 / 2`, `let xs: List = [1, 2]`,
+  `let x: int? = null`) and let wrong ones pass. Now it also checks the arguments and the result of
+  the functions in the file.
+- `len()` works with numpy arrays and pandas tables.
+- `impl`, `interface`, `input()` with no answer, `return` and `?` outside a function, and a forgotten
+  `?` in `fuji.db` have messages that say what to do.
 
 ## 2.0.0 (2026-12-26)
 
@@ -34,7 +47,7 @@ The trial versions (`-rc`) are on the [releases page](https://github.com/NovaDev
   (`r["installment"]`).
 - Modules, functions and parameters have English names (`fuji.finance`, `fuji.robot`,
   `money.split`). Programs written with the earlier names still run.
-- `expect(x).to_be(y)`, `let immut`, `impl A for B` and the units `deg` and `deg/s`.
+- `expect(x).to_be(y)`, `let immut` and the units `deg` and `deg/s`.
 - `fuji examples` copies nine programs, from the first `print` to a web service.
 
 **Fixed**

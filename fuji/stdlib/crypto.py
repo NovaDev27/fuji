@@ -160,7 +160,7 @@ def equal(a, b):
     return _hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
-# ── Assinatura (HMAC) ────────────────────────────────────────────────────────
+# ── Signature (HMAC) ─────────────────────────────────────────────────────────
 
 def sign(message, key):
     """HMAC-SHA256: proves the message came from someone who has the key and did not change."""
@@ -190,7 +190,7 @@ def token(size=16):
     return _secrets.token_hex(size)
 
 
-# ── Senhas ───────────────────────────────────────────────────────────────────
+# ── Passwords ────────────────────────────────────────────────────────────────
 
 def hash_password(password):
     """Turns the password into something safe to store (PBKDF2-SHA256 with salt).
@@ -369,7 +369,7 @@ def _err(reason):
     return FujiErr(reason)
 
 
-# ── Cifrar (AES-256-GCM) ─────────────────────────────────────────────────────
+# ── Encrypting (AES-256-GCM) ─────────────────────────────────────────────────
 
 def encrypt(text, key):
     """Hides the text with AES-256-GCM. Only someone with the key can read it.

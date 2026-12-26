@@ -204,7 +204,7 @@ def test_readme_warns_about_the_counter_in_memory():
     assert "survive" in text and "restart" in text
 
 
-# ── cifrar (AES-256-GCM) ────────────────────────────────────────────────────
+# ── encrypting (AES-256-GCM) ────────────────────────────────────────────────
 
 import base64
 

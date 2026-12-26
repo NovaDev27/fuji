@@ -40,7 +40,9 @@ print(type(speed))             // → float
 ```
 
 Writing the type is optional: `let x: float = 1.5`, `fn f(a: int) -> str`. In a normal run the
-annotation is documentation; with `--check-types` Fuji checks it before running.
+annotation is documentation; with `--check-types` Fuji checks it before running: the variables with
+a type, and the arguments and the result of the functions in the file. A value that comes from a
+module or from Python is not checked.
 
 ## Units: write the unit right on the number
 
@@ -91,6 +93,8 @@ Units that Fuji knows:
 | electric (current, voltage, resistance, charge) | `A` `mA`, `V` `mV` `kV`, `ohm` `kohm`, `Ah` `mAh` |
 | angle, rotation | `rad` `deg`, `rad/s` `deg/s` `rpm` |
 | temperature | `K`, `°C` `C`, `°F` `F` |
+
+`cv` is metric horsepower (735.5 W).
 
 The unit goes right on the number or after one space (`2 m/s`), but with no spaces inside it:
 `2 m / s` is an error. Sine, cosine and arc with angles are in `fuji.units` (see Modules).
@@ -155,6 +159,8 @@ print(2 in [1, 2, 3], "Fu" in "Fuji")      // → true true
 - `div` is whole-number division: how many times it fits, rounding down (`-7 div 2` is `-4`,
   and `a == (a div b) * b + a % b`). With measures, only between two of the same kind:
   `10 m div 3 m` is `3`. `//` is a comment, not a division.
+- `not` applies to the whole comparison (`not x == 3` is `not (x == 3)`), and `and` comes before
+  `or`. Use parentheses when in doubt.
 - `true` and `false` aren't numbers: `true + 1` is an error and `1 == true` is `false`.
 
 ## Text
@@ -267,6 +273,8 @@ for k in range(5) {             // 0, 1, 2, 3, 4
 ```
 
 `range(end)`, `range(start, end)` and `range(start, end, step)`, without the `end`.
+
+`loop { ... }` repeats until a `break`.
 
 `match` chooses by the shape of the value:
 
@@ -411,6 +419,7 @@ print(clamped)                                           // → 100
 | `fuji.math` | `abs` `min` `max` `sum` `pow` `sqrt` `exp` `log` `log10` `floor` `ceil` `round`, `PI` and `E`. All but `exp`, `log` and `log10` accept a measure with a unit |
 | `fuji.io`, `fuji.json` | Read and write files, text, CSV and JSON (they return `Ok`/`Err`); `json.canonical` gives the JSON in one single form, for hashing or signing |
 | `fuji.cloud` | A service on the network (HTTP + JSON) and talking to one: routes, key, repeating tasks. [Example](#a-service-in-the-cloud) |
+| `fuji.validate`, `fuji.ml` | Check a form (`email`, `positive_number`, `min_length`) and the data of a machine learning model before training |
 | `fuji.datetime`, `fuji.log`, `fuji.http`, `fuji.db` | Date and time, logging, HTTP requests (`get`, `post`) and SQLite databases |
 
 Hiding a text and signing with a key pair:

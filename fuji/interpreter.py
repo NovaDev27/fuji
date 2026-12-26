@@ -352,7 +352,7 @@ class _FileMembers(Mapping):
 # ── Control signals ───────────────────────────────────────────────────────────
 
 class ReturnSignal(Exception):
-    def __init__(self, value): self.value = value
+    def __init__(self, value, line=0): self.value, self.line = value, line
 
 class BreakSignal(Exception):
     def __init__(self, label: str | None = None):
@@ -363,7 +363,7 @@ class ContinueSignal(Exception):
         self.label = label
 
 class ResultPropagateSignal(Exception):
-    def __init__(self, err): self.err = err
+    def __init__(self, err, line=0): self.err, self.line = err, line
 
 
 # ── Environment (scope) ───────────────────────────────────────────────────────
@@ -446,7 +446,7 @@ def _for_reuses_scope(node) -> bool:
     return can
 
 
-# ── Interpretador ─────────────────────────────────────────────────────────────
+# ── Interpreter ───────────────────────────────────────────────────────────────
 
 def _dispatch_table(interp, prefix: str) -> dict:
     """node type → method that runs that node, ready for every node of the AST.
@@ -468,10 +468,20 @@ def _dispatch_table(interp, prefix: str) -> dict:
 
 def _no_method(prefix: str, name: str):
     def missing(node, env):
-        if prefix == "_exec_":
-            raise NotImplementedError("Unsupported node: {0}".format(name))
+        word = {"ImplDeclaration": "impl", "InterfaceDeclaration": "interface"}.get(name)
+        if word:
+            raise _fuji_error("Runtime", "Fuji does not have '{0}' yet.".format(word),
+                              "Tip: put the data in a type and write functions that take it.")
         raise _fuji_error("Runtime", "Fuji does not know how to evaluate this expression yet ({0}).".format(name))
     return missing
+
+
+def _fuji_input(prompt=""):
+    try:
+        return input(prompt)
+    except EOFError:
+        raise _fuji_error("Runtime", "input() got no answer: the input ended.",
+                          "Tip: run the program in a terminal and type the answer.") from None
 
 
 _RECURSION_LIMIT = 50_000          # about 5,000 nested Fuji calls
@@ -497,7 +507,7 @@ class Interpreter:
         env = self.globals
         env.set("print",   lambda *a: self._output.print(*[self._to_str(x) for x in a]) or NULL)
         env.set("println", lambda *a: self._output.print(*[self._to_str(x) for x in a]) or NULL)
-        env.set("input",   lambda p="": input(p))
+        env.set("input",   _fuji_input)
         env.set("len",     _fuji_len)
         env.set("range",   _fuji_range)
         env.set("int",     _fuji_int)
@@ -627,10 +637,10 @@ class Interpreter:
             raise RuntimeError(
                 ("\n"
                  "╔══ FUJI ERROR — Runtime ═══════════════════\n"
-                 "║  The base class '{0}' was not found: {1}\n"
-                 "║  Tip: check if the path after extends is right.\n"
-                 "╚═══════════════════════════════════════════").format('.'.join(node.base_path), e)
-            )
+                 "║  The base class '{0}' was not found.\n"
+                 "║  Tip: extends takes a Python class, with its path: py.torch.nn.Module\n"
+                 "╚═══════════════════════════════════════════").format('.'.join(node.base_path))
+            ) from e
 
         # 2. Separates let (__init__) from fn (methods)
         init_lets = [s for s in node.body if isinstance(s, LetStatement)]
@@ -679,7 +689,7 @@ class Interpreter:
 
     def _exec_ReturnStatement(self, node: ReturnStatement, env: Environment):
         value = self._eval(node.value, env) if node.value else NULL
-        raise ReturnSignal(value)
+        raise ReturnSignal(value, node.line)
 
     def _exec_IfStatement(self, node: IfStatement, env: Environment):
         c = node.condition
@@ -808,7 +818,7 @@ class Interpreter:
             env.set(node.alias, self._import_file(path))
             return
 
-        # ── stdlib nativa (fuji.xxx) ────────────────────────────────────────
+        # ── native stdlib (fuji.xxx) ────────────────────────────────────────
         if len(path) >= 2 and path[0] == "fuji":
             mod_name = ".".join(path[1:])
             try:
@@ -1838,7 +1848,7 @@ class Interpreter:
     def _eval_ResultPropagate(self, n: ResultPropagate, env: Environment):
         val = self._eval(n.expr, env)
         if isinstance(val, FujiErr):
-            raise ResultPropagateSignal(val.value)
+            raise ResultPropagateSignal(val.value, n.line)
         if isinstance(val, FujiOk):
             return val.value
         return val
@@ -1846,7 +1856,7 @@ class Interpreter:
     def _eval_ReturnStatement(self, n: ReturnStatement, env: Environment):
         # Allows "x ?? return value": triggers the return of the current function
         value = self._eval(n.value, env) if n.value else NULL
-        raise ReturnSignal(value)
+        raise ReturnSignal(value, n.line)
 
     # ── Pattern matching ────────────────────────────────────────────────────────
 
@@ -2022,6 +2032,11 @@ def _give_name(f, name):
 def _fuji_len(x):
     if isinstance(x, (str, list, dict, tuple) + _DICT_VIEWS):
         return len(x)
+    if hasattr(x, "__len__") and not type(x).__module__.startswith("fuji"):
+        try:
+            return len(x)                 # a numpy array, a pandas table, a Python set
+        except TypeError:
+            pass
     raise _fuji_error("Types", ("len() counts the items of a text, list or dictionary, but got {0} "
                                "({1}).").format(kind_name(x), show_inside(x)))
 

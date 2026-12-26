@@ -220,7 +220,7 @@ def test_result_has_value():
     assert run('print(Ok(3).value, Err("x").value, Ok(3).value)') == "3 x 3"
 
 
-def test_match_desembrulha_ok_e_err():
+def test_match_unwraps_ok_and_err():
     src = ('fn f(x) { if x > 0 { return Ok(x * 2) }\n return Err("negative") }\n'
            'match f(3) {\n    Ok(v) -> print("ok", v)\n    Err(e) -> print("error", e)\n}\n'
            'match f(-1) {\n    Ok(v) -> print("ok", v)\n    Err(e) -> print("error", e)\n}\n'

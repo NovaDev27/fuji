@@ -80,14 +80,15 @@ Expected output of the last command: `2 suites, 19 cases, 0 failures`.
 - `m.value`, `m.unit` and `m.kind` ("length", "speed", ...).
 - `+`, `-`, `<`, `>`, `==` and `!=` only between measures of the same kind. Comparing
   meters with seconds is an error, not "false". The result of `+` and `-` stays in the
-  unit on the left. `%` and powers don't exist for measures (you get an error that says
-  what to do).
+  unit on the left. `%` and `**` don't exist for measures (you get an error that says
+  what to do). For a power, use `fuji.math.pow(3 m, 2)`.
 - `*` and `/` combine the units: `kg * m/s2` becomes `N`, `kW * h` becomes energy. The
   result comes in the International System (use `.to(...)` to change it). If the units
   cancel out (`m / m`), it becomes a plain number.
 - Units: `mm cm m km`, `g kg t`, `ms s min h`, `Hz`, `m2 cm2 m3 L`, `m/s km/h m/s2`,
   `N kN`, `J kJ Wh kWh`, `W kW MW cv`, `Pa kPa MPa bar`, `V mV kV`, `A mA`, `ohm kohm`,
   `Ah mAh`, `rad deg rad/s deg/s rpm`, `K °C C °F F`. Full list: `fuji.units.list()`.
+  `cv` is metric horsepower (735.5 W).
 - Angles: `fuji.units.sin(a)`, `cos(a)` and `tan(a)` take an angle (`30 deg`), and
   `fuji.units.arc(angle, radius)` gives the length of the arc. An angle is its own kind:
   it can't be added to a plain number.

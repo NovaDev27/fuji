@@ -97,5 +97,6 @@ def run_tests(directory: str | Path | None = None) -> bool:
         print(f"╚═══════════════════════════════════════════")
         return False
 
-    print("\n{0} suites, {1} cases, {2} failures".format(total_suites, total_cases, total_failures))
+    print("\n" + ", ".join("{0} {1}{2}".format(n, word, "" if n == 1 else "s") for n, word in (
+        (total_suites, "suite"), (total_cases, "case"), (total_failures, "failure"))))
     return total_failures == 0

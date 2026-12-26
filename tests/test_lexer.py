@@ -43,7 +43,7 @@ def test_int_separator():
     assert toks[0].type  == TokenType.INT
     assert toks[0].value == "1000000"
 
-# ── Literais float ────────────────────────────────────────────────────────────
+# ── Float literals ────────────────────────────────────────────────────────────
 def test_floats():
     assert lex("3.14")[0].type == TokenType.FLOAT
     assert lex("0.5")[0].type  == TokenType.FLOAT
@@ -67,7 +67,7 @@ def test_string_empty():
     assert t.type  == TokenType.STRING
     assert t.value == ""
 
-# ── Bool e null ───────────────────────────────────────────────────────────────
+# ── Bool and null ─────────────────────────────────────────────────────────────
 def test_bool():
     assert lex("true")[0].type  == TokenType.BOOL
     assert lex("false")[0].type == TokenType.BOOL
@@ -75,7 +75,7 @@ def test_bool():
 def test_null():
     assert lex("null")[0].type == TokenType.NULL
 
-# ── Operadores Fuji ───────────────────────────────────────────────────────────
+# ── Fuji operators ───────────────────────────────────────────────────────────
 def test_arrow():
     t = lex("->")[0]
     assert t.type  == TokenType.ARROW

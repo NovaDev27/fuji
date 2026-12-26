@@ -112,7 +112,7 @@ class Lexer:
                 if self._cur() == "\0":
                     raise LexerError("Block comment not closed (missing */)", line, col)
                 self._advance()
-            self._advance(); self._advance()  # consome */
+            self._advance(); self._advance()  # */
             return None
 
         # Strings
@@ -387,7 +387,7 @@ class Lexer:
                 return self._tok(TokenType.GTE, ">=", line, col)
             return self._tok(TokenType.GT, ">", line, col)
 
-        # Operadores simples
+        # Simple operators
         simple = {
             "+": TokenType.PLUS,
             "*": TokenType.STAR,

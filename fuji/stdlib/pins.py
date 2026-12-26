@@ -229,7 +229,7 @@ def _real(pins, action):
         raise _translate(e, pins)
 
 
-# ── Dispositivos ────────────────────────────────────────────────────────────
+# ── Devices ─────────────────────────────────────────────────────────────────
 
 class _Device:
     _kind = "pin"

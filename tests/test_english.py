@@ -201,12 +201,10 @@ print(ard.ask("DANCE"))
 
 
 def test_impl_for():
-    # "para" is the old word
     from fuji.lexer import Lexer
     from fuji.parser import Parser
-    for link in ("for", "for"):
-        code = f"impl Shape {link} Square {{\n    fn area(self) {{ return 4 }}\n}}\n"
-        assert Parser(Lexer(code).tokenize()).parse().body[0].type_name == "Square"
+    code = "impl Shape for Square {\n    fn area(self) { return 4 }\n}\n"
+    assert Parser(Lexer(code).tokenize()).parse().body[0].type_name == "Square"
 
 
 # ── the examples ──

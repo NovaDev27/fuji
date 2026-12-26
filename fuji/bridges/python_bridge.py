@@ -63,7 +63,7 @@ def _import_error(name: str, e: ImportError) -> str:
         # pip.
         lines.append("Fuji installed without Python only includes Python's standard library.")
         lines.append("Tip: to use libraries like numpy or pandas, install Fuji")
-        lines.append("with Python (see Installation in the README) and run it from there.")
+        lines.append("with Python (see Install in the README) and run it from there.")
     else:
         lines.append("Tip: install it with 'pip install {0}'.".format(missing.split('.')[0]))
     body = "".join(f"║  {l}\n" for l in lines)

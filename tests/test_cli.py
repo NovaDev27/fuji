@@ -254,7 +254,7 @@ def test_test_without_a_folder_uses_the_current_folder(tmp_path):
         'test "total" {\n    expect(1 + 1).to_be(2)\n}\n', encoding="utf-8")
     r = _run_in(tmp_path, "--test")
     assert r.returncode == 0
-    assert "1 suites, 1 cases, 0 failures" in _text(r)
+    assert "1 suite, 1 case, 0 failures" in _text(r)
 
 
 def test_test_in_a_folder_without_tests_is_an_error(tmp_path):

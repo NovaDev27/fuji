@@ -1,4 +1,4 @@
-// Your first program. Run it with:  fuji 01-hello.fj
+// Your first program. Run it with:  fuji examples/01-hello.fj
 let name = "Ana"
 let age = 12
 

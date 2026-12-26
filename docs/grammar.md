@@ -27,10 +27,10 @@ shows up for people who program in Fuji: `tests/test_no_python_showing.py` check
 program      ::= statement*
 
 statement    ::= decorator* (let_stmt | fn_decl | type_decl | extends_decl | pub_decl
-               | if_stmt | for_stmt | while_stmt | return_stmt | "break" | "continue"
+               | if_stmt | for_stmt | while_stmt | loop_stmt | return_stmt | "break" | "continue"
                | match_stmt | import_stmt | test_block
                | with_stmt | try_stmt
-               | expr_stmt)
+               | assignment | expr_stmt)
 
 let_stmt     ::= "let" ["immut"] IDENT [":" type] "=" expr
 fn_decl      ::= ["async"] "fn" IDENT "(" params? ")" ["->" type] block
@@ -41,9 +41,11 @@ extends_decl ::= "type" IDENT "extends" path "{" (let_stmt | fn_decl)* "}"
 if_stmt      ::= "if" expr block ["else" (if_stmt | block)]
 for_stmt     ::= "for" IDENT ("," IDENT)* "in" expr block   // for key, value in d
 while_stmt   ::= "while" expr block
+loop_stmt    ::= "loop" block                               // until a break
+assignment   ::= postfix "=" (assignment | expr)            // x = 1, items[0] = 1, p.x = 1
 return_stmt  ::= "return" expr?
 match_stmt   ::= "match" expr "{" arm* "}"
-arm          ::= pattern ("|" pattern)* ["if" expr] "->" (expr | block)
+arm          ::= pattern ("|" pattern)* ["if" expr] "->" (assignment | expr | return_stmt | block)
 pattern      ::= expr | list_pattern | tuple_pattern
 list_pattern ::= "[" [pattern ("," pattern)* [","]] [".." IDENT] "]"
 tuple_pattern ::= "(" [pattern ("," pattern)+ [","]] ")"
@@ -60,19 +62,22 @@ field        ::= IDENT ":" type
 path         ::= IDENT ("." IDENT)*
 
 type         ::= base_type "?"?
-base_type    ::= "int" | "float" | "str" | "bool" | "any"
+base_type    ::= "int" | "float" | "str" | "bool" | "any" | "fn"
                | "[" type "]"
                | "{" type ":" type "}"
                | "Result" "<" type "," type ">"
                | IDENT
 
 expr         ::= null_coal
-null_coal    ::= logic ("??" logic)*
-logic        ::= compare (("and"|"or") compare)*
-compare      ::= add (("=="|"!="|"<"|">"|"<="|">=") add)*
+null_coal    ::= or_expr ("??" (or_expr | return_stmt))*
+or_expr      ::= and_expr ("or" and_expr)*
+and_expr     ::= not_expr ("and" not_expr)*
+not_expr     ::= "not" not_expr | equality                  // not x == 3 is not (x == 3)
+equality     ::= compare (("=="|"!=") compare)*
+compare      ::= add (("<"|">"|"<="|">="|"in") add)*
 add          ::= mul (("+"|"-") mul)*
 mul          ::= unary (("*"|"/"|"%"|"div") unary)*
-unary        ::= ("-" | "not" | "await") unary | postfix
+unary        ::= ("-" | "await") unary | postfix
 postfix      ::= primary (call | index | member | "?")*
 call         ::= "(" (arg ("," arg)*)? ")"
 arg          ::= expr | IDENT "=" expr

@@ -65,7 +65,7 @@ fuji tracks/crypto/examples/signed-firmware.fj
 fuji tracks/crypto/examples/contribution-ledger.fj
 # original ledger: OK, 3 entries
 # swapped work: REFUSED, entry 2: the signature doesn't match the author's key
-# ... and 9 more lines, one for each fraud attempt and proof
+# ... and 8 more lines, one for each fraud attempt and proof, then the tests
 
 fuji tracks/crypto/examples/ledger-format-1.fj
 # club ledger (read from the file): OK, 13 entries

@@ -27,7 +27,7 @@ DB_PATH = os.path.join(os.path.dirname(__file__), "..", "test_concurrency.db")
 BASE = "http://127.0.0.1:5001"
 TIMEOUT = 10
 
-# ── Helpers HTTP ─────────────────────────────────────────────────────────────
+# ── HTTP helpers ─────────────────────────────────────────────────────────────
 
 def req(method, path, body=None):
     url = BASE + path
@@ -52,7 +52,7 @@ def post_item(name):
     return False, None, body.get("error", str(body))
 
 
-# ── Fixture: servidor ────────────────────────────────────────────────────────
+# ── Fixture: server ────────────────────────────────────────────────────────
 
 def start_server():
     """Starts the Fuji server in a separate process. Returns the process."""

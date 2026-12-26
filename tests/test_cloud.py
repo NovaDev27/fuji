@@ -294,6 +294,7 @@ def test_every_repeats_survives_an_error_and_stops_on_close(monkeypatch, capsys)
     while len(laps) < 3 and time.time() < end:
         time.sleep(0.01)
     app.close()
+    time.sleep(0.05)                           # a lap that had already started may finish
     total = len(laps)
     assert total >= 3 and "first one failed" in capsys.readouterr().err
     time.sleep(0.1)

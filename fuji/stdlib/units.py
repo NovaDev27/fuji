@@ -281,7 +281,7 @@ class Measure:
         self._scale = scale
         self._offset = offset      # only °C and °F: SI (kelvin) = value × scale + offset
 
-    # ── leitura ─────────────────────────────────────────────────────────
+    # ── reading ─────────────────────────────────────────────────────────
     @property
     def value(self):
         return (self._si - self._offset) / self._scale
@@ -703,7 +703,7 @@ def is_measure(x):
 
 
 def items_():
-    return list(_UNITS)
+    return unit_names()
 
 
 MODULE = {

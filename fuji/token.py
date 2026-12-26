@@ -3,7 +3,7 @@ from enum import Enum, auto
 
 
 class TokenType(Enum):
-    # ── Literais ──────────────────────────────────────────────────────────────
+    # ── Literals ──────────────────────────────────────────────────────────────
     INT        = auto()   # 42, 0, 999
     FLOAT      = auto()   # 3.14, 0.5
     STRING     = auto()   # "Hello, Fuji"
@@ -33,9 +33,9 @@ class TokenType(Enum):
     NOT        = auto()   # not
     ASSIGN     = auto()   # =
 
-    # ── Operadores especiais Fuji ─────────────────────────────────────────────
+    # ── Special operators of Fuji ─────────────────────────────────────────────
     ARROW      = auto()   # ->   (what a function returns)
-    SAFE_DOT   = auto()   # ?.   (acesso seguro nullable)
+    SAFE_DOT   = auto()   # ?.   (safe access, null passes through)
     COALESCE   = auto()   # ??   (fallback nullable)
     QUESTION   = auto()   # ?    (nullable type T?)
     SCOPE      = auto()   # ::   (scope resolution)
@@ -60,7 +60,7 @@ class TokenType(Enum):
     # ── Lambda ──────────────────────────────────────────────────────────────────
     PIPE       = auto()   # |
 
-    # ── Controle ─────────────────────────────────────────────────────────────
+    # ── Control ─────────────────────────────────────────────────────────────
     NEWLINE    = auto()
     EOF        = auto()
 

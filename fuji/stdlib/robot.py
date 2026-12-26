@@ -241,7 +241,7 @@ class Robot:
             self._arrival_time = 0.0
         self._record()
 
-    # ── leitura ──
+    # ── reading ───
     @property
     def x(self):
         return _m(self._x)
@@ -284,7 +284,7 @@ class Robot:
         ax, ay = self._arena._target
         return _m(_math.hypot(ax - self._x, ay - self._y))
 
-    # ── comando ──
+    # ── the command ───
     def wheels(self, left, right):
         ex = "r.wheels(0.3 m/s, 0.3 m/s)"
         ve = _si(left, _SPEED, "left wheel", ex)

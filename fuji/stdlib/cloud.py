@@ -176,7 +176,7 @@ def _to_response(value):
     return response(200, value)
 
 
-# ── Servidor ────────────────────────────────────────────────────────────────
+# ── Server ──────────────────────────────────────────────────────────────────
 
 def _parts(path):
     return [p for p in path.split("/") if p]
@@ -193,7 +193,7 @@ class Server:
         self._turn = _threading.Lock()    # one route at a time
         self._http = None
 
-    # ── montar ──────────────────────────────────────────────────────────────
+    # ── setting up ──────────────────────────────────────────────────────────
 
     def route(self, method, path, function):
         """route("POST", "/tasks/:id", function): the function receives the request."""
@@ -258,7 +258,7 @@ class Server:
             except Exception as e:
                 print("[{0}] error in the repeating task: {1}".format(self.name, e), file=_sys.stderr, flush=True)
 
-    # ── responder ───────────────────────────────────────────────────────────
+    # ── answering ───────────────────────────────────────────────────────────
 
     def _find(self, method, path):
         """(function, params, methods the path accepts). A fixed route wins over a :param one."""
@@ -317,7 +317,7 @@ class Server:
         headers = {} if raw_key is None else {"authorization": f"Bearer {raw_key}"}
         return self._answer(method.upper(), path, headers, body)
 
-    # ── rede ────────────────────────────────────────────────────────────────
+    # ── network ─────────────────────────────────────────────────────────────
 
     def _turn_on(self, port):
         in_cloud = _os.environ.get("PORT", "").strip()

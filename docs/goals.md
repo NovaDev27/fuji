@@ -18,8 +18,8 @@ signed message or an exact ledger without changing language.
   Fuji you can write the control, watch the robot crash, fix it and watch it arrive, all on
   the computer. And units in the syntax catch the most common mistake before the robot moves.
 - **Engineering:** the most expensive mistake in this world is a unit mistake. A NASA probe
-  (Mars Climate Orbiter, 1999) was lost because one program sent pound-force and the other
-  read newtons. In Fuji, adding meters and seconds stops the program right away, with an
+  (Mars Climate Orbiter, 1999) was lost because one program sent pound-force seconds and
+  the other read newton-seconds. In Fuji, adding meters and seconds stops the program right away, with an
   explanation.
 - **Crypto:** connected robots and sensors are easy targets: anyone can listen to the radio
   and anyone can transmit. Fuji brings the right pieces (signature, key pair, encryption,

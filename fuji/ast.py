@@ -219,7 +219,7 @@ class UnaryOp:
 
 @dataclass
 class CallArg:
-    name:  str | None  # None = argumento posicional
+    name:  str | None  # None = positional argument
     value: Any
     line:  int         = field(default=0, repr=False)
     col:   int         = field(default=0, repr=False)

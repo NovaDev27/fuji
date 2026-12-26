@@ -96,9 +96,11 @@ shell_file() {
 # ── Uninstall ────────────────────────────────────────────────────────────
 
 if [ "$UNINSTALL" = "1" ]; then
-    rm -rf "$DEST"
+    # Only Fuji's own folder: FUJI_DEST may be a folder with other things in it.
+    rm -rf "$FOLDER"
+    rmdir "$DEST" 2>/dev/null || true
     if has_mark "$BIN/fuji"; then rm -f "$BIN/fuji"; fi
-    echo "Fuji removed from $DEST and $BIN/fuji."
+    echo "Fuji removed from $FOLDER and $BIN/fuji."
     if [ "$NO_PATH_EDIT" != "1" ]; then
         RC="$(shell_file)"
         if [ -f "$RC" ] && has_mark "$RC"; then

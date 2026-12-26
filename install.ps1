@@ -272,7 +272,7 @@ function Install-Fuji {
         $Version = & $Exe --version
         if ($LASTEXITCODE -ne 0) {
             Write-FujiError @("Fuji was installed but did not answer.",
-                              "If the antivirus blocked it, see the Install section of the README.",
+                              "If the antivirus blocked it, allow Fuji there and run this again.",
                               "Report it at https://github.com/$Repo/issues")
             return $false
         }

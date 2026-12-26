@@ -45,12 +45,12 @@ class _Meas:
         return U._describe(self.dim, self.unit)
 
 
-def _literal_value(no):
+def _literal_value(node):
     """The number written in the code (5, -2.5), for the message; otherwise None."""
-    if isinstance(no, (A.IntLiteral, A.FloatLiteral)):
-        return U._format(no.value)
-    if isinstance(no, A.UnaryOp) and no.op == "-" and isinstance(no.operand, (A.IntLiteral, A.FloatLiteral)):
-        return U._format(-no.operand.value)
+    if isinstance(node, (A.IntLiteral, A.FloatLiteral)):
+        return U._format(node.value)
+    if isinstance(node, A.UnaryOp) and node.op == "-" and isinstance(node.operand, (A.IntLiteral, A.FloatLiteral)):
+        return U._format(-node.operand.value)
     return None
 
 
@@ -61,28 +61,28 @@ class UnitError(Exception):
         self.lines = lines
 
 
-def _children(no):
-    if isinstance(no, list):
-        for x in no:
+def _children(node):
+    if isinstance(node, list):
+        for x in node:
             yield from _children(x)
-    elif isinstance(no, tuple):
-        for x in no:
+    elif isinstance(node, tuple):
+        for x in node:
             yield from _children(x)
-    elif is_dataclass(no):
-        yield no
+    elif is_dataclass(node):
+        yield node
 
 
-def _all(no):
+def _all(node):
     """The node and everything inside it."""
-    for x in _children(no):
+    for x in _children(node):
         yield x
         for _, value in _fields(x):
             yield from _all(value)
 
 
-def _fields(no):
-    for f in fields(no):
-        yield f.name, getattr(no, f.name)
+def _fields(node):
+    for f in fields(node):
+        yield f.name, getattr(node, f.name)
 
 
 class _Checker:
@@ -99,32 +99,32 @@ class _Checker:
         self._seen: dict[int, object] = {}
 
     # ── First pass: how many times each name is created or reassigned ───
-    def _collect(self, no):
-        if isinstance(no, (list, tuple)):
-            for x in no:
+    def _collect(self, node):
+        if isinstance(node, (list, tuple)):
+            for x in node:
                 self._collect(x)
             return
-        if not is_dataclass(no):
+        if not is_dataclass(node):
             return
-        if isinstance(no, A.LetStatement):
-            self.let_count[no.name] = self.let_count.get(no.name, 0) + 1
-            if isinstance(no.value, A.LambdaExpression):
-                self._functions.setdefault(no.name, []).append(no.value)
-        elif isinstance(no, A.AssignExpression) and isinstance(no.target, A.Identifier):
-            self.reassigned.add(no.target.name)
-            if isinstance(no.value, A.LambdaExpression):
-                self._functions.setdefault(no.target.name, []).append(no.value)
-        elif isinstance(no, A.FnDeclaration):
-            self._functions.setdefault(no.name, []).append(no)
-        elif isinstance(no, A.TryCatchStatement):
-            self._trys.append(no.try_body)
-        for _, value in _fields(no):
+        if isinstance(node, A.LetStatement):
+            self.let_count[node.name] = self.let_count.get(node.name, 0) + 1
+            if isinstance(node.value, A.LambdaExpression):
+                self._functions.setdefault(node.name, []).append(node.value)
+        elif isinstance(node, A.AssignExpression) and isinstance(node.target, A.Identifier):
+            self.reassigned.add(node.target.name)
+            if isinstance(node.value, A.LambdaExpression):
+                self._functions.setdefault(node.target.name, []).append(node.value)
+        elif isinstance(node, A.FnDeclaration):
+            self._functions.setdefault(node.name, []).append(node)
+        elif isinstance(node, A.TryCatchStatement):
+            self._trys.append(node.try_body)
+        for _, value in _fields(node):
             self._collect(value)
 
     @staticmethod
-    def _used_names(no):
+    def _used_names(node):
         """Names that show up in a piece of code (variable, function or method called)."""
-        for x in _all(no):
+        for x in _all(node):
             if isinstance(x, A.Identifier):
                 yield x.name
             elif isinstance(x, A.MemberAccess):
@@ -144,7 +144,7 @@ class _Checker:
                 pending.extend(self._used_names(f.body))
         return protected
 
-    # ── escopos ─────────────────────────────────────────────────────────
+    # ── scopes ──────────────────────────────────────────────────────────
     def _open(self, function=False, names=()):
         self.scopes.append(({n: None for n in names}, function))
 
@@ -174,135 +174,135 @@ class _Checker:
         self.scopes[-1][0][name] = kind
 
     # ── Second pass: checks each piece of math ──────────────────────────
-    def check(self, no):
-        if isinstance(no, (list, tuple)):
-            for x in no:
+    def check(self, node):
+        if isinstance(node, (list, tuple)):
+            for x in node:
                 self.check(x)
             return
-        if not is_dataclass(no):
+        if not is_dataclass(node):
             return
-        if isinstance(no, A.LetStatement):
-            self.check(no.value)
-            self._set(no.name, self.kind(no.value))
+        if isinstance(node, A.LetStatement):
+            self.check(node.value)
+            self._set(node.name, self.kind(node.value))
             return
-        if isinstance(no, A.TryCatchStatement):      # an error there may be on purpose
-            self._open(names=[no.catch_var])
-            self.check(no.catch_body)
+        if isinstance(node, A.TryCatchStatement):      # an error there may be on purpose
+            self._open(names=[node.catch_var])
+            self.check(node.catch_body)
             self._close()
             return
-        if isinstance(no, A.TypeExtendsStatement):
+        if isinstance(node, A.TypeExtendsStatement):
             return
-        if isinstance(no, (A.FnDeclaration, A.LambdaExpression)):
-            if isinstance(no, A.FnDeclaration):
-                self._set(no.name, None)
-            if id(no) in self._protected:      # runs inside a try: the error may be on purpose
+        if isinstance(node, (A.FnDeclaration, A.LambdaExpression)):
+            if isinstance(node, A.FnDeclaration):
+                self._set(node.name, None)
+            if id(node) in self._protected:      # runs inside a try: the error may be on purpose
                 return
-            self._open(function=True, names=[p.name for p in no.params])
-            for p in no.params:
+            self._open(function=True, names=[p.name for p in node.params])
+            for p in node.params:
                 self.check(getattr(p, "default", None))
-            self.check(no.body)
+            self.check(node.body)
             self._close()
             return
-        if isinstance(no, A.ForStatement):
-            self.check(no.iterable)
-            self._open(names=no.variables or [no.variable])
-            self.check(no.body)
+        if isinstance(node, A.ForStatement):
+            self.check(node.iterable)
+            self._open(names=node.variables or [node.variable])
+            self.check(node.body)
             self._close()
             return
-        if isinstance(no, A.WithStatement):
-            self.check(no.expr)
-            self._open(names=[no.variable] if no.variable else [])
-            self.check(no.body)
+        if isinstance(node, A.WithStatement):
+            self.check(node.expr)
+            self._open(names=[node.variable] if node.variable else [])
+            self.check(node.body)
             self._close()
             return
-        if isinstance(no, A.MatchArm):
-            bound = [p.name for p in _children(no.pattern) if isinstance(p, A.Identifier)]
-            bound += [p.name for p in _all(no.pattern) if isinstance(p, A.CapturePattern)]
-            bound += [p.rest for p in _all(no.pattern) if isinstance(p, A.ListPattern) and p.rest]
+        if isinstance(node, A.MatchArm):
+            bound = [p.name for p in _children(node.pattern) if isinstance(p, A.Identifier)]
+            bound += [p.name for p in _all(node.pattern) if isinstance(p, A.CapturePattern)]
+            bound += [p.rest for p in _all(node.pattern) if isinstance(p, A.ListPattern) and p.rest]
             self._open(names=bound)
-            self.check(no.guard)
-            self.check(no.body)
+            self.check(node.guard)
+            self.check(node.body)
             self._close()
             return
-        if isinstance(no, A.Block):
+        if isinstance(node, A.Block):
             self._open()
-            self.check(no.stmts)
+            self.check(node.stmts)
             self._close()
             return
-        if isinstance(no, A.ImportStatement):
-            if isinstance(no.alias, str):
-                self._set(no.alias, None)
+        if isinstance(node, A.ImportStatement):
+            if isinstance(node.alias, str):
+                self._set(node.alias, None)
             return
-        if isinstance(no, (A.BinaryOp, A.UnaryOp, A.CallExpression, A.UnitLiteral)):
-            self.kind(no)
-        for _, value in _fields(no):
+        if isinstance(node, (A.BinaryOp, A.UnaryOp, A.CallExpression, A.UnitLiteral)):
+            self.kind(node)
+        for _, value in _fields(node):
             self.check(value)
 
-    def kind(self, no):
-        key = id(no)
+    def kind(self, node):
+        key = id(node)
         if key in self._seen:
             return self._seen[key]
-        t = self._kind(no)
+        t = self._kind(node)
         self._seen[key] = t
         return t
 
-    def _kind(self, no):
-        if isinstance(no, A.UnitLiteral):
-            if no.unit not in U._UNITS:
+    def _kind(self, node):
+        if isinstance(node, A.UnitLiteral):
+            if node.unit not in U._UNITS:
                 return None
-            _, dim = U._UNITS[no.unit]
-            return _Meas(dim, U._OFFSET.get(no.unit, 0.0), no.unit)
-        if isinstance(no, (A.IntLiteral, A.FloatLiteral)):
+            _, dim = U._UNITS[node.unit]
+            return _Meas(dim, U._OFFSET.get(node.unit, 0.0), node.unit)
+        if isinstance(node, (A.IntLiteral, A.FloatLiteral)):
             return _NUM
-        if isinstance(no, A.Identifier):
-            return self._variable(no.name)
-        if isinstance(no, A.UnaryOp):
-            t = self.kind(no.operand)
-            return t if no.op == "-" else None
-        if isinstance(no, A.BinaryOp):
-            return self._binary(no)
-        if isinstance(no, A.CallExpression):
-            return self._call(no)
+        if isinstance(node, A.Identifier):
+            return self._variable(node.name)
+        if isinstance(node, A.UnaryOp):
+            t = self.kind(node.operand)
+            return t if node.op == "-" else None
+        if isinstance(node, A.BinaryOp):
+            return self._binary(node)
+        if isinstance(node, A.CallExpression):
+            return self._call(node)
         return None
 
     def _variable(self, name):
         return self._look_for(name)
 
-    def _call(self, no):
-        callee = no.callee
-        if not isinstance(callee, A.MemberAccess) or no.kwargs:
+    def _call(self, node):
+        callee = node.callee
+        if not isinstance(callee, A.MemberAccess) or node.kwargs:
             return None
         # fuji.units.measure(80, "km/h")
         if (callee.member in ("measure", *_OLD_MEASURE) and isinstance(callee.obj, A.MemberAccess)
                 and _legacy.module(callee.obj.member) == "units" and isinstance(callee.obj.obj, A.Identifier)
-                and callee.obj.obj.name == "fuji" and len(no.args) == 2
-                and isinstance(no.args[1], A.StringLiteral) and no.args[1].value in U._UNITS
-                and self.kind(no.args[0]) == _NUM):
-            un = no.args[1].value
+                and callee.obj.obj.name == "fuji" and len(node.args) == 2
+                and isinstance(node.args[1], A.StringLiteral) and node.args[1].value in U._UNITS
+                and self.kind(node.args[0]) == _NUM):
+            un = node.args[1].value
             return _Meas(U._UNITS[un][1], U._OFFSET.get(un, 0.0), un)
         # x.to("km")
-        if (_legacy.WORDS.get(callee.member, callee.member) == "to" and len(no.args) == 1
-                and isinstance(no.args[0], A.StringLiteral) and no.args[0].value in U._UNITS):
+        if (_legacy.WORDS.get(callee.member, callee.member) == "to" and len(node.args) == 1
+                and isinstance(node.args[0], A.StringLiteral) and node.args[0].value in U._UNITS):
             origin = self.kind(callee.obj)
             if not isinstance(origin, _Meas):
                 return None
-            un = no.args[0].value
+            un = node.args[0].value
             dim = U._UNITS[un][1]
             if tuple(dim) != origin.dim:
                 raise UnitError(
-                    no.line,
+                    node.line,
                     "Can't convert {0} to {1}.".format(origin.describe(), U._describe(tuple(dim), un)),
                     "Tip: you can only convert between units of the same kind (e.g. km/h to m/s, min to s).")
             return _Meas(dim, U._OFFSET.get(un, 0.0), un)
         return None
 
-    def _binary(self, no):
-        e, d = self.kind(no.left), self.kind(no.right)
-        op = no.op
+    def _binary(self, node):
+        e, d = self.kind(node.left), self.kind(node.right)
+        op = node.op
         med_e, med_d = isinstance(e, _Meas), isinstance(d, _Meas)
         if not (med_e or med_d):
             return _NUM if (e == _NUM and d == _NUM and op in ("+", "-", "*", "/", "%", "div")) else None
-        line = no.line
+        line = node.line
         if op in ("+", "-", "<", ">", "<=", ">=", "==", "!="):
             verb = {"+": "add", "-": "subtract"}.get(op, "compare")
             if med_e and med_d and e.dim != d.dim:
@@ -312,7 +312,7 @@ class _Checker:
                     "Tip: this only works with measurements of the same kind. Check if the math makes sense.")
             if (med_e and d == _NUM) or (med_d and e == _NUM):
                 m = e if med_e else d
-                n = _literal_value(no.right if med_e else no.left)
+                n = _literal_value(node.right if med_e else node.left)
                 if n is None:
                     raise UnitError(
                         line,
@@ -377,7 +377,7 @@ class _Checker:
         return None
 
 
-def check(program) -> "ErroDeUnidade | None":
+def check(program) -> "UnitError | None":
     """Returns the first certain unit error of the program, or None."""
     c = _Checker(program)
     try:

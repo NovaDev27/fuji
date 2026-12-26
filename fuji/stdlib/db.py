@@ -2,6 +2,7 @@
 fuji/stdlib/db.py: databases with Result
 Wraps sqlite3 and psycopg2 in Ok/Err so that no raw Python exception shows up.
 """
+import functools as _functools
 import sqlite3 as _sqlite3
 import queue as _queue
 from fuji.bridges.python_bridge import py_to_fuji
@@ -15,6 +16,19 @@ def _err(msg):
     return FujiErr(msg)
 
 
+def _opens_first(open_name, arg):
+    """For people who forget the ?: the value is still inside the Ok (or never came: Err)."""
+    def decorate(fn):
+        @_functools.wraps(fn)
+        def checked(first, *rest, **named):
+            if isinstance(first, (FujiOk, FujiErr)):
+                return _err(f"{fn.__name__}: open the result first, with ? at the end: "
+                            f"let {arg} = db.{open_name}(...)?")
+            return fn(first, *rest, **named)
+        return checked
+    return decorate
+
+
 # ── sqlite ──────────────────────────────────────────────────────────────────
 
 def sqlite_connect(database: str, check_same_thread: bool = True) -> object:
@@ -25,6 +39,7 @@ def sqlite_connect(database: str, check_same_thread: bool = True) -> object:
         return _err(f"sqlite_connect: {e}")
 
 
+@_opens_first("sqlite_connect", "conn")
 def sqlite_close(conn) -> object:
     try:
         conn.close()
@@ -33,6 +48,7 @@ def sqlite_close(conn) -> object:
         return _err(f"sqlite_close: {e}")
 
 
+@_opens_first("sqlite_connect", "conn")
 def sqlite_execute(conn, sql: str, params: tuple | None = None) -> object:
     try:
         cursor = conn.cursor()
@@ -45,6 +61,7 @@ def sqlite_execute(conn, sql: str, params: tuple | None = None) -> object:
         return _err(f"sqlite_execute: {e}")
 
 
+@_opens_first("sqlite_execute", "cursor")
 def sqlite_fetchone(cursor) -> object:
     try:
         row = cursor.fetchone()
@@ -53,6 +70,7 @@ def sqlite_fetchone(cursor) -> object:
         return _err(f"sqlite_fetchone: {e}")
 
 
+@_opens_first("sqlite_execute", "cursor")
 def sqlite_fetchall(cursor) -> object:
     try:
         rows = cursor.fetchall()
@@ -61,6 +79,7 @@ def sqlite_fetchall(cursor) -> object:
         return _err(f"sqlite_fetchall: {e}")
 
 
+@_opens_first("sqlite_connect", "conn")
 def sqlite_commit(conn) -> object:
     try:
         conn.commit()
@@ -69,6 +88,7 @@ def sqlite_commit(conn) -> object:
         return _err(f"sqlite_commit: {e}")
 
 
+@_opens_first("sqlite_connect", "conn")
 def sqlite_rollback(conn) -> object:
     try:
         conn.rollback()
@@ -88,6 +108,7 @@ def pg_connect(dsn: str) -> object:
         return _err(f"pg_connect: {e}")
 
 
+@_opens_first("pg_connect", "conn")
 def pg_close(conn) -> object:
     try:
         conn.close()
@@ -96,6 +117,7 @@ def pg_close(conn) -> object:
         return _err(f"pg_close: {e}")
 
 
+@_opens_first("pg_connect", "conn")
 def pg_execute(conn, sql: str, params: tuple | None = None) -> object:
     try:
         cursor = conn.cursor()
@@ -108,6 +130,7 @@ def pg_execute(conn, sql: str, params: tuple | None = None) -> object:
         return _err(f"pg_execute: {e}")
 
 
+@_opens_first("pg_execute", "cursor")
 def pg_fetchone(cursor) -> object:
     try:
         row = cursor.fetchone()
@@ -116,6 +139,7 @@ def pg_fetchone(cursor) -> object:
         return _err(f"pg_fetchone: {e}")
 
 
+@_opens_first("pg_execute", "cursor")
 def pg_fetchall(cursor) -> object:
     try:
         rows = cursor.fetchall()
@@ -124,6 +148,7 @@ def pg_fetchall(cursor) -> object:
         return _err(f"pg_fetchall: {e}")
 
 
+@_opens_first("pg_connect", "conn")
 def pg_commit(conn) -> object:
     try:
         conn.commit()
@@ -132,6 +157,7 @@ def pg_commit(conn) -> object:
         return _err(f"pg_commit: {e}")
 
 
+@_opens_first("pg_connect", "conn")
 def pg_rollback(conn) -> object:
     try:
         conn.rollback()

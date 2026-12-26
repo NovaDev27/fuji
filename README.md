@@ -82,7 +82,7 @@ Longer lessons, each with programs that run and tests:
 | `fuji.finance` | money in exact cents, interest, installments, a double-entry ledger, and Brazilian Pix and boleto |
 | `fuji.crypto` | hashes, signatures, encryption and passwords |
 | `fuji.cloud` | a small web service and requests to other services |
-| `fuji.validate`, `fuji.json`, `fuji.math`, `fuji.log`, `fuji.db`, `fuji.ml` | the everyday tools |
+| `fuji.math`, `fuji.io`, `fuji.json`, `fuji.datetime`, `fuji.validate`, `fuji.log`, `fuji.http`, `fuji.db`, `fuji.ml` | the everyday tools |
 | `py.*` | Python's standard library (and any Python package, in the Python install) |
 
 ## Limits, up front
