@@ -84,7 +84,7 @@ KEYWORDS: set[str] = {
     # Testes
     "test", "esperar",
     # Modificadores
-    "imut", "extends",
+    "imut", "immut", "extends",
     # Interfaces
     "interface", "para",
     # Contexto e erros

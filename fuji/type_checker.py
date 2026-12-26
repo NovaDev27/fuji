@@ -9,6 +9,7 @@ Valida:
   - Mutabilidade (let imut não pode ser reatribuída)
 """
 
+from .idiomas import t as _t
 from . import ast as A
 
 
@@ -71,7 +72,7 @@ class TypeChecker:
     def _err(self, msg: str, node):
         line = getattr(node, "line", 0)
         col = getattr(node, "col", 0)
-        self.errors.append(f"Linha {line}:{col} — {msg}")
+        self.errors.append(_t("Linha {0}:{1} — {2}", line, col, msg))
 
     def _to_type(self, ann: A.TypeAnnotation | None) -> T | None:
         """Converte TypeAnnotation da AST → T interno."""
@@ -203,7 +204,7 @@ class TypeChecker:
             return
         if expected == actual:
             return
-        self._err(f"{msg}: esperava '{expected}', mas expressão é '{actual}'", node)
+        self._err(_t("{0}: esperava '{1}', mas expressão é '{2}'", msg, expected, actual), node)
 
     # ── Análise do programa ────────────────────────────────────────────────────
 
@@ -230,7 +231,7 @@ class TypeChecker:
             ann_t = self._to_type(stmt.type_ann)
             if ann_t:
                 self._check_type(ann_t, val_t,
-                                 f"Variável '{stmt.name}' tem tipo anotado",
+                                 _t("Variável '{0}' tem tipo anotado", stmt.name),
                                  stmt)
             env[stmt.name] = ann_t or val_t
 
@@ -269,7 +270,7 @@ class TypeChecker:
             if self._expected_ret and stmt.value:
                 val_t = self._infer(stmt.value, env) or ANY
                 self._check_type(self._expected_ret, val_t,
-                                 "Tipo do valor de retorno", stmt)
+                                 _t("Tipo do valor de retorno"), stmt)
 
         elif isinstance(stmt, A.MatchStatement):
             subj_t = self._infer(stmt.subject, env)

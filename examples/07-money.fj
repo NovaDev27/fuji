@@ -1,0 +1,20 @@
+// Money without losing a cent, and a ledger that refuses a wrong entry.
+import fuji.finance as fin
+
+let bill = fin.money("100.00", "USD")
+print(bill.split(3))
+
+let loan = fin.money("1,200.00", "USD")
+for row in fin.price(loan, fin.rate(2, "month"), 3) {
+    print("{row["number"]}: pay {row["installment"]}, left {row["balance"]}")
+}
+
+let ledger = fin.ledger()
+ledger.account("cash", "asset", false, "USD")
+ledger.account("customer:ana", "liability", false, "USD")
+ledger.account("customer:leo", "liability", false, "USD")
+
+print(ledger.post("dep-1", "Deposit", {"cash": bill}, {"customer:ana": bill}))
+print(ledger.transfer("t-1", "customer:ana", "customer:leo", fin.money("30.00", "USD"), "Lunch"))
+print(ledger.transfer("t-2", "customer:ana", "customer:leo", fin.money("500.00", "USD"), "Too much"))
+print("Ana: {ledger.balance("customer:ana")}  Leo: {ledger.balance("customer:leo")}")

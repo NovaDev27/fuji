@@ -7,7 +7,7 @@ O que funciona, o que não funciona e o que ninguém conferiu ainda. Conferido e
 `import py.nome` abre qualquer biblioteca instalada no Python que roda a Fuji. Na
 Fuji instalada **sem Python** só existe a biblioteca padrão dele (`json`, `re`,
 `sqlite3`...): para pandas ou Flask, instale a Fuji com Python
-([README](../README.md)).
+([README](../README.pt-BR.md)).
 
 ## O que a ligação com o Python aceita
 

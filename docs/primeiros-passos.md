@@ -12,7 +12,7 @@ escrito depois de `// →`, que é o que aparece na tela.
 ## 0. Instalar e rodar
 
 **Instalar.** Não precisa de Python: é um comando só, copiado da
-[Instalação no README](../README.md#instalação). Confira com `fuji --version`;
+[Instalação no README](../README.pt-BR.md#instalação). Confira com `fuji --version`;
 se o terminal disser que não conhece `fuji`, **feche o terminal e abra outro**.
 
 **Uma pasta para os seus programas.** No terminal, crie uma pasta e entre

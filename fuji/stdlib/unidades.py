@@ -39,6 +39,8 @@ Internamente tudo é guardado no Sistema Internacional (m, kg, s, rad).
 """
 
 import math as _math
+from ..idiomas import EM_INGLES, t as _t
+from ..idiomas.nomes import apelidar as _apelidar
 
 # Dimensão = expoentes de (comprimento, massa, tempo, ângulo, temperatura, corrente).
 # Ex.: m/s2 = (1, 0, -2, 0, 0, 0)
@@ -100,8 +102,10 @@ _UNIDADES = {
     # ângulo e rotação
     "rad": (1.0, (0, 0, 0, 1, 0, 0)),
     "grau": (_math.pi / 180, (0, 0, 0, 1, 0, 0)),
+    "deg": (_math.pi / 180, (0, 0, 0, 1, 0, 0)),          # grau, em inglês
     "rad/s": (1.0, (0, 0, -1, 1, 0, 0)),
     "grau/s": (_math.pi / 180, (0, 0, -1, 1, 0, 0)),
+    "deg/s": (_math.pi / 180, (0, 0, -1, 1, 0, 0)),
     "rpm": (2 * _math.pi / 60, (0, 0, -1, 1, 0, 0)),
     # temperatura: K é a escala absoluta (0 K = zero de calor) e vale em
     # qualquer conta. °C e °F têm deslocamento (ver _DESLOCAMENTO); C e F são
@@ -145,25 +149,25 @@ _SI_DA_DIMENSAO = {
 }
 
 _NOME_DA_DIMENSAO = {
-    (1, 0, 0, 0, 0, 0): "comprimento",
-    (0, 1, 0, 0, 0, 0): "massa",
-    (0, 0, 1, 0, 0, 0): "tempo",
-    (0, 0, -1, 0, 0, 0): "frequência",
-    (2, 0, 0, 0, 0, 0): "área",
-    (3, 0, 0, 0, 0, 0): "volume",
-    (1, 0, -1, 0, 0, 0): "velocidade",
-    (1, 0, -2, 0, 0, 0): "aceleração",
-    (1, 1, -2, 0, 0, 0): "força",
-    (2, 1, -2, 0, 0, 0): "energia",
-    (2, 1, -3, 0, 0, 0): "potência",
-    (-1, 1, -2, 0, 0, 0): "pressão",
-    (0, 0, 0, 0, 0, 1): "corrente elétrica",
-    (2, 1, -3, 0, 0, -1): "tensão elétrica",
-    (2, 1, -3, 0, 0, -2): "resistência elétrica",
-    (0, 0, 1, 0, 0, 1): "carga elétrica",
-    (0, 0, 0, 1, 0, 0): "ângulo",
-    (0, 0, -1, 1, 0, 0): "velocidade angular",
-    (0, 0, 0, 0, 1, 0): "temperatura",
+    (1, 0, 0, 0, 0, 0): _t("comprimento"),
+    (0, 1, 0, 0, 0, 0): _t("massa"),
+    (0, 0, 1, 0, 0, 0): _t("tempo"),
+    (0, 0, -1, 0, 0, 0): _t("frequência"),
+    (2, 0, 0, 0, 0, 0): _t("área"),
+    (3, 0, 0, 0, 0, 0): _t("volume"),
+    (1, 0, -1, 0, 0, 0): _t("velocidade"),
+    (1, 0, -2, 0, 0, 0): _t("aceleração"),
+    (1, 1, -2, 0, 0, 0): _t("força"),
+    (2, 1, -2, 0, 0, 0): _t("energia"),
+    (2, 1, -3, 0, 0, 0): _t("potência"),
+    (-1, 1, -2, 0, 0, 0): _t("pressão"),
+    (0, 0, 0, 0, 0, 1): _t("corrente elétrica"),
+    (2, 1, -3, 0, 0, -1): _t("tensão elétrica"),
+    (2, 1, -3, 0, 0, -2): _t("resistência elétrica"),
+    (0, 0, 1, 0, 0, 1): _t("carga elétrica"),
+    (0, 0, 0, 1, 0, 0): _t("ângulo"),
+    (0, 0, -1, 1, 0, 0): _t("velocidade angular"),
+    (0, 0, 0, 0, 1, 0): _t("temperatura"),
 }
 
 _SEM_DIMENSAO = (0, 0, 0, 0, 0, 0)
@@ -207,9 +211,10 @@ def _piso_sem_ruido(q):
 def _erro(*linhas):
     corpo = "\n".join(f"║  {l}" for l in linhas)
     return RuntimeError(
-        "\n╔══ ERRO FUJI — Unidades ═══════════════════\n"
-        f"{corpo}\n"
-        "╚═══════════════════════════════════════════"
+        _t("\n"
+           "╔══ ERRO FUJI — Unidades ═══════════════════\n"
+           "{0}\n"
+           "╚═══════════════════════════════════════════", corpo)
     )
 
 
@@ -296,10 +301,9 @@ class Medida:
         escala, dim = _pegar_unidade(unidade)
         if dim != self._dim:
             raise _erro(
-                f"Não dá pra converter {_descrever(self._dim, self._unidade)} "
-                f"em {_descrever(dim, unidade)}.",
-                "Dica: só dá pra converter entre unidades do mesmo tipo "
-                "(ex.: km/h em m/s, min em s).",
+                _t("Não dá pra converter {0} em {1}.",
+                   _descrever(self._dim, self._unidade), _descrever(dim, unidade)),
+                _t("Dica: só dá pra converter entre unidades do mesmo tipo (ex.: km/h em m/s, min em s)."),
             )
         return Medida(self._si, dim, unidade, escala, _DESLOCAMENTO.get(unidade, 0.0))
 
@@ -310,56 +314,56 @@ class Medida:
     def _mesmo_tipo(self, outra, verbo):
         if not isinstance(outra, Medida) and not _eh_numero(outra):
             raise _erro(
-                f"Não dá pra {verbo} {_descrever(self._dim, self._unidade)} "
-                f"com '{_formatar(outra)}', que não é medida.",
-                "Dica: só dá pra fazer isso entre medidas do mesmo tipo.",
+                _t("Não dá pra {0} {1} com '{2}', que não é medida.",
+                   verbo, _descrever(self._dim, self._unidade), _formatar(outra)),
+                _t("Dica: só dá pra fazer isso entre medidas do mesmo tipo."),
             )
         if not isinstance(outra, Medida):
             raise _erro(
-                f"Não dá pra {verbo} {_descrever(self._dim, self._unidade)} "
-                f"com um número sem unidade ({_formatar(outra)}).",
-                f"Dica: escreva a unidade colada no número ({_formatar(outra)} {self._unidade}). "
-                f"Se o número vem de uma variável, crie ela já com unidade, ex.: let x = {_formatar(outra)} {self._unidade}.",
+                _t("Não dá pra {0} {1} com um número sem unidade ({2}).",
+                   verbo, _descrever(self._dim, self._unidade), _formatar(outra)),
+                _t("Dica: escreva a unidade colada no número ({0} {1}). Se o número vem de uma "
+                   "variável, crie ela já com unidade, ex.: let x = {2} {3}.",
+                   _formatar(outra), self._unidade, _formatar(outra), self._unidade),
             )
         if outra._dim != self._dim:
             raise _erro(
-                f"Não dá pra {verbo} {_descrever(self._dim, self._unidade)} "
-                f"com {_descrever(outra._dim, outra._unidade)}.",
-                "Dica: só dá pra fazer isso com medidas do mesmo tipo. "
-                "Confira se a conta faz sentido.",
+                _t("Não dá pra {0} {1} com {2}.",
+                   verbo, _descrever(self._dim, self._unidade), _descrever(outra._dim, outra._unidade)),
+                _t("Dica: só dá pra fazer isso com medidas do mesmo tipo. Confira se a conta faz sentido."),
             )
 
     def __add__(self, outra):
-        self._mesmo_tipo(outra, "somar")
+        self._mesmo_tipo(outra, _t("somar"))
         if self._desloc and outra._desloc:
             raise _erro(
-                f"Não dá pra somar duas temperaturas ({self} + {outra}).",
-                "Dica: 0 °C não é zero de calor, então a soma não tem sentido. "
-                f"Pra subir a temperatura, some uma diferença em K: t + 5 K "
-                "(5 K é a mesma diferença que 5 °C). Pra média, use fuji.unidades.media([t1, t2]).",
+                _t("Não dá pra somar duas temperaturas ({0} + {1}).", self, outra),
+                _t("Dica: 0 °C não é zero de calor, então a soma não tem sentido. Pra subir a "
+                   "temperatura, some uma diferença em K: t + 5 K (5 K é a mesma diferença que 5 "
+                   "°C). Pra média, use fuji.unidades.media([t1, t2])."),
             )
         base = outra if outra._desloc else self
         return Medida(self._si + outra._si, self._dim, base._unidade, base._escala, base._desloc)
 
     def __radd__(self, outra):
         # Só chega aqui com número + medida (medida + medida usa __add__)
-        self._mesmo_tipo(outra, "somar")
+        self._mesmo_tipo(outra, _t("somar"))
 
     def __sub__(self, outra):
-        self._mesmo_tipo(outra, "subtrair")
+        self._mesmo_tipo(outra, _t("subtrair"))
         if self._desloc and outra._desloc:
             # Diferença entre duas temperaturas: fica em K (1 K = 1 °C de diferença)
             return Medida(self._si - outra._si, self._dim, "K", 1.0)
         if outra._desloc:
             raise _erro(
-                f"Não dá pra tirar a temperatura {outra} de {self}.",
-                "Dica: o que dá é temperatura - diferença (t - 5 K) ou "
-                "temperatura - temperatura (t2 - t1, que dá a diferença em K).",
+                _t("Não dá pra tirar a temperatura {0} de {1}.", outra, self),
+                _t("Dica: o que dá é temperatura - diferença (t - 5 K) ou temperatura - temperatura "
+                   "(t2 - t1, que dá a diferença em K)."),
             )
         return Medida(self._si - outra._si, self._dim, self._unidade, self._escala, self._desloc)
 
     def __rsub__(self, outra):
-        self._mesmo_tipo(outra, "subtrair")
+        self._mesmo_tipo(outra, _t("subtrair"))
 
     def __neg__(self):
         # -10 °C é dez abaixo do zero da escala dela (não -10 × 273 K)
@@ -370,13 +374,14 @@ class Medida:
         for m in (self, outra):
             if isinstance(m, Medida) and m._desloc:
                 raise _erro(
-                    f"Não dá pra {verbo} a temperatura {m} direto: 0 {m._unidade} não é zero de calor.",
-                    "Dica: converta pra kelvin antes: t.em(\"K\"). "
-                    "Pra média, use fuji.unidades.media([t1, t2]).",
+                    _t("Não dá pra {0} a temperatura {1} direto: 0 {2} não é zero de calor.",
+                       verbo, m, m._unidade),
+                    _t('Dica: converta pra kelvin antes: t.em("K"). Pra média, use '
+                       "fuji.unidades.media([t1, t2])."),
                 )
 
     def _combinar(self, outra, sinal):
-        self._sem_deslocamento(outra, "multiplicar" if sinal == 1 else "dividir")
+        self._sem_deslocamento(outra, _t("multiplicar") if sinal == 1 else _t("dividir"))
         if _eh_numero(outra):
             fator = outra if sinal == 1 else 1 / outra
             return Medida(self._si * fator, self._dim, self._unidade, self._escala)
@@ -397,17 +402,17 @@ class Medida:
 
     def __truediv__(self, outra):
         if _eh_numero(outra) and outra == 0:
-            raise _erro("Divisão por zero não é permitida.")
+            raise _erro(_t("Divisão por zero não é permitida."))
         if isinstance(outra, Medida) and outra._si == 0:
-            raise _erro(f"Divisão por zero: a medida do divisor vale 0 {outra._unidade}.")
+            raise _erro(_t("Divisão por zero: a medida do divisor vale 0 {0}.", outra._unidade))
         return self._combinar(outra, -1)
 
     def __rtruediv__(self, outra):
         if not _eh_numero(outra):
             return NotImplemented
-        self._sem_deslocamento(outra, "dividir por")
+        self._sem_deslocamento(outra, _t("dividir por"))
         if self._si == 0:
-            raise _erro(f"Divisão por zero: a medida do divisor vale 0 {self._unidade}.")
+            raise _erro(_t("Divisão por zero: a medida do divisor vale 0 {0}.", self._unidade))
         dim = tuple(-d for d in self._dim)
         unidade = _unidade_si(dim)
         return Medida(outra / self._si, dim, unidade, 1.0)
@@ -416,44 +421,45 @@ class Medida:
         """a div b: quantas vezes b cabe inteiro em a (10 m div 3 m == 3)."""
         if not isinstance(outra, Medida) or outra._dim != self._dim or self._desloc or outra._desloc:
             raise _erro(
-                f"div com medida só entre duas medidas do mesmo tipo ({self} div {_formatar(outra)}).",
-                "Dica: 10 m div 3 m dá 3 (quantas vezes cabe). "
-                "Pra dividir uma medida por um número, use /.",
+                _t("div com medida só entre duas medidas do mesmo tipo ({0} div {1}).",
+                   self, _formatar(outra)),
+                _t("Dica: 10 m div 3 m dá 3 (quantas vezes cabe). Pra dividir uma medida por um "
+                   "número, use /."),
             )
         if outra._si == 0:
-            raise _erro(f"Divisão por zero: a medida do divisor vale 0 {outra._unidade}.")
+            raise _erro(_t("Divisão por zero: a medida do divisor vale 0 {0}.", outra._unidade))
         q = self._si / outra._si
         if not _math.isfinite(q):
-            raise _erro(f"O resultado de '{self} div {outra}' não é um número inteiro: "
-                        "a conta deu infinito (ou indefinido).",
-                        "Dica: confira se alguma das medidas não ficou grande demais.")
+            raise _erro(_t("O resultado de '{0} div {1}' não é um número inteiro: a conta deu "
+                           "infinito (ou indefinido).", self, outra),
+                        _t("Dica: confira se alguma das medidas não ficou grande demais."))
         return _piso_sem_ruido(q)
 
     def __rfloordiv__(self, outra):
         raise _erro(
-            f"div com medida só entre duas medidas do mesmo tipo ({_formatar(outra)} div {self}).",
-            "Dica: 10 m div 3 m dá 3 (quantas vezes cabe).",
+            _t("div com medida só entre duas medidas do mesmo tipo ({0} div {1}).", _formatar(outra), self),
+            _t("Dica: 10 m div 3 m dá 3 (quantas vezes cabe)."),
         )
 
     # ── comparação ──────────────────────────────────────────────────────
     def __lt__(self, outra):
-        self._mesmo_tipo(outra, "comparar")
+        self._mesmo_tipo(outra, _t("comparar"))
         return self._si < outra._si
 
     def __le__(self, outra):
-        self._mesmo_tipo(outra, "comparar")
+        self._mesmo_tipo(outra, _t("comparar"))
         return self._si <= outra._si
 
     def __gt__(self, outra):
-        self._mesmo_tipo(outra, "comparar")
+        self._mesmo_tipo(outra, _t("comparar"))
         return self._si > outra._si
 
     def __ge__(self, outra):
-        self._mesmo_tipo(outra, "comparar")
+        self._mesmo_tipo(outra, _t("comparar"))
         return self._si >= outra._si
 
     def __eq__(self, outra):
-        self._mesmo_tipo(outra, "comparar")
+        self._mesmo_tipo(outra, _t("comparar"))
         return _math.isclose(self._si, outra._si, rel_tol=1e-9, abs_tol=1e-12)
 
     def __ne__(self, outra):
@@ -461,50 +467,50 @@ class Medida:
 
     # ── operações que não existem para medida ───────────────────────────
     def _nao_existe(self, oque, dica):
-        raise _erro(f"{oque} não existe para medidas ({self}).", f"Dica: {dica}")
+        raise _erro(_t("{0} não existe para medidas ({1}).", oque, self), _t("Dica: {0}", dica))
 
     def __mod__(self, outra):
-        self._nao_existe("O resto da divisão (%)",
-                         "use m.valor_em(\"unidade\") % n se precisar do resto de um número.")
+        self._nao_existe(_t("O resto da divisão (%)"),
+                         _t('use m.valor_em("unidade") % n se precisar do resto de um número.'))
 
     def __rmod__(self, outra):
-        self._nao_existe("O resto da divisão (%)",
-                         "use m.valor_em(\"unidade\") % n se precisar do resto de um número.")
+        self._nao_existe(_t("O resto da divisão (%)"),
+                         _t('use m.valor_em("unidade") % n se precisar do resto de um número.'))
 
     def __pow__(self, expoente):
         """medida ** 2, pelo fuji.math.pow: 3 m ao quadrado é 9 m2."""
         if not _eh_numero(expoente) or not float(expoente).is_integer():
-            self._nao_existe(f"Potência com expoente {_formatar(expoente)}",
-                             "o expoente vai inteiro (2, 3, -1). Pra raiz quadrada, use fuji.math.sqrt.")
-        self._sem_deslocamento(self, "elevar")
+            self._nao_existe(_t("Potência com expoente {0}", _formatar(expoente)),
+                             _t("o expoente vai inteiro (2, 3, -1). Pra raiz quadrada, use fuji.math.sqrt."))
+        self._sem_deslocamento(self, _t("elevar"))
         n = int(expoente)
         if n == 1:
             return self
         if n < 0 and self._si == 0:
-            raise _erro(f"Divisão por zero: {self} elevado a {n}.")
+            raise _erro(_t("Divisão por zero: {0} elevado a {1}.", self, n))
         dim = _sem_rad(tuple(d * n for d in self._dim))
         try:
             si = self._si ** n
         except OverflowError:
-            raise _erro(f"{self} elevado a {n} ficou grande demais pra Fuji calcular.") from None
+            raise _erro(_t("{0} elevado a {1} ficou grande demais pra Fuji calcular.", self, n)) from None
         if dim == _SEM_DIMENSAO:
             return si
         return Medida(si, dim, _unidade_si(dim), 1.0)
 
     def __rpow__(self, base):
-        raise _erro(f"O expoente é um número sem unidade, mas veio {self}.",
-                    "Dica: divida pela unidade antes, ex.: pow(2, t / (1 s)).")
+        raise _erro(_t("O expoente é um número sem unidade, mas veio {0}.", self),
+                    _t("Dica: divida pela unidade antes, ex.: pow(2, t / (1 s))."))
 
     def raiz(self):
         """Raiz quadrada, pelo fuji.math.sqrt: raiz de 400 m2/s2 é 20 m/s."""
-        self._sem_deslocamento(self, "tirar a raiz de")
+        self._sem_deslocamento(self, _t("tirar a raiz de"))
         if self._si < 0:
-            raise _erro(f"Não existe raiz quadrada de medida negativa ({self}).",
-                        "Dica: confira o sinal das contas que vieram antes.")
+            raise _erro(_t("Não existe raiz quadrada de medida negativa ({0}).", self),
+                        _t("Dica: confira o sinal das contas que vieram antes."))
         if any(d % 2 for d in self._dim):
-            raise _erro(f"A raiz quadrada de {self} não dá uma unidade que exista.",
-                        "Dica: a raiz pede unidade ao quadrado: raiz de m2 é m, de m2/s2 é m/s. "
-                        "Confira se não faltou multiplicar por alguma medida.")
+            raise _erro(_t("A raiz quadrada de {0} não dá uma unidade que exista.", self),
+                        _t("Dica: a raiz pede unidade ao quadrado: raiz de m2 é m, de m2/s2 é m/s. "
+                           "Confira se não faltou multiplicar por alguma medida."))
         dim = tuple(d // 2 for d in self._dim)
         return Medida(_math.sqrt(self._si), dim, _unidade_si(dim), 1.0)
 
@@ -519,16 +525,16 @@ class Medida:
                       self._escala, self._desloc)
 
     def __float__(self):
-        self._nao_existe("Transformar em número com float()",
-                         "use m.valor (na unidade dela) ou m.valor_em(\"unidade\").")
+        self._nao_existe(_t("Transformar em número com float()"),
+                         _t('use m.valor (na unidade dela) ou m.valor_em("unidade").'))
 
     def __int__(self):
-        self._nao_existe("Transformar em número com int()",
-                         "use int(m.valor_em(\"unidade\")).")
+        self._nao_existe(_t("Transformar em número com int()"),
+                         _t('use int(m.valor_em("unidade")).'))
 
     def __index__(self):
-        self._nao_existe("Usar medida como índice ou contagem",
-                         "use int(m.valor_em(\"unidade\")).")
+        self._nao_existe(_t("Usar medida como índice ou contagem"),
+                         _t('use int(m.valor_em("unidade")).'))
 
     def __abs__(self):
         return -self if self.valor < 0 else self
@@ -550,25 +556,31 @@ class Medida:
 def _pegar_unidade(unidade):
     if not isinstance(unidade, str) or unidade not in _UNIDADES:
         raise _erro(
-            f"Unidade '{unidade}' não existe na Fuji.",
-            "Unidades disponíveis: " + ", ".join(_UNIDADES),
+            _t("Unidade '{0}' não existe na Fuji.", unidade),
+            _t("Unidades disponíveis: ") + ", ".join(unidades_do_idioma()),
         )
     return _UNIDADES[unidade]
 
 
 _NOMES_POR_EXTENSO = {
-    "mm": "milímetro", "cm": "centímetro", "m": "metro", "km": "quilômetro",
-    "g": "grama", "kg": "quilograma", "t": "tonelada",
-    "ms": "milissegundo", "s": "segundo", "min": "minuto", "h": "hora",
-    "Hz": "hertz", "L": "litro", "N": "newton", "J": "joule", "W": "watt",
-    "rad": "radiano", "grau": "grau", "rpm": "rotação por minuto",
-    "K": "kelvin", "°C": "grau Celsius", "C": "grau Celsius",
-    "°F": "grau Fahrenheit", "F": "grau Fahrenheit",
-    "mg": "miligrama", "mL": "mililitro", "kN": "quilonewton", "MW": "megawatt",
-    "Pa": "pascal", "kPa": "quilopascal", "MPa": "megapascal",
-    "A": "ampere", "mA": "miliampere", "V": "volt", "mV": "milivolt", "kV": "quilovolt",
-    "kohm": "quilo-ohm", "Ah": "ampere-hora", "mAh": "miliampere-hora",
+    "mm": _t("milímetro"), "cm": _t("centímetro"), "m": _t("metro"), "km": _t("quilômetro"),
+    "g": _t("grama"), "kg": _t("quilograma"), "t": _t("tonelada"),
+    "ms": _t("milissegundo"), "s": _t("segundo"), "min": _t("minuto"), "h": _t("hora"),
+    "Hz": "hertz", "L": _t("litro"), "N": "newton", "J": "joule", "W": "watt",
+    "rad": _t("radiano"), "grau": "grau", "deg": "degree", "rpm": _t("rotação por minuto"),
+    "K": "kelvin", "°C": _t("grau Celsius"), "C": _t("grau Celsius"),
+    "°F": _t("grau Fahrenheit"), "F": _t("grau Fahrenheit"),
+    "mg": _t("miligrama"), "mL": _t("mililitro"), "kN": _t("quilonewton"), "MW": "megawatt",
+    "Pa": "pascal", "kPa": _t("quilopascal"), "MPa": _t("megapascal"),
+    "A": "ampere", "mA": _t("miliampere"), "V": "volt", "mV": _t("milivolt"), "kV": _t("quilovolt"),
+    "kohm": _t("quilo-ohm"), "Ah": _t("ampere-hora"), "mAh": _t("miliampere-hora"),
 }
+
+
+def unidades_do_idioma():
+    """As unidades sem o par do outro idioma (grau e deg são a mesma)."""
+    fora = ("grau", "grau/s") if EM_INGLES else ("deg", "deg/s")
+    return [u for u in _UNIDADES if u not in fora]
 
 
 def nome_da_unidade(unidade):
@@ -580,8 +592,8 @@ def nome_da_unidade(unidade):
 def medida(valor, unidade):
     if not _eh_numero(valor):
         raise _erro(
-            f"O valor da medida precisa ser um número, mas veio '{valor}'.",
-            "Exemplo: fuji.unidades.medida(80, \"km/h\")",
+            _t("O valor da medida precisa ser um número, mas veio '{0}'.", valor),
+            _t('Exemplo: fuji.unidades.medida(80, "km/h")'),
         )
     escala, dim = _pegar_unidade(unidade)
     desloc = _DESLOCAMENTO.get(unidade, 0.0)
@@ -591,14 +603,14 @@ def medida(valor, unidade):
 def _angulo_em_rad(angulo, funcao):
     if not isinstance(angulo, Medida) or angulo._dim != _ANGULO:
         raise _erro(
-            f"{funcao}() recebe um ângulo, mas veio {_formatar(angulo)}.",
-            f"Exemplo: fuji.unidades.{funcao}(fuji.unidades.medida(30, \"grau\"))",
+            _t("{0}() recebe um ângulo, mas veio {1}.", funcao, _formatar(angulo)),
+            _t('Exemplo: fuji.unidades.{0}(fuji.unidades.medida(30, "grau"))', funcao),
         )
     return angulo._si
 
 
 def sen(angulo):
-    return _math.sin(_angulo_em_rad(angulo, "sen"))
+    return _math.sin(_angulo_em_rad(angulo, _t("sen")))
 
 
 def cos(angulo):
@@ -612,30 +624,30 @@ def tan(angulo):
 def _razao(x, funcao):
     if isinstance(x, Medida):
         raise _erro(
-            f"{funcao}() recebe um número sem unidade, mas veio {x}.",
-            "Dica: divida duas medidas do mesmo tipo, ex.: altura / hipotenusa.")
+            _t("{0}() recebe um número sem unidade, mas veio {1}.", funcao, x),
+            _t("Dica: divida duas medidas do mesmo tipo, ex.: altura / hipotenusa."))
     if not _eh_numero(x):
-        raise _erro(f"{funcao}() recebe um número, mas veio {_formatar(x)}.")
+        raise _erro(_t("{0}() recebe um número, mas veio {1}.", funcao, _formatar(x)))
     return x
 
 
 def _em_grau(rad):
     escala, dim = _UNIDADES["grau"]
-    return Medida(rad, dim, "grau", escala)
+    return Medida(rad, dim, _t("grau"), escala)
 
 
 def _seno_ou_cosseno(x, funcao):
     x = _razao(x, funcao)
     if not -1 - 1e-12 <= x <= 1 + 1e-12:
         raise _erro(
-            f"{funcao}() só existe entre -1 e 1, mas veio {_formatar(x)}.",
-            "Dica: num triângulo, é o cateto dividido pela hipotenusa, que é sempre o lado maior.")
+            _t("{0}() só existe entre -1 e 1, mas veio {1}.", funcao, _formatar(x)),
+            _t("Dica: num triângulo, é o cateto dividido pela hipotenusa, que é sempre o lado maior."))
     return max(-1.0, min(1.0, x))
 
 
 def arcsen(x):
     """O ângulo que tem esse seno, em graus."""
-    return _em_grau(_math.asin(_seno_ou_cosseno(x, "arcsen")))
+    return _em_grau(_math.asin(_seno_ou_cosseno(x, _t("arcsen"))))
 
 
 def arccos(x):
@@ -655,24 +667,24 @@ def direcao(x, y):
     acerta o quadrante e aceita x = 0.
     """
     if isinstance(x, Medida) and isinstance(y, Medida) and x._dim == y._dim:
-        x._sem_deslocamento(y, "usar em direcao()")
+        x._sem_deslocamento(y, _t("usar em direcao()"))
         return _em_grau(_math.atan2(y._si, x._si))
     if _eh_numero(x) and _eh_numero(y):
         return _em_grau(_math.atan2(y, x))
     raise _erro(
-        f"direcao(x, y) recebe dois números ou duas medidas do mesmo tipo, "
-        f"mas veio {_formatar(x)} e {_formatar(y)}.",
-        "Exemplo: fuji.unidades.direcao(3 m, 4 m)")
+        _t("direcao(x, y) recebe dois números ou duas medidas do mesmo tipo, mas veio {0} e {1}.",
+           _formatar(x), _formatar(y)),
+        _t("Exemplo: fuji.unidades.direcao(3 m, 4 m)"))
 
 
 def arco(angulo, raio):
     """Comprimento do arco: ângulo (em rad) vezes o raio."""
-    rad = _angulo_em_rad(angulo, "arco")
+    rad = _angulo_em_rad(angulo, _t("arco"))
     if not isinstance(raio, Medida) or raio._dim != _COMPRIMENTO:
         raise _erro(
-            f"O raio do arco precisa ser um comprimento, mas veio {_formatar(raio)}.",
-            "Exemplo: fuji.unidades.arco(fuji.unidades.medida(90, \"grau\"), "
-            "fuji.unidades.medida(2, \"m\"))",
+            _t("O raio do arco precisa ser um comprimento, mas veio {0}.", _formatar(raio)),
+            _t('Exemplo: fuji.unidades.arco(fuji.unidades.medida(90, "grau"), '
+               'fuji.unidades.medida(2, "m"))'),
         )
     return Medida(rad * raio._si, _COMPRIMENTO, raio._unidade, raio._escala)
 
@@ -682,8 +694,8 @@ def media(itens):
     lista = list(itens) if isinstance(itens, (list, tuple)) else None
     if not lista:
         raise _erro(
-            "media() recebe uma lista com pelo menos um valor.",
-            "Exemplo: fuji.unidades.media([20 °C, 30 °C])",
+            _t("media() recebe uma lista com pelo menos um valor."),
+            _t("Exemplo: fuji.unidades.media([20 °C, 30 °C])"),
         )
     if all(_eh_numero(x) for x in lista):
         return sum(lista) / len(lista)
@@ -691,8 +703,8 @@ def media(itens):
     for x in lista:
         if not isinstance(x, Medida) or not isinstance(primeiro, Medida) or x._dim != primeiro._dim:
             raise _erro(
-                "media() precisa de valores do mesmo tipo: só números, ou só medidas do mesmo tipo.",
-                f"Veio {_formatar(primeiro)} junto com {_formatar(x)}.",
+                _t("media() precisa de valores do mesmo tipo: só números, ou só medidas do mesmo tipo."),
+                _t("Veio {0} junto com {1}.", _formatar(primeiro), _formatar(x)),
             )
     si = sum(x._si for x in lista) / len(lista)
     return Medida(si, primeiro._dim, primeiro._unidade, primeiro._escala, primeiro._desloc)
@@ -720,3 +732,5 @@ MODULE = {
     "media": media,
     "lista": lista,
 }
+
+_apelidar(globals())          # os nomes em inglês (fuji/idiomas/nomes.py)

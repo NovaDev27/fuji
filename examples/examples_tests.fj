@@ -1,0 +1,17 @@
+// Tests live in the language. Run them with:  fuji --test examples
+import fuji.units
+import fuji.finance as fin
+import fuji.control as control
+
+test "units convert" {
+    expect((36 km/h).to("m/s").value).to_be(10.0)
+}
+
+test "splitting money keeps every cent" {
+    let parts = fin.money("100.00", "USD").split(3)
+    expect(parts[0] + parts[1] + parts[2]).to_be(fin.money("100.00", "USD"))
+}
+
+test "clamp keeps the value inside the limits" {
+    expect(control.clamp(12, 0, 10)).to_be(10)
+}

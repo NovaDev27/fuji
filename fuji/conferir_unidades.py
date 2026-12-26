@@ -23,10 +23,11 @@ para a conferência de sempre, durante a execução. Por isso:
 
 from dataclasses import fields, is_dataclass
 
+from .idiomas import t as _t
 from . import ast as A
 from .stdlib import unidades as U
 
-_NUM = "número"          # número sem unidade, com certeza
+_NUM = _t("número")          # número sem unidade, com certeza
 
 
 class _Med:
@@ -270,15 +271,15 @@ class _Conferidor:
         if not isinstance(callee, A.MemberAccess) or no.kwargs:
             return None
         # fuji.unidades.medida(80, "km/h")
-        if (callee.member == "medida" and isinstance(callee.obj, A.MemberAccess)
-                and callee.obj.member == "unidades" and isinstance(callee.obj.obj, A.Identifier)
+        if (callee.member in ("medida", "measure") and isinstance(callee.obj, A.MemberAccess)
+                and callee.obj.member in ("unidades", "units") and isinstance(callee.obj.obj, A.Identifier)
                 and callee.obj.obj.name == "fuji" and len(no.args) == 2
                 and isinstance(no.args[1], A.StringLiteral) and no.args[1].value in U._UNIDADES
                 and self.tipo(no.args[0]) == _NUM):
             un = no.args[1].value
             return _Med(U._UNIDADES[un][1], U._DESLOCAMENTO.get(un, 0.0), un)
         # x.em("km")
-        if (callee.member == "em" and len(no.args) == 1
+        if (callee.member in ("em", "to") and len(no.args) == 1
                 and isinstance(no.args[0], A.StringLiteral) and no.args[0].value in U._UNIDADES):
             origem = self.tipo(callee.obj)
             if not isinstance(origem, _Med):
@@ -288,9 +289,9 @@ class _Conferidor:
             if tuple(dim) != origem.dim:
                 raise ErroDeUnidade(
                     no.line,
-                    f"Não dá pra converter {origem.descrever()} em {U._descrever(tuple(dim), un)}.",
-                    "Dica: só dá pra converter entre unidades do mesmo tipo "
-                    "(ex.: km/h em m/s, min em s).")
+                    _t("Não dá pra converter {0} em {1}.", origem.descrever(), U._descrever(tuple(dim), un)),
+                    _t("Dica: só dá pra converter entre unidades do mesmo tipo (ex.: km/h em m/s, "
+                       "min em s)."))
             return _Med(dim, U._DESLOCAMENTO.get(un, 0.0), un)
         return None
 
@@ -302,51 +303,52 @@ class _Conferidor:
             return _NUM if (e == _NUM and d == _NUM and op in ("+", "-", "*", "/", "%", "div")) else None
         linha = no.line
         if op in ("+", "-", "<", ">", "<=", ">=", "==", "!="):
-            verbo = {"+": "somar", "-": "subtrair"}.get(op, "comparar")
+            verbo = {"+": _t("somar"), "-": _t("subtrair")}.get(op, _t("comparar"))
             if med_e and med_d and e.dim != d.dim:
                 raise ErroDeUnidade(
                     linha,
-                    f"Não dá pra {verbo} {e.descrever()} com {d.descrever()}.",
-                    "Dica: só dá pra fazer isso com medidas do mesmo tipo. "
-                    "Confira se a conta faz sentido.")
+                    _t("Não dá pra {0} {1} com {2}.", verbo, e.descrever(), d.descrever()),
+                    _t("Dica: só dá pra fazer isso com medidas do mesmo tipo. Confira se a conta "
+                       "faz sentido."))
             if (med_e and d == _NUM) or (med_d and e == _NUM):
                 m = e if med_e else d
                 n = _valor_literal(no.right if med_e else no.left)
                 if n is None:
                     raise ErroDeUnidade(
                         linha,
-                        f"Não dá pra {verbo} {m.descrever()} com um número sem unidade.",
-                        f"Dica: escreva a unidade colada no número (ex.: 2 {m.unidade}).")
+                        _t("Não dá pra {0} {1} com um número sem unidade.", verbo, m.descrever()),
+                        _t("Dica: escreva a unidade colada no número (ex.: 2 {0}).", m.unidade))
                 raise ErroDeUnidade(
                     linha,
-                    f"Não dá pra {verbo} {m.descrever()} com um número sem unidade ({n}).",
-                    f"Dica: escreva a unidade colada no número ({n} {m.unidade}). "
-                    f"Se o número vem de uma variável, crie ela já com unidade, ex.: let x = {n} {m.unidade}.")
+                    _t("Não dá pra {0} {1} com um número sem unidade ({2}).", verbo, m.descrever(), n),
+                    _t("Dica: escreva a unidade colada no número ({0} {1}). Se o número vem de uma "
+                       "variável, crie ela já com unidade, ex.: let x = {2} {3}.",
+                       n, m.unidade, n, m.unidade))
             if not (med_e and med_d) or op not in ("+", "-"):
                 return None
             if op == "+":
                 if e.desloc and d.desloc:
                     raise ErroDeUnidade(
-                        linha, "Não dá pra somar duas temperaturas.",
-                        "Dica: 0 °C não é zero de calor. Pra subir a temperatura, "
-                        "some uma diferença em K: t + 5 K. Pra média, use fuji.unidades.media([t1, t2]).")
+                        linha, _t("Não dá pra somar duas temperaturas."),
+                        _t("Dica: 0 °C não é zero de calor. Pra subir a temperatura, some uma "
+                           "diferença em K: t + 5 K. Pra média, use fuji.unidades.media([t1, t2])."))
                 return d if d.desloc else e
             if e.desloc and d.desloc:
                 return _Med(e.dim, 0.0, "K")
             if d.desloc:
                 raise ErroDeUnidade(
-                    linha, f"Não dá pra tirar uma temperatura ({d.unidade}) de {e.descrever()}.",
-                    "Dica: o que dá é temperatura - diferença (t - 5 K) ou "
-                    "temperatura - temperatura (dá a diferença em K).")
+                    linha, _t("Não dá pra tirar uma temperatura ({0}) de {1}.", d.unidade, e.descrever()),
+                    _t("Dica: o que dá é temperatura - diferença (t - 5 K) ou temperatura - "
+                       "temperatura (dá a diferença em K)."))
             return e
         if op in ("*", "/"):
             for m in (e, d):
                 if isinstance(m, _Med) and m.desloc:
                     raise ErroDeUnidade(
                         linha,
-                        f"Não dá pra {'multiplicar' if op == '*' else 'dividir'} temperatura em "
-                        f"{m.unidade} direto: 0 {m.unidade} não é zero de calor.",
-                        "Dica: converta pra kelvin antes: t.em(\"K\").")
+                        _t("Não dá pra {0} temperatura em {1} direto: 0 {2} não é zero de calor.",
+                           _t("multiplicar") if op == '*' else _t("dividir"), m.unidade, m.unidade),
+                        _t('Dica: converta pra kelvin antes: t.em("K").'))
             if med_e and med_d:
                 sinal = 1 if op == "*" else -1
                 dim = U._sem_rad(tuple(a + sinal * b for a, b in zip(e.dim, d.dim)))
@@ -366,14 +368,14 @@ class _Conferidor:
                 return _NUM
             if (med_e and med_d) or e == _NUM or d == _NUM:
                 raise ErroDeUnidade(
-                    linha, "div com medida só entre duas medidas do mesmo tipo.",
-                    "Dica: 10 m div 3 m dá 3 (quantas vezes cabe). "
-                    "Pra dividir uma medida por um número, use /.")
+                    linha, _t("div com medida só entre duas medidas do mesmo tipo."),
+                    _t("Dica: 10 m div 3 m dá 3 (quantas vezes cabe). Pra dividir uma medida por um "
+                       "número, use /."))
             return None
         if op == "%":
             raise ErroDeUnidade(
-                linha, "O resto da divisão (%) não existe para medidas.",
-                "Dica: use m.valor_em(\"unidade\") % n se precisar do resto de um número.")
+                linha, _t("O resto da divisão (%) não existe para medidas."),
+                _t('Dica: use m.valor_em("unidade") % n se precisar do resto de um número.'))
         return None
 
 

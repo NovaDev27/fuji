@@ -12,6 +12,8 @@ Uso no Fuji:
     let r = fuji.validar.email("user@example.com")?
 """
 import re as _re
+from ..idiomas import t as _t
+from ..idiomas.nomes import apelidar as _apelidar
 from fuji.interpreter import FujiOk, FujiErr
 
 _EMAIL_RE = _re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
@@ -19,32 +21,32 @@ _EMAIL_RE = _re.compile(r"^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")
 
 def email(texto: str) -> object:
     if texto is None or not isinstance(texto, str):
-        return FujiErr("Entrada deve ser uma string")
+        return FujiErr(_t("Entrada deve ser uma string"))
     if _EMAIL_RE.match(texto):
         return FujiOk(texto)
-    return FujiErr(f"'{texto}' nao e um email valido")
+    return FujiErr(_t("'{0}' nao e um email valido", texto))
 
 
 def numero_positivo(valor) -> object:
     if valor is None or not isinstance(valor, (int, float)):
-        return FujiErr("Entrada deve ser um numero")
+        return FujiErr(_t("Entrada deve ser um numero"))
     if isinstance(valor, bool):
-        return FujiErr("Entrada deve ser um numero")
+        return FujiErr(_t("Entrada deve ser um numero"))
     if valor > 0:
         return FujiOk(float(valor))
-    return FujiErr(f"{valor} nao e um numero positivo")
+    return FujiErr(_t("{0} nao e um numero positivo", valor))
 
 
 def tamanho_minimo(texto: str, n: int) -> object:
     if texto is None or not isinstance(texto, str):
-        return FujiErr("Entrada deve ser uma string")
+        return FujiErr(_t("Entrada deve ser uma string"))
     if n is None or not isinstance(n, int):
-        return FujiErr("Limite deve ser um inteiro")
+        return FujiErr(_t("Limite deve ser um inteiro"))
     if len(texto) >= n:
         return FujiOk(texto)
     if n == 1:
-        return FujiErr("Texto nao pode ser vazio")
-    return FujiErr(f"Texto deve ter no minimo {n} caractere(s), tem {len(texto)}")
+        return FujiErr(_t("Texto nao pode ser vazio"))
+    return FujiErr(_t("Texto deve ter no minimo {0} caractere(s), tem {1}", n, len(texto)))
 
 
 MODULE = {
@@ -52,3 +54,5 @@ MODULE = {
     "numero_positivo": numero_positivo,
     "tamanho_minimo": tamanho_minimo,
 }
+
+_apelidar(globals())          # os nomes em inglês (fuji/idiomas/nomes.py)

@@ -16,6 +16,7 @@ Uso no interpretador:
 
 import importlib
 import sys
+from ..idiomas import t as _t
 
 
 # ── Lazy imports (evita circular: interpreter → bridge → interpreter) ───────
@@ -53,22 +54,22 @@ def import_py_module(name: str):
 def _erro_import(name: str, e: ImportError) -> str:
     """Mensagem em português para `import py.x` que não deu certo."""
     falta = getattr(e, "name", None) or name
-    linhas = [f"Módulo Python '{name}' não encontrado."]
+    linhas = [_t("Módulo Python '{0}' não encontrado.", name)]
     if not isinstance(e, ModuleNotFoundError):
-        linhas = [f"Módulo Python '{name}' existe, mas não carregou: {e}"]
+        linhas = [_t("Módulo Python '{0}' existe, mas não carregou: {1}", name, e)]
     elif falta.split(".")[0] != name.split(".")[0]:
-        linhas.append(f"Ele precisa do módulo '{falta}', que não está instalado.")
+        linhas.append(_t("Ele precisa do módulo '{0}', que não está instalado.", falta))
     if getattr(sys, "frozen", False):
         # Executável (PyInstaller): só vem a biblioteca padrão do Python e não há pip.
-        linhas.append("A Fuji instalada sem Python traz só a biblioteca padrão do Python.")
-        linhas.append("Dica: para usar bibliotecas como numpy ou pandas, instale a Fuji")
-        linhas.append("com Python (README, seção Instalação) e rode de lá.")
+        linhas.append(_t("A Fuji instalada sem Python traz só a biblioteca padrão do Python."))
+        linhas.append(_t("Dica: para usar bibliotecas como numpy ou pandas, instale a Fuji"))
+        linhas.append(_t("com Python (README, seção Instalação) e rode de lá."))
     else:
-        linhas.append(f"Dica: instale com 'pip install {falta.split('.')[0]}'.")
+        linhas.append(_t("Dica: instale com 'pip install {0}'.", falta.split('.')[0]))
     corpo = "".join(f"║  {l}\n" for l in linhas)
-    return (f"\n╔══ ERRO FUJI — Bridge Python ════════════════\n"
-            f"{corpo}"
-            f"╚═══════════════════════════════════════════════")
+    return (_t("\n"
+               "╔══ ERRO FUJI — Bridge Python ════════════════\n"
+               "{0}╚═══════════════════════════════════════════════", corpo))
 
 
 def build_py_module_tree(path: list[str]):

@@ -1,0 +1,22 @@
+// Your own types, and errors handled with Ok, Err and match.
+type Player {
+    name: str
+    lives: int
+}
+
+fn hit(player) {
+    if player.lives <= 1 { return Err("{player.name} is out of the game") }
+    return Ok(Player(player.name, player.lives - 1))
+}
+
+let hero = Player("Mia", 2)
+
+for round in range(1, 3) {
+    match hit(hero) {
+        Ok(after) -> {
+            hero = after
+            print("Round {round}: {hero.lives} life left")
+        }
+        Err(reason) -> print("Round {round}: {reason}")
+    }
+}

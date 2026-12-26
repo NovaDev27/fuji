@@ -20,6 +20,10 @@ concurrency:
   group: site-${{ github.ref }}
   cancel-in-progress: true
 
+# O site, as trilhas e estes testes estão em português. O padrão da Fuji é inglês.
+env:
+  FUJI_LANG: pt
+
 jobs:
   montar:
     runs-on: ubuntu-latest

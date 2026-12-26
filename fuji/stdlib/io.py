@@ -3,6 +3,7 @@ fuji/stdlib/io.py — Operacoes de entrada/saida (arquivos CSV, texto)
 Retorna Result<T, str> (Ok/Err) para operacoes com arquivos.
 """
 import os, csv, io as _py_io
+from ..idiomas import t as _t
 from fuji.bridges.python_bridge import py_to_fuji
 from fuji.interpreter import FujiOk, FujiErr
 
@@ -18,19 +19,19 @@ def _err(msg):
 def _falha(operacao, caminho, e):
     """Traduz o erro do sistema de arquivos pra português, com o caminho."""
     if isinstance(e, FileNotFoundError):
-        motivo = f"arquivo não encontrado: {caminho}"
+        motivo = _t("arquivo não encontrado: {0}", caminho)
     elif isinstance(e, IsADirectoryError):
-        motivo = f"{caminho} é uma pasta, não um arquivo"
+        motivo = _t("{0} é uma pasta, não um arquivo", caminho)
     elif isinstance(e, PermissionError):
-        motivo = f"sem permissão pra acessar {caminho}"
+        motivo = _t("sem permissão pra acessar {0}", caminho)
     elif isinstance(e, UnicodeDecodeError):
-        motivo = f"{caminho} não é um arquivo de texto UTF-8"
+        motivo = _t("{0} não é um arquivo de texto UTF-8", caminho)
     elif isinstance(e, NotADirectoryError):
-        motivo = f"uma parte do caminho {caminho} não é pasta"
+        motivo = _t("uma parte do caminho {0} não é pasta", caminho)
     elif isinstance(e, OSError):
-        motivo = f"o sistema não deixou usar {caminho} ({e.strerror or 'erro do sistema'})"
+        motivo = _t("o sistema não deixou usar {0} ({1})", caminho, e.strerror or _t("erro do sistema"))
     else:
-        motivo = f"não deu pra ler/escrever {caminho}"
+        motivo = _t("não deu pra ler/escrever {0}", caminho)
     return _err(f"{operacao}: {motivo}")
 
 
@@ -85,7 +86,7 @@ def write_csv(path: str, rows: list, fieldnames: list | None = None) -> object:
     """
     try:
         if not rows:
-            return _err("write_csv: lista vazia")
+            return _err(_t("write_csv: lista vazia"))
         if fieldnames is None:
             fieldnames = list(rows[0].keys())
         with open(path, "w", newline="", encoding="utf-8") as f:
@@ -107,7 +108,7 @@ def read_csv_pandas(path: str, **kwargs) -> object:
         df = pd.read_csv(path, **kwargs)
         return _ok(df)
     except ImportError:
-        return _err("read_csv_pandas: pandas nao instalado (pip install pandas)")
+        return _err(_t("read_csv_pandas: pandas nao instalado (pip install pandas)"))
     except Exception as e:
         return _falha("read_csv_pandas", path, e)
 

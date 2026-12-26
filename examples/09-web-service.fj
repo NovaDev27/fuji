@@ -1,0 +1,19 @@
+// A small web service. simulate() tests it without opening a port;
+// to open it for real, change the last lines to:  app.open(8080)
+import fuji.cloud as cloud
+
+let app = cloud.server("greenhouse")
+let readings = {"t1": 24.5, "t2": 31.0}
+
+fn read(request) {
+    let id = request.params["id"]
+    if id in readings { return {"sensor": id, "celsius": readings[id]} }
+    return cloud.response(404, {"error": "sensor {id} not found"})
+}
+
+app.route("GET", "/sensors/:id", read)
+
+let good = app.simulate("GET", "/sensors/t1")
+print("{good.status} {good.body}")
+let bad = app.simulate("GET", "/sensors/t9")
+print("{bad.status} {bad.body}")

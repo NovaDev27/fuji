@@ -43,6 +43,7 @@ def ambiente() -> dict:
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
     env["PATH"] = (os.path.join(os.environ.get("SYSTEMROOT", r"C:\Windows"), "System32")
                    if sys.platform == "win32" else "/usr/bin:/bin")
+    env["FUJI_LANG"] = "pt"              # as trilhas e os documentos estão em português
     return env
 
 
@@ -111,6 +112,14 @@ def testar(exe: Path, tmp: Path) -> None:
              "robô: missão 1 roda de dentro do fuji-exemplos e gera o HTML", out + err)
     rc, out, err = rodar(exe, "--test", "trilhas/robotica/exemplos", pasta=ex)
     conferir(rc == 0 and " 0 falhas" in out, "fuji-exemplos: --test da robótica", out[-600:] + err)
+
+    # O padrão é inglês: `fuji examples` entrega os programas em inglês.
+    ingles = {"FUJI_LANG": ""}
+    rc, out, err = rodar(exe, "examples", pasta=d, env_extra=ingles)
+    en = d / "fuji-examples"
+    conferir(rc == 0 and (en / "examples/01-hello.fj").is_file(), "fuji examples copia os exemplos", out + err)
+    rc, out, err = rodar(exe, "--test", "examples", pasta=en, env_extra=ingles)
+    conferir(rc == 0 and " 0 failures" in out, "fuji-examples: --test em inglês", out[-600:] + err)
 
     (tmp / "numpy.fj").write_text("import py.numpy as np\n", encoding="utf-8")
     rc, out, err = rodar(exe, "numpy.fj", pasta=tmp)

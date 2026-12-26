@@ -8,6 +8,8 @@ let rodada = 0;
 const PRELUDIO = `
 import builtins, sys
 sys.path.insert(0, "/fuji-lang")
+import os
+os.environ["FUJI_LANG"] = "pt"          # o site está em português; vale antes do import
 import fuji
 from fuji.cli import run_source
 

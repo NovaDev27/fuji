@@ -7,6 +7,8 @@ Uso: fuji <arquivo.fj>
      fuji --repl
      fuji --test  [<diretório>]     (sem diretório: a pasta atual)
      fuji exemplos [<pasta>]        (copia as trilhas; sem pasta: fuji-exemplos)
+     fuji examples [<pasta>]        (copia os programas em inglês)
+     fuji --lang pt <arquivo.fj>    (mensagens em português; o padrão é inglês)
      fuji --version
 
 Sai com código 1 quando dá erro (ERRO FUJI ou teste que falhou), pra script e
@@ -21,6 +23,7 @@ for _fluxo in (sys.stdout, sys.stderr):
     if hasattr(_fluxo, "reconfigure"):
         _fluxo.reconfigure(encoding="utf-8", errors="replace")
 
+from .idiomas import IDIOMAS, t as _t
 from fuji.ast          import FnDeclaration, Identifier
 from fuji.lexer        import Lexer, LexerError
 from fuji.parser       import Parser, ParseError
@@ -29,13 +32,12 @@ from fuji.test_runner  import run_tests
 from fuji.fonte        import ler_fonte
 from fuji              import __version__
 
-BANNER = f"""
-  FUJI v{__version__}
-  ---
-  A linguagem que entende fisica.
-  Digite 'sair' para encerrar.
-  ---
-"""
+BANNER = _t("\n"
+            "  FUJI v{0}\n"
+            "  ---\n"
+            "  A linguagem que entende fisica.\n"
+            "  Digite 'sair' para encerrar.\n"
+            "  ---\n", __version__)
 
 
 def _dica_arquivo_sumido(path_obj: Path) -> list[str]:
@@ -48,8 +50,8 @@ def _dica_arquivo_sumido(path_obj: Path) -> list[str]:
     if com_txt.is_file():
         renomear = "ren" if sys.platform == "win32" else "mv"
         return [
-            f"Achei '{com_txt.name}': o editor colocou .txt no fim do nome.",
-            f"Dica: renomeie com  {renomear} {com_txt.name} {path_obj.name}",
+            _t("Achei '{0}': o editor colocou .txt no fim do nome.", com_txt.name),
+            _t("Dica: renomeie com  {0} {1} {2}", renomear, com_txt.name, path_obj.name),
         ]
     pasta = path_obj.resolve().parent
     try:
@@ -57,39 +59,39 @@ def _dica_arquivo_sumido(path_obj: Path) -> list[str]:
     except OSError:
         outros = []
     if outros:
-        return [f"Arquivos .fj nesta pasta: {', '.join(outros)}"]
-    return ["Dica: o terminal precisa estar na pasta do arquivo.",
-            "      Entre nela com  cd nome-da-pasta  e rode de novo."]
+        return [_t("Arquivos .fj nesta pasta: {0}", ', '.join(outros))]
+    return [_t("Dica: o terminal precisa estar na pasta do arquivo."),
+            _t("      Entre nela com  cd nome-da-pasta  e rode de novo.")]
 
 
 def run_file(path: str, show_tokens: bool = False, show_ast: bool = False, check_types: bool = False):
     path_obj = Path(path)
 
     if not path_obj.exists():
-        print(f"╔══ ERRO FUJI ════════════════════════════════════════════════════════════")
-        print(f"║  Arquivo não encontrado: '{path}'")
-        print(f"║  Procurei em: {path_obj.resolve().parent}")
+        print(_t("╔══ ERRO FUJI ════════════════════════════════════════════════════════════"))
+        print(_t("║  Arquivo não encontrado: '{0}'", path))
+        print(_t("║  Procurei em: {0}", path_obj.resolve().parent))
         for linha in _dica_arquivo_sumido(path_obj):
             print(f"║  {linha}")
         print(f"╚════════════════════════════════════════════════════════════════════════")
         return False
 
     if path_obj.is_dir():
-        print(f"╔══ ERRO FUJI ════════════════════════════════════════════════════════════")
-        print(f"║  '{path}' é um diretório, não um arquivo.")
+        print(_t("╔══ ERRO FUJI ════════════════════════════════════════════════════════════"))
+        print(_t("║  '{0}' é um diretório, não um arquivo.", path))
         print(f"╚════════════════════════════════════════════════════════════════════════")
         return False
 
     if path_obj.suffix != ".fj":
-        print(f"╔══ AVISO FUJI ════════════════════════════════════════════════════════════")
-        print(f"║  Arquivos Fuji devem ter extensão .fj")
+        print(_t("╔══ AVISO FUJI ════════════════════════════════════════════════════════════"))
+        print(_t("║  Arquivos Fuji devem ter extensão .fj"))
         print(f"╚════════════════════════════════════════════════════════════════════════")
 
     try:
         source = ler_fonte(path_obj)
     except Exception as e:
-        print(f"╔══ ERRO FUJI ════════════════════════════════════════════════════════════")
-        print(f"║  Erro ao ler arquivo '{path}':")
+        print(_t("╔══ ERRO FUJI ════════════════════════════════════════════════════════════"))
+        print(_t("║  Erro ao ler arquivo '{0}':", path))
         print(f"║  {type(e).__name__}: {e}")
         print(f"╚════════════════════════════════════════════════════════════════════════")
         return False
@@ -117,11 +119,12 @@ def _avisar_main_esquecida(program) -> None:
     chamada = f"main({', '.join(p.name for p in principal.params)})"
     if principal.is_async:
         chamada = "await " + chamada
-    print(f"\n╔══ AVISO FUJI ═══════════════════════════════\n"
-          f"║  A função main foi criada, mas ninguém chamou: nada dela rodou.\n"
-          f"║  Dica: na Fuji ela não roda sozinha. Escreva na última linha:  {chamada}\n"
-          f"║  Linha {principal.line}\n"
-          f"╚═══════════════════════════════════════════", file=sys.stderr)
+    print(_t("\n"
+             "╔══ AVISO FUJI ═══════════════════════════════\n"
+             "║  A função main foi criada, mas ninguém chamou: nada dela rodou.\n"
+             "║  Dica: na Fuji ela não roda sozinha. Escreva na última linha:  {0}\n"
+             "║  Linha {1}\n"
+             "╚═══════════════════════════════════════════", chamada, principal.line), file=sys.stderr)
 
 
 def run_source(source: str, show_tokens: bool = False,
@@ -160,7 +163,8 @@ def run_source(source: str, show_tokens: bool = False,
         print(e)
         return False
     except Exception as e:
-        print(f"\n╔══ ERRO INTERNO FUJI ════════════════════════════════════════════════════")
+        print(_t("\n"
+                 "╔══ ERRO INTERNO FUJI ════════════════════════════════════════════════════"))
         print(f"║  {e}")
         print(f"╚════════════════════════════════════════════════════════════════════════")
         return False
@@ -178,11 +182,11 @@ def repl():
             prompt = "fuji\u203a " if not buf else "    \u203a "
             line   = input(prompt)
         except (EOFError, KeyboardInterrupt):
-            print("\n\u5bcc\u58eb  At\u00e9 logo!")
+            print(_t("\n富士  Até logo!"))
             break
 
         if line.strip() in ("sair", "exit", "quit"):
-            print("\u5bcc\u58eb  At\u00e9 logo!")
+            print(_t("富士  Até logo!"))
             break
 
         buf.append(line)
@@ -198,15 +202,16 @@ def repl():
         except LexerError as e:
             print(e); buf = []
         except ParseError as e:
-            if "o fim do arquivo" in str(e):    # bloco ou parêntese ainda aberto
+            if _t("o fim do arquivo") in str(e):    # bloco ou parêntese ainda aberto
                 continue
             print(e); buf = []
         except RuntimeError as e:
             print(e); buf = []
         except Exception as e:
-            print(f"\n\u2554\u2550\u2550 ERRO INTERNO FUJI \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
+            print(_t("\n"
+                     "╔══ ERRO INTERNO FUJI ═══════════════════════"))
             print(f"\u2551  {type(e).__name__}: {e}")
-            print(f"\u2551  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues")
+            print(_t("║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues"))
             print(f"\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550")
             buf = []
 
@@ -239,6 +244,12 @@ def _print_ast(node, indent: int):
 def main():
     args = sys.argv[1:]
 
+    if args and args[0] == "--lang":              # o idioma já foi escolhido em fuji/idiomas
+        if len(args) < 2 or args[1].lower()[:2] not in IDIOMAS:
+            print(_t("Os idiomas são: en, pt. Exemplo: fuji --lang pt programa.fj"))
+            sys.exit(1)
+        args = args[2:]
+
     if "--version" in args:
         print(f"Fuji {__version__}")
         return
@@ -247,10 +258,10 @@ def main():
         repl()
         return
 
-    if args[0] == "exemplos":
-        from fuji.exemplos import copiar_exemplos, PASTA_PADRAO
+    if args[0] in ("examples", "exemplos"):
+        from fuji.exemplos import copiar_exemplos
         resto = [a for a in args[1:] if not a.startswith("--")]
-        sys.exit(0 if copiar_exemplos(resto[0] if resto else PASTA_PADRAO) else 1)
+        sys.exit(0 if copiar_exemplos(resto[0] if resto else None, em_ingles=args[0] == "examples") else 1)
 
     if "--test" in args:
         rest = [a for a in args if a != "--test"]
@@ -264,13 +275,14 @@ def main():
     files       = [a for a in args if not a.startswith("--")]
 
     if not files:
-        print("Uso: fuji <arquivo.fj>")
+        print(_t("Uso: fuji <arquivo.fj>"))
         print("     fuji --repl")
-        print("     fuji --tokens <arquivo.fj>")
-        print("     fuji --ast    <arquivo.fj>")
-        print("     fuji --check-types <arquivo.fj>")
-        print("     fuji --test   [<diretório>]   (sem diretório: a pasta atual)")
-        print("     fuji exemplos [<pasta>]        (copia os exemplos das trilhas)")
+        print(_t("     fuji --tokens <arquivo.fj>"))
+        print(_t("     fuji --ast    <arquivo.fj>"))
+        print(_t("     fuji --check-types <arquivo.fj>"))
+        print(_t("     fuji --test   [<diretório>]   (sem diretório: a pasta atual)"))
+        print(_t("     fuji exemplos [<pasta>]        (copia os exemplos das trilhas)"))
+        print(_t("     fuji --lang pt <arquivo.fj>   (mensagens em português)"))
         print("     fuji --version")
         sys.exit(1)
 
@@ -281,9 +293,10 @@ def main():
                 tudo_certo = False
         except Exception as e:
             tudo_certo = False
-            print(f"\n╔══ ERRO INTERNO FUJI ════════════════════════════════════════════════════")
+            print(_t("\n"
+                     "╔══ ERRO INTERNO FUJI ════════════════════════════════════════════════════"))
             print(f"║  {type(e).__name__}: {e}")
-            print(f"║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues")
+            print(_t("║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues"))
             print(f"╚════════════════════════════════════════════════════════════════════════")
     if not tudo_certo:
         sys.exit(1)

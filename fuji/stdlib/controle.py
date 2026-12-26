@@ -20,15 +20,18 @@ A saída é sempre um número: o que ela significa (força, porcentagem do
 motor, ângulo do volante) é você quem decide pelo ganho.
 """
 
+from ..idiomas import t as _t
+from ..idiomas.nomes import apelidar as _apelidar
 from fuji.stdlib.unidades import Medida, _TEMPO, _erro as _erro_unidades
 
 
 def _erro(*linhas):
     corpo = "\n".join(f"║  {l}" for l in linhas)
     return RuntimeError(
-        "\n╔══ ERRO FUJI — Controle ═══════════════════\n"
-        f"{corpo}\n"
-        "╚═══════════════════════════════════════════"
+        _t("\n"
+           "╔══ ERRO FUJI — Controle ═══════════════════\n"
+           "{0}\n"
+           "╚═══════════════════════════════════════════", corpo)
     )
 
 
@@ -39,34 +42,34 @@ def _eh_numero(x):
 def _numero(x, nome):
     if _eh_numero(x):
         return float(x)
-    raise _erro(f"'{nome}' precisa ser um número, mas veio '{x}'.")
+    raise _erro(_t("'{0}' precisa ser um número, mas veio '{1}'.", nome, x))
 
 
 def _erro_do_alvo(alvo, medido):
     if isinstance(alvo, Medida) or isinstance(medido, Medida):
         if not (isinstance(alvo, Medida) and isinstance(medido, Medida)):
             raise _erro(
-                "O alvo e o valor medido precisam ser os dois medidas, ou os dois números.",
-                "Dica: crie os dois com fuji.unidades.medida(...).",
+                _t("O alvo e o valor medido precisam ser os dois medidas, ou os dois números."),
+                _t("Dica: crie os dois com fuji.unidades.medida(...)."),
             )
         return (alvo - medido)._si  # confere o tipo e devolve em SI
-    return _numero(alvo, "alvo") - _numero(medido, "medido")
+    return _numero(alvo, _t("alvo")) - _numero(medido, _t("medido"))
 
 
 def _segundos(dt):
     if isinstance(dt, Medida):
         if dt._dim != _TEMPO:
             raise _erro_unidades(
-                f"O dt do PID precisa ser tempo, mas veio {dt}.",
-                "Exemplo: fuji.unidades.medida(100, \"ms\")",
+                _t("O dt do PID precisa ser tempo, mas veio {0}.", dt),
+                _t('Exemplo: fuji.unidades.medida(100, "ms")'),
             )
         s = dt._si
     else:
         s = _numero(dt, "dt")
     if s <= 0:
         raise _erro(
-            f"O dt precisa ser maior que zero (veio {s}).",
-            "Dica: dt é o tempo que passou desde o último passo.",
+            _t("O dt precisa ser maior que zero (veio {0}).", s),
+            _t("Dica: dt é o tempo que passou desde o último passo."),
         )
     return s
 
@@ -88,9 +91,9 @@ class PID:
         self._primeiro = True
 
     def limites(self, minimo, maximo):
-        mn, mx = _numero(minimo, "minimo"), _numero(maximo, "maximo")
+        mn, mx = _numero(minimo, _t("minimo")), _numero(maximo, _t("maximo"))
         if mn >= mx:
-            raise _erro(f"O mínimo ({mn}) precisa ser menor que o máximo ({mx}).")
+            raise _erro(_t("O mínimo ({0}) precisa ser menor que o máximo ({1}).", mn, mx))
         self._min, self._max = mn, mx
 
     def passo(self, alvo, medido, dt):
@@ -138,19 +141,19 @@ def limitar(x, minimo, maximo):
     if any(medidas):
         if not all(medidas):
             raise _erro(
-                "limitar recebe três números, ou três medidas do mesmo tipo.",
-                "Exemplo: fuji.controle.limitar(v, medida(0, \"km/h\"), medida(120, \"km/h\"))",
+                _t("limitar recebe três números, ou três medidas do mesmo tipo."),
+                _t('Exemplo: fuji.controle.limitar(v, medida(0, "km/h"), medida(120, "km/h"))'),
             )
         if not (x._dim == minimo._dim == maximo._dim):
             raise _erro(
-                f"limitar recebeu medidas de tipos diferentes: {x}, {minimo} e {maximo}.",
-                "Dica: o valor e os dois limites precisam ser do mesmo tipo.",
+                _t("limitar recebeu medidas de tipos diferentes: {0}, {1} e {2}.", x, minimo, maximo),
+                _t("Dica: o valor e os dois limites precisam ser do mesmo tipo."),
             )
     else:
-        for v, nome in ((x, "x"), (minimo, "minimo"), (maximo, "maximo")):
+        for v, nome in ((x, "x"), (minimo, _t("minimo")), (maximo, _t("maximo"))):
             _numero(v, nome)
     if minimo > maximo:
-        raise _erro(f"O mínimo ({minimo}) precisa ser menor ou igual ao máximo ({maximo}).")
+        raise _erro(_t("O mínimo ({0}) precisa ser menor ou igual ao máximo ({1}).", minimo, maximo))
     if x < minimo:
         return minimo
     if x > maximo:
@@ -163,7 +166,7 @@ def interpolar(x, x0, y0, x1, y1):
     for v, nome in ((x, "x"), (x0, "x0"), (y0, "y0"), (x1, "x1"), (y1, "y1")):
         _numero(v, nome)
     if x1 == x0:
-        raise _erro("x0 e x1 não podem ser iguais (a reta ficaria em pé).")
+        raise _erro(_t("x0 e x1 não podem ser iguais (a reta ficaria em pé)."))
     return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
 
 
@@ -172,3 +175,5 @@ MODULE = {
     "limitar": limitar,
     "interpolar": interpolar,
 }
+
+_apelidar(globals())          # os nomes em inglês (fuji/idiomas/nomes.py)

@@ -1,0 +1,12 @@
+// if, else and for: the program decides and repeats.
+let grades = [8.5, 6.0, 9.2, 4.8]
+
+for grade in grades {
+    if grade >= 7 {
+        print("{grade}: passed")
+    } else if grade >= 5 {
+        print("{grade}: one more test")
+    } else {
+        print("{grade}: try again")
+    }
+}

@@ -150,7 +150,7 @@ sem placa.
 
 1. Use o Raspberry Pi OS de **64 bits** (Bookworm ou mais novo).
 2. Instale a Fuji no Pi com o instalador sem Python (README, seção
-   [Instalação](../../README.md#macos-e-linux-inclusive-raspberry-pi)): o
+   [Instalação](../../README.pt-BR.md#macos-e-linux-inclusive-raspberry-pi)): o
    pacote `linux-arm64` já leva o gpiozero e o lgpio, que mexem nos pinos e
    fazem PWM (no Pi 5 também). O build confere isso com a placa de mentira
    do gpiozero; num Pi de verdade ainda não foi testado.

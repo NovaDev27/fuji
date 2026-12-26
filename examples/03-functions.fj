@@ -1,0 +1,15 @@
+// Functions, lists and dictionaries.
+fn average(numbers) {
+    let total = 0
+    for n in numbers { total = total + n }
+    return total / len(numbers)
+}
+
+let classes = {"Ana": [9, 8, 10], "Leo": [7, 5, 6]}
+
+for name, grades in classes {
+    print("{name}: {average(grades)}")
+}
+
+let doubled = [1, 2, 3].map(|x| x * 2)
+print(doubled)

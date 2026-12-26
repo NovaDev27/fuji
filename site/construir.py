@@ -32,6 +32,7 @@ PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.29.5/full/"
 sys.path.insert(0, str(RAIZ))
 import markdown  # noqa: E402
 
+os.environ["FUJI_LANG"] = "pt"          # o site está em português; vale antes do import
 import fuji  # noqa: E402
 from fuji.cli import run_source  # noqa: E402
 from fuji.lexer import _UNIDADES_LITERAIS  # noqa: E402
@@ -128,10 +129,10 @@ def _link(href: str, origem: str, destino_html: str) -> str:
     sufixo = f"#{ancora}" if ancora else ""
     if alvo in DOCS:
         return _relativo(destino_html, DOCS[alvo][0]) + sufixo
-    if alvo == "README.md":
+    if alvo == "README.pt-BR.md":
         # A seção citada (#instalação, #macos-e-linux…) existe no README, não
-        # na página inicial: com âncora, vai pro README no GitHub.
-        return f"{GITHUB}{sufixo}" if ancora else _relativo(destino_html, "index.html")
+        # na página inicial: com âncora, vai pro README em português no GitHub.
+        return f"{GITHUB}/blob/master/{alvo}{sufixo}" if ancora else _relativo(destino_html, "index.html")
     tipo = "tree" if not os.path.splitext(alvo)[1] else "blob"
     return f"{GITHUB}/{tipo}/master/{alvo}{sufixo}"
 

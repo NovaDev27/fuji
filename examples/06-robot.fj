@@ -1,0 +1,31 @@
+// A robot that drives to a target and goes around the boxes.
+// Open robot.html in the browser afterwards to watch it.
+import fuji.robot as robot
+import fuji.control as control
+
+let arena = robot.arena(4 m, 3 m)
+arena.box(1.4 m, 0.9 m, 50 cm, 1.2 m)
+arena.box(2.6 m, 1.9 m, 60 cm, 40 cm)
+arena.target(3.5 m, 2.5 m)
+
+let r = robot.robot(arena, 0.4 m, 0.5 m, 0 deg)
+let steer = control.pid(0.25, 0.0, 0.02)      // angle to the target -> how much to turn
+steer.limits(-0.25, 0.25)
+
+while r.time < 60 s and not r.arrived and not r.crashed {
+    let turn  = steer.step(r.angle_to_target(), 0 deg, 100 ms) * 1 m/s
+    let speed = 0.3 m/s
+
+    let left  = r.distance(35 deg)
+    let right = r.distance(-35 deg)
+    if left < 45 cm or right < 45 cm or r.distance() < 45 cm {
+        speed = 0.12 m/s                      // something is close: slow down and turn
+        if left > right { turn = 0.2 m/s } else { turn = -0.2 m/s }
+    }
+
+    r.wheels(speed - turn, speed + turn)
+    r.step(100 ms)
+}
+
+print(r.summary())
+r.animate("robot.html")

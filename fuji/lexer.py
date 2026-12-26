@@ -3,6 +3,7 @@ fuji/lexer.py — Tokenizador da linguagem Fuji
 Fase 1 do compilador: converte código-fonte em tokens.
 """
 
+from .idiomas import t as _t
 from .token import Token, TokenType, KEYWORDS
 from .stdlib.unidades import _UNIDADES
 
@@ -14,10 +15,11 @@ _UNIDADES_LITERAIS = sorted(_UNIDADES, key=len, reverse=True)
 class LexerError(Exception):
     def __init__(self, msg: str, line: int, col: int):
         super().__init__(
-            f"\n╔══ ERRO FUJI — Lexer ══════════════════════\n"
-            f"║  {msg}\n"
-            f"║  Linha {line}, Coluna {col}\n"
-            f"╚═══════════════════════════════════════════"
+            _t("\n"
+               "╔══ ERRO FUJI — Lexer ══════════════════════\n"
+               "║  {0}\n"
+               "║  Linha {1}, Coluna {2}\n"
+               "╚═══════════════════════════════════════════", msg, line, col)
         )
         self.line = line
         self.col  = col
@@ -109,7 +111,7 @@ class Lexer:
             self._advance(); self._advance()
             while not (self._cur() == "*" and self._peek() == "/"):
                 if self._cur() == "\0":
-                    raise LexerError("Comentário de bloco não fechado (faltou */)", line, col)
+                    raise LexerError(_t("Comentário de bloco não fechado (faltou */)"), line, col)
                 self._advance()
             self._advance(); self._advance()  # consome */
             return None
@@ -145,7 +147,7 @@ class Lexer:
             ch = self._cur()
             if ch == "\0" or ch == "\n":
                 raise LexerError(
-                    'String não fechada — faltou o " no final.',
+                    _t('String não fechada — faltou o " no final.'),
                     line, col
                 )
             if ch == "\\":
@@ -183,15 +185,15 @@ class Lexer:
         line, col = self.line, self.col
         self._advance()  # {
         inicio_linha, inicio_col = self.line, self.col
-        dica_chave = ("║  Dica: dentro do texto, {nome} mostra o valor de nome. "
-                      "Pra escrever a chave mesmo, use {{ e }}.")
+        dica_chave = (_t("║  Dica: dentro do texto, {nome} mostra o valor de nome. Pra escrever a "
+                         "chave mesmo, use {{ e }}."))
         src = []
         nivel = 0
         while True:
             ch = self._cur()
             if ch in ("\0", "\n"):
                 raise LexerError(
-                    "Faltou fechar a chave '}' do valor dentro do texto.\n" + dica_chave,
+                    _t("Faltou fechar a chave '}' do valor dentro do texto.\n") + dica_chave,
                     line, col)
             if ch == '"':                       # texto dentro da conta: "{d["a"]}"
                 src.append(self._advance())
@@ -208,7 +210,7 @@ class Lexer:
                 while not (self._cur() == "\\" and self._peek() == '"'):
                     if self._cur() in ("\0", "\n", '"'):
                         raise LexerError(
-                            "Faltou fechar o texto \\\" dentro da chave {...}.\n" + dica_chave,
+                            _t('Faltou fechar o texto \\" dentro da chave {...}.\n') + dica_chave,
                             line, col)
                     src.append(self._advance())
                 self._advance(); self._advance()
@@ -216,10 +218,10 @@ class Lexer:
                 continue
             if ch == "/" and self._peek() in ("/", "*"):
                 raise LexerError(
-                    f"'{''.join(src).strip()} {ch}{self._peek()}...' dentro do texto: na Fuji, "
-                    f"{ch}{self._peek()} começa um comentário e apagaria o resto da conta.\n"
-                    "║  Dica: a divisão inteira na Fuji é div: \"{x div 2}\". "
-                    "Pra escrever a chave mesmo, use {{ e }}.",
+                    _t("'{0} {1}{2}...' dentro do texto: na Fuji, {3}{4} começa um comentário e "
+                       "apagaria o resto da conta.\n"
+                       '║  Dica: a divisão inteira na Fuji é div: "{x div 2}". Pra escrever a chave '
+                       "mesmo, use {{ e }}.", ''.join(src).strip(), ch, self._peek(), ch, self._peek()),
                     line, col)
             if ch == "{":
                 nivel += 1
@@ -232,9 +234,9 @@ class Lexer:
         codigo = "".join(src)
         if not codigo.strip():
             raise LexerError(
-                "Chaves vazias {} dentro do texto.\n"
-                "║  Dica: dentro das chaves vai o valor: \"Olá, {nome}\". "
-                "Pra escrever {} mesmo, use {{}}.",
+                _t("Chaves vazias {} dentro do texto.\n"
+                   '║  Dica: dentro das chaves vai o valor: "Olá, {nome}". Pra escrever {} mesmo, '
+                   "use {{}}."),
                 line, col)
         sub = Lexer(codigo)
         sub.line, sub.col = inicio_linha, inicio_col
@@ -242,7 +244,7 @@ class Lexer:
             tokens = sub.tokenize()
         except LexerError:
             raise LexerError(
-                f"'{{{codigo}}}' dentro do texto não é um valor que a Fuji entenda.\n" + dica_chave,
+                _t("'{{0}}' dentro do texto não é um valor que a Fuji entenda.\n", codigo) + dica_chave,
                 line, col) from None
         return {"codigo": codigo, "tokens": tokens, "line": line, "col": col}
 
@@ -371,9 +373,8 @@ class Lexer:
             if self._match("="):
                 return self._tok(TokenType.NEQ, "!=", line, col)
             raise LexerError(
-                f"Caractere '!' sozinho não é válido em Fuji. "
-                f"Você quis dizer '!=' (diferente)?\n"
-                f"║  Dica: pra negar, use not: if not ligado {{ ... }}",
+                _t("Caractere '!' sozinho não é válido em Fuji. Você quis dizer '!=' (diferente)?\n"
+                   "║  Dica: pra negar, use not: if not ligado { ... }"),
                 line, col
             )
 
@@ -417,50 +418,46 @@ class Lexer:
 
         if ch in "\u201c\u201d\u201e\u2018\u2019":
             raise LexerError(
-                f"A aspa curva {ch} não funciona na Fuji: use a aspa reta \".\n"
-                f"║  Dica: ela aparece quando o texto passa pelo Word, WhatsApp ou corretor\n"
-                f"║        do celular. Apague e digite \" de novo no editor.",
+                _t('A aspa curva {0} não funciona na Fuji: use a aspa reta ".\n'
+                   "║  Dica: ela aparece quando o texto passa pelo Word, WhatsApp ou corretor\n"
+                   '║        do celular. Apague e digite " de novo no editor.', ch),
                 line, col
             )
         if ch == "^":
             raise LexerError(
-                "A Fuji não usa '^'.\n"
-                "║  Dica: nas unidades, o expoente vem colado: m/s2, m2, m3.\n"
-                "║        Pra potência de número: import fuji.math  e  fuji.math.pow(2, 3)",
+                _t("A Fuji não usa '^'.\n"
+                   "║  Dica: nas unidades, o expoente vem colado: m/s2, m2, m3.\n"
+                   "║        Pra potência de número: import fuji.math  e  fuji.math.pow(2, 3)"),
                 line, col
             )
         if ch in "\u00b7\u22c5\u00d7":
             raise LexerError(
-                f"A Fuji não usa '{ch}' pra multiplicar: use *.\n"
-                f"║  Dica: 2 N·m (torque) se escreve  2 N * 1 m",
+                _t("A Fuji não usa '{0}' pra multiplicar: use *.\n"
+                   "║  Dica: 2 N·m (torque) se escreve  2 N * 1 m", ch),
                 line, col
             )
         dica = {
-            "'": "A Fuji usa aspas duplas no texto, não aspas simples.\n"
-                 "║  Dica: print(\"oi\")",
-            "#": "Na Fuji, comentário começa com // e não com #.\n"
-                 "║  Dica: // isto é um comentário",
-            "&": "A Fuji não usa '&&': use and.\n"
-                 "║  Dica: if x > 3 and x < 10 { ... }",
-            "°": "O ° só vale na temperatura, depois de um número: 25 °C (ou 25 C).\n"
-                 "║  Dica: pra ângulo, use grau: 90 grau",
-            "$": "A Fuji não usa '$'.\n"
-                 "║  Dica: o nome vai sozinho (preco), e dentro do texto vai entre chaves: \"{preco}\"",
-            "√": "A Fuji não usa '√'.\n"
-                 "║  Dica: import fuji.math  e  fuji.math.sqrt(16)",
-            "÷": "A Fuji não usa '÷' pra dividir: use /.\n"
-                 "║  Dica: 10 / 2",
-            "≤": "Na Fuji, menor ou igual é <=", "≥": "Na Fuji, maior ou igual é >=",
-            "≠": "Na Fuji, diferente é !=",
-            "²": "Na unidade, o expoente vem colado como número normal: m/s2, m2.\n"
-                 "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 2)",
-            "³": "Na unidade, o expoente vem colado como número normal: m3.\n"
-                 "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 3)",
+            "'": _t('A Fuji usa aspas duplas no texto, não aspas simples.\n║  Dica: print("oi")'),
+            "#": _t("Na Fuji, comentário começa com // e não com #.\n║  Dica: // isto é um comentário"),
+            "&": _t("A Fuji não usa '&&': use and.\n║  Dica: if x > 3 and x < 10 { ... }"),
+            "°": _t("O ° só vale na temperatura, depois de um número: 25 °C (ou 25 C).\n"
+                    "║  Dica: pra ângulo, use grau: 90 grau"),
+            "$": _t("A Fuji não usa '$'.\n"
+                    "║  Dica: o nome vai sozinho (preco), e dentro do texto vai entre chaves: "
+                    '"{preco}"'),
+            "√": _t("A Fuji não usa '√'.\n║  Dica: import fuji.math  e  fuji.math.sqrt(16)"),
+            "÷": _t("A Fuji não usa '÷' pra dividir: use /.\n║  Dica: 10 / 2"),
+            "≤": _t("Na Fuji, menor ou igual é <="), "≥": _t("Na Fuji, maior ou igual é >="),
+            "≠": _t("Na Fuji, diferente é !="),
+            "²": _t("Na unidade, o expoente vem colado como número normal: m/s2, m2.\n"
+                    "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 2)"),
+            "³": _t("Na unidade, o expoente vem colado como número normal: m3.\n"
+                    "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 3)"),
         }.get(ch)
         if dica:
             raise LexerError(dica, line, col)
         raise LexerError(
-            f"Caractere '{ch}' não reconhecido pela linguagem Fuji.\n"
-            f"║  Dica: verifique se não é um caractere especial colado por engano.",
+            _t("Caractere '{0}' não reconhecido pela linguagem Fuji.\n"
+               "║  Dica: verifique se não é um caractere especial colado por engano.", ch),
             line, col
         )

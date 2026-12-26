@@ -6,6 +6,7 @@ Escaneia diretório com arquivos .fj, executa blocos "test" e imprime resumo.
 import sys, io
 from pathlib import Path
 
+from .idiomas import t as _t
 from fuji.lexer import Lexer, LexerError
 from fuji.parser import Parser, ParseError
 from fuji.interpreter import Interpreter, FujiOutput
@@ -40,8 +41,9 @@ def run_tests(directory: str | Path | None = None) -> bool:
     directory = Path(directory) if directory is not None else Path.cwd()
 
     if not directory.is_dir():
-        print(f"\n╔══ ERRO FUJI ══════════════════════════════")
-        print(f"║  Diretório não encontrado: '{directory}'")
+        print(_t("\n"
+                 "╔══ ERRO FUJI ══════════════════════════════"))
+        print(_t("║  Diretório não encontrado: '{0}'", directory))
         print(f"╚═══════════════════════════════════════════")
         return False
 
@@ -55,14 +57,14 @@ def run_tests(directory: str | Path | None = None) -> bool:
         try:
             source = ler_fonte(path)
         except FileNotFoundError:
-            print(f"  ARQUIVO NAO ENCONTRADO: {path}")
+            print(_t("  ARQUIVO NAO ENCONTRADO: {0}", path))
             continue
 
         try:
             tokens = Lexer(source).tokenize()
             program = Parser(tokens).parse()
         except (LexerError, ParseError) as e:
-            print(f"  ERRO DE PARSE em {path.name}:")
+            print(_t("  ERRO DE PARSE em {0}:", path.name))
             print(e)
             total_falhas += 1   # arquivo que nem parseia conta como falha
             continue
@@ -81,7 +83,7 @@ def run_tests(directory: str | Path | None = None) -> bool:
         try:
             interp.run(program)
         except Exception as e:
-            print(f"  ERRO: {e}", file=sys.stderr)
+            print(_t("  ERRO: {0}", e), file=sys.stderr)
             total_falhas += 1   # erro que derruba a suíte também conta
 
         sys.stdout.write(out.getvalue())
@@ -90,12 +92,13 @@ def run_tests(directory: str | Path | None = None) -> bool:
         total_falhas += falhas
 
     if total_suites == 0 and total_falhas == 0:
-        print(f"\n╔══ ERRO FUJI ══════════════════════════════")
-        print(f"║  Nenhum teste encontrado em '{directory}'.")
-        print(f"║  Dica: escreva blocos test \"nome\" {{ ... }} num arquivo .fj")
-        print(f"║  e rode fuji --test <pasta-dos-testes>.")
+        print(_t("\n"
+                 "╔══ ERRO FUJI ══════════════════════════════"))
+        print(_t("║  Nenhum teste encontrado em '{0}'.", directory))
+        print(_t('║  Dica: escreva blocos test "nome" { ... } num arquivo .fj'))
+        print(_t("║  e rode fuji --test <pasta-dos-testes>."))
         print(f"╚═══════════════════════════════════════════")
         return False
 
-    print(f"\n{total_suites} suites, {total_casos} casos, {total_falhas} falhas")
+    print(_t("\n{0} suites, {1} casos, {2} falhas", total_suites, total_casos, total_falhas))
     return total_falhas == 0

@@ -20,7 +20,7 @@ fuji --check-types programa.fj   # confere as anotações de tipo antes de rodar
 ```
 
 O comando `fuji` aparece depois de instalar, e não precisa de Python: é um
-comando só, em [Instalação no README](../README.md#instalação). Quem tem o
+comando só, em [Instalação no README](../README.pt-BR.md#instalação). Quem tem o
 código da Fuji e Python 3.12+ também pode rodar, de dentro da pasta da Fuji,
 `python main.py programa.fj`.
 
@@ -93,7 +93,7 @@ Unidades que a Fuji conhece:
 | força, energia, potência | `N` `kN`, `J` `kJ` `Wh` `kWh`, `W` `kW` `MW` `cv` |
 | pressão | `Pa` `kPa` `MPa` `bar` |
 | elétrica (corrente, tensão, resistência, carga) | `A` `mA`, `V` `mV` `kV`, `ohm` `kohm`, `Ah` `mAh` |
-| ângulo, rotação | `rad` `grau`, `rad/s` `grau/s` `rpm` |
+| ângulo, rotação | `rad` `grau` (ou `deg`), `rad/s` `grau/s` (ou `deg/s`) `rpm` |
 | temperatura | `K`, `°C` `C`, `°F` `F` |
 
 A unidade vai colada ou com um espaço (`2 m/s`), mas sem espaço dentro dela:

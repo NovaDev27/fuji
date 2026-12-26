@@ -53,6 +53,8 @@ import json as _json
 import math as _math
 import os as _os
 
+from ..idiomas import EM_INGLES, t as _t
+from ..idiomas.nomes import apelidar as _apelidar
 from fuji.interpreter import FujiOk, FujiErr
 from fuji.stdlib.unidades import Medida, medida as _medida
 
@@ -71,9 +73,10 @@ _MAX_QUADROS = 40_000  # ~33 minutos simulados
 def _erro(*linhas):
     corpo = "\n".join(f"║  {l}" for l in linhas)
     return RuntimeError(
-        "\n╔══ ERRO FUJI — Robô ═══════════════════════\n"
-        f"{corpo}\n"
-        "╚═══════════════════════════════════════════"
+        _t("\n"
+           "╔══ ERRO FUJI — Robô ═══════════════════════\n"
+           "{0}\n"
+           "╚═══════════════════════════════════════════", corpo)
     )
 
 
@@ -83,23 +86,23 @@ def _si(valor, dim, nome, exemplo):
         if valor._dim == dim:
             return float(valor._si)
         raise _erro(
-            f"'{nome}' precisa ser {_TIPO[dim]}, mas veio {valor} ({valor.tipo}).",
-            f"Exemplo: {exemplo}",
+            _t("'{0}' precisa ser {1}, mas veio {2} ({3}).", nome, _TIPO[dim], valor, valor.tipo),
+            _t("Exemplo: {0}", exemplo),
         )
     if isinstance(valor, (int, float)) and not isinstance(valor, bool):
         raise _erro(
-            f"'{nome}' veio como número sem unidade ({valor}).",
-            f"No robô tudo que é físico leva unidade. Exemplo: {exemplo}",
+            _t("'{0}' veio como número sem unidade ({1}).", nome, valor),
+            _t("No robô tudo que é físico leva unidade. Exemplo: {0}", exemplo),
         )
-    raise _erro(f"'{nome}' precisa ser {_TIPO[dim]}, mas veio '{valor}'.",
-                f"Exemplo: {exemplo}")
+    raise _erro(_t("'{0}' precisa ser {1}, mas veio '{2}'.", nome, _TIPO[dim], valor),
+                _t("Exemplo: {0}", exemplo))
 
 
 _TIPO = {
-    _COMPRIMENTO: "um comprimento",
-    _TEMPO: "um tempo",
-    _VELOCIDADE: "uma velocidade",
-    _ANGULO: "um ângulo",
+    _COMPRIMENTO: _t("um comprimento"),
+    _TEMPO: _t("um tempo"),
+    _VELOCIDADE: _t("uma velocidade"),
+    _ANGULO: _t("um ângulo"),
 }
 
 
@@ -139,12 +142,12 @@ def _raio_bate(ox, oy, ux, uy, ax, ay, bx, by):
 
 class Arena:
     def __init__(self, largura, altura):
-        self.largura_m = _si(largura, _COMPRIMENTO, "largura", "robo.arena(3 m, 2 m)")
-        self.altura_m = _si(altura, _COMPRIMENTO, "altura", "robo.arena(3 m, 2 m)")
+        self.largura_m = _si(largura, _COMPRIMENTO, _t("largura"), _t("robo.arena(3 m, 2 m)"))
+        self.altura_m = _si(altura, _COMPRIMENTO, _t("altura"), _t("robo.arena(3 m, 2 m)"))
         if self.largura_m <= 2 * RAIO or self.altura_m <= 2 * RAIO:
-            raise _erro("A arena é menor que o robô (ele tem 20 cm de diâmetro).")
+            raise _erro(_t("A arena é menor que o robô (ele tem 20 cm de diâmetro)."))
         if self.largura_m > 50 or self.altura_m > 50:
-            raise _erro("Arena de até 50 m x 50 m.")
+            raise _erro(_t("Arena de até 50 m x 50 m."))
         w, h = self.largura_m, self.altura_m
         self._segmentos = [(0, 0, w, 0), (w, 0, w, h), (w, h, 0, h), (0, h, 0, 0)]
         self._caixas = []
@@ -160,38 +163,38 @@ class Arena:
         return _m(self.altura_m)
 
     def parede(self, x1, y1, x2, y2):
-        ex = "arena.parede(1 m, 0 m, 1 m, 1.5 m)"
+        ex = _t("arena.parede(1 m, 0 m, 1 m, 1.5 m)")
         p = tuple(_si(v, _COMPRIMENTO, n, ex) for v, n in
                   ((x1, "x1"), (y1, "y1"), (x2, "x2"), (y2, "y2")))
         self._paredes.append(p)
         self._segmentos.append(p)
 
     def caixa(self, x, y, largura, altura):
-        ex = "arena.caixa(1 m, 0.5 m, 40 cm, 40 cm)  // canto de baixo à esquerda, largura, altura"
+        ex = _t("arena.caixa(1 m, 0.5 m, 40 cm, 40 cm)  // canto de baixo à esquerda, largura, altura")
         x = _si(x, _COMPRIMENTO, "x", ex)
         y = _si(y, _COMPRIMENTO, "y", ex)
-        w = _si(largura, _COMPRIMENTO, "largura", ex)
-        h = _si(altura, _COMPRIMENTO, "altura", ex)
+        w = _si(largura, _COMPRIMENTO, _t("largura"), ex)
+        h = _si(altura, _COMPRIMENTO, _t("altura"), ex)
         if w <= 0 or h <= 0:
-            raise _erro("Largura e altura da caixa precisam ser maiores que zero.")
+            raise _erro(_t("Largura e altura da caixa precisam ser maiores que zero."))
         if self._alvo and x <= self._alvo[0] <= x + w and y <= self._alvo[1] <= y + h:
-            raise _erro(f"Essa caixa cobre o alvo em ({self._alvo[0]:g} m, {self._alvo[1]:g} m): "
-                        "o robô nunca ia chegar.", "Mude a caixa ou o alvo de lugar.")
+            raise _erro(_t("Essa caixa cobre o alvo em ({0} m, {1} m): o robô nunca ia chegar.",
+                           format(self._alvo[0], "g"), format(self._alvo[1], "g")), _t("Mude a caixa ou o alvo de lugar."))
         self._caixas.append((x, y, w, h))
         self._segmentos += [(x, y, x + w, y), (x + w, y, x + w, y + h),
                             (x + w, y + h, x, y + h), (x, y + h, x, y)]
 
     def alvo(self, x, y):
-        ex = "arena.alvo(2.5 m, 1.5 m)"
+        ex = _t("arena.alvo(2.5 m, 1.5 m)")
         ax, ay = _si(x, _COMPRIMENTO, "x", ex), _si(y, _COMPRIMENTO, "y", ex)
         if not (0 < ax < self.largura_m and 0 < ay < self.altura_m):
-            raise _erro(f"O alvo em ({ax:g} m, {ay:g} m) está fora da arena "
-                        f"({self.largura_m:g} m x {self.altura_m:g} m).",
-                        "x vai de 0 até a largura e y de 0 até a altura.")
+            raise _erro(_t("O alvo em ({0} m, {1} m) está fora da arena ({2} m x {3} m).",
+                           format(ax, "g"), format(ay, "g"), format(self.largura_m, "g"), format(self.altura_m, "g")),
+                        _t("x vai de 0 até a largura e y de 0 até a altura."))
         for cx, cy, w, h in self._caixas:
             if cx <= ax <= cx + w and cy <= ay <= cy + h:
-                raise _erro(f"O alvo em ({ax:g} m, {ay:g} m) está dentro de uma caixa: "
-                            "o robô nunca ia chegar.", "Mude o alvo ou a caixa de lugar.")
+                raise _erro(_t("O alvo em ({0} m, {1} m) está dentro de uma caixa: o robô nunca ia "
+                               "chegar.", format(ax, "g"), format(ay, "g")), _t("Mude o alvo ou a caixa de lugar."))
         self._alvo = (ax, ay)
 
     def _livre(self, x, y):
@@ -203,7 +206,8 @@ class Arena:
         return all(_dist_ponto_segmento(x, y, *s) >= RAIO for s in self._segmentos)
 
     def __str__(self):
-        return f"Arena({self.largura_m:g} m x {self.altura_m:g} m, {len(self._caixas)} caixas)"
+        return _t("Arena({0} m x {1} m, {2} caixas)",
+                  format(self.largura_m, "g"), format(self.altura_m, "g"), len(self._caixas))
 
     __repr__ = __str__
 
@@ -213,16 +217,17 @@ class Arena:
 class Robo:
     def __init__(self, arena, x, y, direcao):
         if not isinstance(arena, Arena):
-            raise _erro("O primeiro argumento de robo.robo é a arena.",
-                        "Exemplo: let r = robo.robo(arena, 0.3 m, 0.3 m, 0 grau)")
-        ex = "robo.robo(arena, 0.3 m, 0.3 m, 0 grau)"
+            raise _erro(_t("O primeiro argumento de robo.robo é a arena."),
+                        _t("Exemplo: let r = robo.robo(arena, 0.3 m, 0.3 m, 0 grau)"))
+        ex = _t("robo.robo(arena, 0.3 m, 0.3 m, 0 grau)")
         self._arena = arena
         self._x = _si(x, _COMPRIMENTO, "x", ex)
         self._y = _si(y, _COMPRIMENTO, "y", ex)
-        self._th = _normalizar(_si(direcao, _ANGULO, "direção", ex))
+        self._th = _normalizar(_si(direcao, _ANGULO, _t("direção"), ex))
         if not arena._livre(self._x, self._y):
-            raise _erro(f"O robô começa encostado em algo em ({self._x:g} m, {self._y:g} m).",
-                        "Ele é um círculo de 20 cm: deixe pelo menos 10 cm até parede e caixa.")
+            raise _erro(_t("O robô começa encostado em algo em ({0} m, {1} m).",
+                           format(self._x, "g"), format(self._y, "g")),
+                        _t("Ele é um círculo de 20 cm: deixe pelo menos 10 cm até parede e caixa."))
         self._ve = 0.0
         self._vd = 0.0
         self._t = 0.0
@@ -260,12 +265,12 @@ class Robo:
 
     def bussola(self):
         """Direção do robô, de 0 a 360 grau (0 = direita, 90 = cima)."""
-        return _medida(round(_math.degrees(self._th) % 360, 3), "grau")
+        return _medida(round(_math.degrees(self._th) % 360, 3), _t("grau"))
 
     def distancia(self, angulo=None):
         """Ultrassom: distância livre à frente (ou no ângulo dado, relativo à frente)."""
         rel = 0.0 if angulo is None else _si(
-            angulo, _ANGULO, "ângulo do sensor", "r.distancia(-90 grau)  // olha pra direita")
+            angulo, _ANGULO, _t("ângulo do sensor"), _t("r.distancia(-90 grau)  // olha pra direita"))
         return _m(self._ler_sensor(self._th + rel))
 
     def angulo_ate_alvo(self):
@@ -274,22 +279,22 @@ class Robo:
         Positivo = alvo à esquerda, negativo = à direita.
         """
         if self._arena._alvo is None:
-            raise _erro("A arena não tem alvo.", "Crie com arena.alvo(2.5 m, 1.5 m)")
+            raise _erro(_t("A arena não tem alvo."), _t("Crie com arena.alvo(2.5 m, 1.5 m)"))
         ax, ay = self._arena._alvo
         rel = _normalizar(_math.atan2(ay - self._y, ax - self._x) - self._th)
-        return _medida(round(_math.degrees(rel), 3), "grau")
+        return _medida(round(_math.degrees(rel), 3), _t("grau"))
 
     def distancia_ate_alvo(self):
         if self._arena._alvo is None:
-            raise _erro("A arena não tem alvo.", "Crie com arena.alvo(2.5 m, 1.5 m)")
+            raise _erro(_t("A arena não tem alvo."), _t("Crie com arena.alvo(2.5 m, 1.5 m)"))
         ax, ay = self._arena._alvo
         return _m(_math.hypot(ax - self._x, ay - self._y))
 
     # ── comando ──
     def rodas(self, esquerda, direita):
-        ex = "r.rodas(0.3 m/s, 0.3 m/s)"
-        ve = _si(esquerda, _VELOCIDADE, "roda esquerda", ex)
-        vd = _si(direita, _VELOCIDADE, "roda direita", ex)
+        ex = _t("r.rodas(0.3 m/s, 0.3 m/s)")
+        ve = _si(esquerda, _VELOCIDADE, _t("roda esquerda"), ex)
+        vd = _si(direita, _VELOCIDADE, _t("roda direita"), ex)
         if abs(ve) > VEL_MAX or abs(vd) > VEL_MAX:
             self.saturou = True
         self._ve = max(-VEL_MAX, min(VEL_MAX, ve))
@@ -300,12 +305,12 @@ class Robo:
 
     def passo(self, dt):
         """Avança a física pelo tempo dt (ex.: 100 ms), em subpassos de 10 ms."""
-        segundos = _si(dt, _TEMPO, "dt", "r.passo(100 ms)")
+        segundos = _si(dt, _TEMPO, "dt", _t("r.passo(100 ms)"))
         if segundos <= 0:
-            raise _erro(f"O dt precisa ser maior que zero, mas veio {dt}.")
+            raise _erro(_t("O dt precisa ser maior que zero, mas veio {0}.", dt))
         if segundos > 1.0:
-            raise _erro(f"dt de {dt} é grande demais: o robô andaria às cegas.",
-                        "Use até 1 s por passo; 50 ms a 200 ms é o comum.")
+            raise _erro(_t("dt de {0} é grande demais: o robô andaria às cegas.", dt),
+                        _t("Use até 1 s por passo; 50 ms a 200 ms é o comum."))
         fim = self._t + segundos
         while self._t < fim - 1e-9:
             h = min(_SUBPASSO, fim - self._t)
@@ -361,19 +366,20 @@ class Robo:
 
     # ── saída ──
     def resumo(self):
-        andou = f"andou {self._odometro:.2f} m"
+        andou = _t("andou {0} m", format(self._odometro, ".2f"))
         if self.bateu:
             bx, by, bt = self._onde_bateu
-            return f"Bateu em ({bx:.2f} m, {by:.2f} m) aos {bt:.1f} s, {andou}"
+            return _t("Bateu em ({0} m, {1} m) aos {2} s, {3}",
+                      format(bx, ".2f"), format(by, ".2f"), format(bt, ".1f"), andou)
         if self.chegou:
-            return f"Chegou no alvo aos {self._quando_chegou:.1f} s, {andou}"
-        return f"Não chegou no alvo em {self._t:.1f} s, {andou}"
+            return _t("Chegou no alvo aos {0} s, {1}", format(self._quando_chegou, ".1f"), andou)
+        return _t("Não chegou no alvo em {0} s, {1}", format(self._t, ".1f"), andou)
 
-    def animar(self, caminho="robo.html"):
+    def animar(self, caminho=_t("robo.html")):
         """Grava uma animação HTML do percurso e devolve o caminho do arquivo."""
         if not isinstance(caminho, str) or not caminho.endswith(".html"):
-            raise _erro("O arquivo da animação precisa terminar em .html",
-                        'Exemplo: r.animar("robo.html")')
+            raise _erro(_t("O arquivo da animação precisa terminar em .html"),
+                        _t('Exemplo: r.animar("robo.html")'))
         a = self._arena
         dados = {
             "w": a.largura_m, "h": a.altura_m,
@@ -381,21 +387,21 @@ class Robo:
             "raio": RAIO, "raioAlvo": RAIO_ALVO,
             "quadros": self._quadros, "resumo": self.resumo(),
             "status": "bateu" if self.bateu else ("chegou" if self.chegou else "andando"),
-            "aviso": (f"A animação mostra só os primeiros {_MAX_QUADROS * _GRAVAR_A_CADA / 60:.0f} "
-                      "minutos simulados; o resumo acima vale pra simulação inteira.")
+            "aviso": (_t("A animação mostra só os primeiros {0} minutos simulados; o resumo acima "
+                         "vale pra simulação inteira.", format(_MAX_QUADROS * _GRAVAR_A_CADA / 60, ".0f")))
                      if self._quadros_cortados else "",
         }
         pasta = _os.path.dirname(_os.path.abspath(caminho))
         _os.makedirs(pasta, exist_ok=True)
         with open(caminho, "w", encoding="utf-8") as f:
-            f.write(_PAGINA.replace("__TITULO__", _html.escape(self.resumo()))
+            f.write(_pagina().replace("__TITULO__", _html.escape(self.resumo()))
                     .replace("__DADOS__", _json.dumps(dados, separators=(",", ":"), ensure_ascii=False)
                              .replace("</", "<\\/")))
         return _os.path.abspath(caminho)
 
     def __str__(self):
-        return (f"Robo(x={self._x:.2f} m, y={self._y:.2f} m, "
-                f"direção={_math.degrees(self._th) % 360:.0f} grau)")
+        return (_t("Robo(x={0} m, y={1} m, direção={2} grau)",
+                   format(self._x, ".2f"), format(self._y, ".2f"), format(_math.degrees(self._th) % 360, ".0f")))
 
     __repr__ = __str__
 
@@ -411,10 +417,10 @@ def robo(arena_, x, y, direcao):
 def conferir(r):
     """Ok(resumo) se chegou no alvo sem bater; Err(resumo) se não."""
     if not isinstance(r, Robo):
-        raise _erro("robo.conferir recebe um robô.", "Exemplo: robo.conferir(r)")
+        raise _erro(_t("robo.conferir recebe um robô."), _t("Exemplo: robo.conferir(r)"))
     if r._arena._alvo is None:
-        raise _erro("A arena não tem alvo, então não tem o que conferir.",
-                    "Crie com arena.alvo(2.5 m, 1.5 m) antes de criar o robô.")
+        raise _erro(_t("A arena não tem alvo, então não tem o que conferir."),
+                    _t("Crie com arena.alvo(2.5 m, 1.5 m) antes de criar o robô."))
     if r.chegou and not r.bateu:
         return FujiOk(r.resumo())
     return FujiErr(r.resumo())
@@ -512,6 +518,21 @@ desenhar(); requestAnimationFrame(quadro);
 </script></body></html>
 """
 
+# (em português, em inglês): os textos que aparecem na página da animação
+_TEXTOS_DA_PAGINA = (
+    ('lang="pt-BR"', 'lang="en"'), ("Fuji · robô", "Fuji · robot"), ("⏸ pausar", "⏸ pause"),
+    ("▶ tocar", "▶ play"), ("↺ do começo", "↺ restart"), ("· rodas ", "· wheels "),
+)
+
+
+def _pagina():
+    pagina = _PAGINA
+    if EM_INGLES:
+        for portugues, ingles in _TEXTOS_DA_PAGINA:
+            pagina = pagina.replace(portugues, ingles)
+    return pagina
+
+
 MODULE = {
     "arena": arena,
     "robo": robo,
@@ -519,3 +540,5 @@ MODULE = {
     "VEL_MAX": _medida(VEL_MAX, "m/s"),
     "ALCANCE": _medida(ALCANCE, "m"),
 }
+
+_apelidar(globals())          # os nomes em inglês (fuji/idiomas/nomes.py)

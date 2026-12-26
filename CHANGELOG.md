@@ -7,6 +7,20 @@ As versões de ensaio (`-rc`) estão na
 [página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
 0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
 
+## Próxima versão
+
+**Novidades**
+
+- **⚠ Quebra código antigo:** a Fuji agora fala **inglês** por padrão, nas mensagens, no
+  formato dos números (`R$ 1,234.56`) e nas chaves dos dicionários que as bibliotecas
+  devolvem (`r["installment"]`). Quem usa em português roda com `fuji --lang pt` ou com a
+  variável `FUJI_LANG=pt`, e nada muda.
+- Módulos, funções e parâmetros têm nome em inglês (`fuji.finance`, `fuji.robot`,
+  `money.split`). Os nomes em português continuam valendo, nos dois idiomas.
+- `expect(x).to_be(y)`, `let immut`, `impl A for B` e as unidades `deg` e `deg/s`.
+- `fuji examples` copia nove programas em inglês, do primeiro `print` a um serviço web.
+- README em inglês; o português está em `README.pt-BR.md`.
+
 ## 1.4.0 (25/12/2026)
 
 **Novidades**

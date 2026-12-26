@@ -4,6 +4,7 @@ Fase 2: converte lista de tokens em AST.
 """
 
 from typing import Any
+from .idiomas import t as _t
 from .token import Token, TokenType, KEYWORDS
 from . import ast as A
 from . import dicas
@@ -12,10 +13,11 @@ from . import dicas
 class ParseError(Exception):
     def __init__(self, msg: str, line: int, col: int):
         super().__init__(
-            f"\n╔══ ERRO FUJI — Parser ═════════════════════\n"
-            f"║  {msg}\n"
-            f"║  Linha {line}, Coluna {col}\n"
-            f"╚═══════════════════════════════════════════"
+            _t("\n"
+               "╔══ ERRO FUJI — Parser ═════════════════════\n"
+               "║  {0}\n"
+               "║  Linha {1}, Coluna {2}\n"
+               "╚═══════════════════════════════════════════", msg, line, col)
         )
 
 
@@ -23,8 +25,8 @@ _NOME_DO_TOKEN = {
     "LPAREN": "(", "RPAREN": ")", "LBRACKET": "[", "RBRACKET": "]",
     "LBRACE": "{", "RBRACE": "}", "COMMA": ",", "COLON": ":", "SEMICOLON": ";",
     "DOT": ".", "DOTDOT": "..", "ASSIGN": "=", "ARROW": "->", "PIPE": "|",
-    "IDENT": "um nome", "STRING": "um texto", "INT": "um número", "FLOAT": "um número",
-    "NEWLINE": "fim de linha", "EOF": "o fim do arquivo", "UNIT": "uma unidade",
+    "IDENT": _t("um nome"), "STRING": _t("um texto"), "INT": _t("um número"), "FLOAT": _t("um número"),
+    "NEWLINE": _t("fim de linha"), "EOF": _t("o fim do arquivo"), "UNIT": _t("uma unidade"),
 }
 
 
@@ -41,9 +43,9 @@ def _formato_do_python(codigo: str):
 
 def _legivel(tok) -> str:
     if tok.type == TokenType.EOF:
-        return "o fim do arquivo"
+        return _t("o fim do arquivo")
     if tok.type == TokenType.NEWLINE:
-        return "o fim da linha"
+        return _t("o fim da linha")
     if tok.type == TokenType.INTERP:      # o valor é a lista de partes: mostra o texto como foi escrito
         texto = "".join(p.replace("{", "{{").replace("}", "}}") if isinstance(p, str)
                         else "{" + p["codigo"] + "}" for p in tok.value)
@@ -99,20 +101,22 @@ class Parser:
             from .stdlib.unidades import _UNIDADES
             simbolo = bool(value) or len(expected) <= 2
             exp_txt = f"'{expected}'" if simbolo else expected
-            dica = (f"║  Dica: verifique se não faltou um '{expected}' antes desta linha."
+            dica = (_t("║  Dica: verifique se não faltou um '{0}' antes desta linha.", expected)
                     if simbolo else
-                    f"║  Dica: aqui a Fuji esperava {expected}.")
+                    _t("║  Dica: aqui a Fuji esperava {0}.", expected))
             if (expected in ("]", ")") and tok.type in (TokenType.INT, TokenType.FLOAT, TokenType.STRING,
                                                         TokenType.IDENT, TokenType.BOOL, TokenType.NULL)):
-                dica = f"║  Dica: faltou uma vírgula entre os itens? Ex.: [1, 2] ou f(a, b)."
+                dica = _t("║  Dica: faltou uma vírgula entre os itens? Ex.: [1, 2] ou f(a, b).")
             if tok.type in (TokenType.IDENT, TokenType.UNIT) and tok.value in _UNIDADES:
-                dica += (f"\n║  Se '{tok.value}' era unidade: ela só cola num número escrito no código,"
-                         f" como 2 {tok.value}. Pra uma variável x, use x * 1 {tok.value}.")
+                dica += (_t("\n"
+                            "║  Se '{0}' era unidade: ela só cola num número escrito no código, "
+                            "como 2 {1}. Pra uma variável x, use x * 1 {2}.",
+                            tok.value, tok.value, tok.value))
             especial = self._dica_do_esperado(expected, tok)
             if especial:
                 raise ParseError(especial, tok.line, tok.col)
             raise ParseError(
-                f"Esperava {exp_txt}, mas encontrei {_legivel(tok)}.\n" + dica,
+                _t("Esperava {0}, mas encontrei {1}.\n", exp_txt, _legivel(tok)) + dica,
                 tok.line, tok.col
             )
         return self._advance()
@@ -122,45 +126,46 @@ class Parser:
         antes = self.tokens[self.pos - 1] if self.pos else tok
         linha_da_divisao = getattr(self.tokens[-1], "div_suspeita", 0)
         if esperado in (")", "]") and linha_da_divisao and linha_da_divisao <= tok.line:
-            return (f"O '//' da linha {linha_da_divisao} começa um comentário e apagou o resto dela, "
-                    f"com o '{esperado}' junto.\n"
-                    "║  Dica: divisão inteira na Fuji é div: 7 div 2 dá 3.")
+            return (_t("O '//' da linha {0} começa um comentário e apagou o resto dela, com o '{1}' "
+                       "junto.\n"
+                       "║  Dica: divisão inteira na Fuji é div: 7 div 2 dá 3.", linha_da_divisao, esperado))
         if tok.type == TokenType.PIPE and self._peek().type == TokenType.PIPE:
-            return ("A Fuji não usa '||' pra \"ou\": use or.\n"
-                    "║  Dica: if x < 3 or x > 10 { ... }")
+            return (_t("A Fuji não usa '||' pra \"ou\": use or.\n║  Dica: if x < 3 or x > 10 { ... }"))
         if (antes.type == TokenType.IDENT and antes.value in ("f", "r")
                 and tok.type in (TokenType.STRING, TokenType.INTERP)):
-            return (f"A Fuji não usa o '{antes.value}' antes das aspas.\n"
-                    "║  Dica: o texto comum já aceita valor entre chaves: \"valor: {x}\"")
+            return (_t("A Fuji não usa o '{0}' antes das aspas.\n"
+                       '║  Dica: o texto comum já aceita valor entre chaves: "valor: {x}"', antes.value))
         if tok.type == TokenType.IDENT and tok.value == "em":
-            return ("Pra converter, a Fuji usa .em() com a unidade entre aspas.\n"
-                    "║  Dica: v.em(\"km/h\")")
+            return (_t('Pra converter, a Fuji usa .em() com a unidade entre aspas.\n║  Dica: v.em("km/h")'))
         if esperado == "{" and tok.type == TokenType.COLON:
-            return ("A Fuji não usa ':' pra abrir um bloco: use chaves { }.\n"
-                    "║  Dica: if x > 3 { print(x) }")
+            return (_t("A Fuji não usa ':' pra abrir um bloco: use chaves { }.\n"
+                       "║  Dica: if x > 3 { print(x) }"))
         if esperado == "{" and tok.type == TokenType.DOTDOT:
-            return ("A Fuji não usa '..' no for: use range.\n"
-                    "║  Dica: for i in range(1, 4) { ... } passa por 1, 2 e 3 (o último fica de fora)")
+            return (_t("A Fuji não usa '..' no for: use range.\n"
+                       "║  Dica: for i in range(1, 4) { ... } passa por 1, 2 e 3 (o último fica de "
+                       "fora)"))
         if esperado == "]" and tok.type == TokenType.KEYWORD and tok.value == "for":
-            return ("A Fuji não monta lista com for dentro de [ ].\n"
-                    "║  Dica: use map: [1, 2, 3].map(|x| x * 2)")
+            return (_t("A Fuji não monta lista com for dentro de [ ].\n"
+                       "║  Dica: use map: [1, 2, 3].map(|x| x * 2)"))
         if esperado == "->" and tok.type == TokenType.ASSIGN:
-            return ("No match, a seta é '->'.\n"
-                    "║  Dica: match x { 1 -> print(\"um\")  _ -> print(\"outro\") }  (um caso por linha)")
-        if esperado == "um nome" and antes.type == TokenType.KEYWORD:
+            return (_t("No match, a seta é '->'.\n"
+                       '║  Dica: match x { 1 -> print("um")  _ -> print("outro") }  (um caso por '
+                       "linha)"))
+        if esperado == _t("um nome") and antes.type == TokenType.KEYWORD:
             if tok.type in (TokenType.INT, TokenType.FLOAT):
-                return (f"Nome não pode começar com número ('{tok.value}...').\n"
-                        "║  Dica: ponha o número no fim: x2")
+                return (_t("Nome não pode começar com número ('{0}...').\n"
+                           "║  Dica: ponha o número no fim: x2", tok.value))
             if tok.type in (TokenType.KEYWORD, TokenType.BOOL, TokenType.NULL):
-                return (f"'{tok.value}' é uma palavra da própria Fuji e não pode ser nome.\n"
-                        f"║  Dica: escolha outro, ex.: {tok.value}_1")
+                return (_t("'{0}' é uma palavra da própria Fuji e não pode ser nome.\n"
+                           "║  Dica: escolha outro, ex.: {1}_1", tok.value, tok.value))
         if esperado == "=" and antes.type == TokenType.IDENT:
             if tok.type == TokenType.MINUS:
-                return ("Nome não pode ter '-'.\n"
-                        f"║  Dica: use _ no lugar: let {antes.value}_{self._peek().value} = ...")
+                return (_t("Nome não pode ter '-'.\n"
+                           "║  Dica: use _ no lugar: let {0}_{1} = ...", antes.value, self._peek().value))
             if tok.type in (TokenType.NEWLINE, TokenType.EOF):
-                return (f"Faltou o valor de '{antes.value}'.\n"
-                        f"║  Dica: toda variável nasce com um valor: let {antes.value} = 0")
+                return (_t("Faltou o valor de '{0}'.\n"
+                           "║  Dica: toda variável nasce com um valor: let {1} = 0",
+                           antes.value, antes.value))
         return None
 
     def _conferir_fim_do_comando(self, stmt) -> None:
@@ -182,20 +187,20 @@ class Parser:
             if dica is None:
                 certo = solto.name.lower()
                 if certo != solto.name and certo in KEYWORDS:
-                    dica = (f"'{solto.name}' com maiúscula não existe: na Fuji é '{certo}'.",
-                            "Dica: todas as palavras da Fuji são minúsculas.")
+                    dica = (_t("'{0}' com maiúscula não existe: na Fuji é '{1}'.", solto.name, certo),
+                            _t("Dica: todas as palavras da Fuji são minúsculas."))
                 else:
-                    dica = (f"Não entendi '{solto.name}' seguido de {_legivel(tok)}.",
-                            "Dica: se é uma conta, falta o operador (+, -, *, /). "
-                            f"Se é uma função, use parênteses: {solto.name}(...)")
+                    dica = (_t("Não entendi '{0}' seguido de {1}.", solto.name, _legivel(tok)),
+                            _t("Dica: se é uma conta, falta o operador (+, -, *, /). Se é uma "
+                               "função, use parênteses: {0}(...)", solto.name))
             raise ParseError("\n║  ".join(dica), solto.line, solto.col)
         if tok.type == TokenType.PIPE and self._peek().type == TokenType.PIPE:
             raise ParseError(self._dica_do_esperado("", tok), tok.line, tok.col)
         if tok.type in (TokenType.STRING, TokenType.INTERP, TokenType.INT, TokenType.FLOAT,
                         TokenType.BOOL, TokenType.NULL, TokenType.UNIT):
             raise ParseError(
-                f"Sobrou {_legivel(tok)} no fim da linha, e sozinho ele não faz nada.\n"
-                "║  Dica: falta um operador (+, -, *, /) ou uma vírgula antes dele?",
+                _t("Sobrou {0} no fim da linha, e sozinho ele não faz nada.\n"
+                   "║  Dica: falta um operador (+, -, *, /) ou uma vírgula antes dele?", _legivel(tok)),
                 tok.line, tok.col)
 
     def _kw(self, kw: str) -> bool:
@@ -299,14 +304,14 @@ class Parser:
         # Se @ não for seguido de fn, reconstitui como expressão
         # Exemplo: @decorator isolado (não suportado por enquanto)
         raise ParseError(
-            f"Decorator '@' deve ser seguido de uma declaração 'fn'.",
+            _t("Decorator '@' deve ser seguido de uma declaração 'fn'."),
             decorators[0].line, decorators[0].col
         )
 
     def _parse_let(self) -> A.LetStatement:
         tok = self._expect_kw("let")
         mutable = True
-        if self._kw("imut"):
+        if self._kw("imut") or self._kw("immut"):
             self._advance(); mutable = False
         name    = self._expect(TokenType.IDENT).value
         ann     = self._parse_type_annotation_opt()
@@ -385,8 +390,8 @@ class Parser:
             else:
                 tok2 = self._cur()
                 raise ParseError(
-                    f"Dentro de 'type ... extends' são permitidos apenas 'let' e 'fn'.\n"
-                    f"║  Encontrado: '{tok2.value}'.",
+                    _t("Dentro de 'type ... extends' são permitidos apenas 'let' e 'fn'.\n"
+                       "║  Encontrado: '{0}'.", tok2.value),
                     tok2.line, tok2.col
                 )
         self._expect(TokenType.RBRACE)
@@ -442,9 +447,10 @@ class Parser:
             nome_tok = self._expect(TokenType.IDENT)
             if nome_tok.value in nomes and nome_tok.value != "_":
                 raise ParseError(
-                    f"O nome '{nome_tok.value}' aparece duas vezes no mesmo for.\n"
-                    f"║  Dica: cada parte precisa de um nome diferente: for chave, valor in d.\n"
-                    f"║        Se não vai usar uma das partes, chame de _ (for _, valor in d).",
+                    _t("O nome '{0}' aparece duas vezes no mesmo for.\n"
+                       "║  Dica: cada parte precisa de um nome diferente: for chave, valor in d.\n"
+                       "║        Se não vai usar uma das partes, chame de _ (for _, valor in d).",
+                       nome_tok.value),
                     nome_tok.line, nome_tok.col)
             nomes.append(nome_tok.value)
         self._expect_kw("in")
@@ -458,8 +464,8 @@ class Parser:
         """Um '=' sozinho na condição quase sempre é '==' escrito errado."""
         if isinstance(cond, A.AssignExpression):
             raise ParseError(
-                f"Na condição do '{palavra}' tem um '=' só, que guarda um valor.\n"
-                f"║  Para comparar, use dois: '=='. Exemplo: {palavra} x == 2 {{ ... }}",
+                _t("Na condição do '{0}' tem um '=' só, que guarda um valor.\n"
+                   "║  Para comparar, use dois: '=='. Exemplo: {1} x == 2 { ... }", palavra, palavra),
                 cond.line, cond.col
             )
 
@@ -629,8 +635,8 @@ class Parser:
         """import "pecas/motor.fj" as motor"""
         arquivo = self._advance().value
         if not self._kw("as"):
-            raise ParseError("Falta dar um nome para o arquivo importado.\n"
-                             f'║  Exemplo: import "{arquivo}" as pecas', tok.line, tok.col)
+            raise ParseError(_t("Falta dar um nome para o arquivo importado.\n"
+                                '║  Exemplo: import "{0}" as pecas', arquivo), tok.line, tok.col)
         self._advance()
         alias = self._expect(TokenType.IDENT).value
         return A.ImportStatement(path=arquivo, alias=alias, line=tok.line, col=tok.col)
@@ -675,7 +681,10 @@ class Parser:
     def _parse_impl(self) -> A.ImplDeclaration:
         tok   = self._expect_kw("impl")
         iface = self._expect(TokenType.IDENT).value
-        self._expect_kw("para")
+        if self._kw("para"):                    # impl Forma para Bola
+            self._advance()
+        else:
+            self._expect_kw("for")
         type_name = self._expect(TokenType.IDENT).value
         self._expect(TokenType.LBRACE)
         methods = []
@@ -855,8 +864,7 @@ class Parser:
                                     TokenType.RPAREN, TokenType.SEMICOLON)):
             s = tok.value
             raise ParseError(
-                f"A Fuji não tem '{s}{s}'.\n"
-                f"║  Dica: escreva a conta inteira: x = x {s} 1",
+                _t("A Fuji não tem '{0}{1}'.\n║  Dica: escreva a conta inteira: x = x {2} 1", s, s, s),
                 antes.line, antes.col)
 
     def _parse_postfix(self) -> A.Expression:
@@ -964,19 +972,21 @@ class Parser:
                         and f"{seguinte.value}/{nome.value}" in _UNIDADES):
                     composta = f"{seguinte.value}/{nome.value}"
                     raise ParseError(
-                        f"Unidade composta vai sem espaço: {tok.value} {composta}\n"
-                        f"║  Com espaço, '{seguinte.value} / {nome.value}' vira divisão pela variável '{nome.value}'.\n"
-                        f"║  Se era mesmo essa divisão, use parênteses: ({tok.value} {seguinte.value}) / {nome.value}",
+                        _t("Unidade composta vai sem espaço: {0} {1}\n"
+                           "║  Com espaço, '{2} / {3}' vira divisão pela variável '{4}'.\n"
+                           "║  Se era mesmo essa divisão, use parênteses: ({5} {6}) / {7}",
+                           tok.value, composta, seguinte.value, nome.value, nome.value, tok.value, seguinte.value, nome.value),
                         barra.line, barra.col,
                     )
                 return A.UnitLiteral(value=valor, unit=seguinte.value,
                                      line=tok.line, col=tok.col)
             if seguinte.type == TokenType.IDENT and seguinte.line == tok.line:
-                from .stdlib.unidades import _UNIDADES
+                from .stdlib.unidades import _UNIDADES, unidades_do_idioma
                 raise ParseError(
-                    f"'{seguinte.value}' depois do número {tok.value} não é uma unidade que a Fuji conhece.\n"
-                    f"║  Unidades: {', '.join(_UNIDADES)}\n"
-                    f"║  Se era uma conta, falta o operador: {tok.value} * {seguinte.value}",
+                    _t("'{0}' depois do número {1} não é uma unidade que a Fuji conhece.\n"
+                       "║  Unidades: {2}\n"
+                       "║  Se era uma conta, falta o operador: {3} * {4}",
+                       seguinte.value, tok.value, ', '.join(unidades_do_idioma()), tok.value, seguinte.value),
                     seguinte.line, seguinte.col,
                 )
             if tok.type == TokenType.INT:
@@ -1063,34 +1073,33 @@ class Parser:
         # Nada acima casou: o token não pode começar uma expressão
         if tok.type == TokenType.STAR:
             raise ParseError(
-                "A Fuji não tem '**'. Pra potência use fuji.math.pow(base, expoente).\n"
-                "║  Exemplo: import fuji.math  e depois  fuji.math.pow(2, 3)  // 8",
+                _t("A Fuji não tem '**'. Pra potência use fuji.math.pow(base, expoente).\n"
+                   "║  Exemplo: import fuji.math  e depois  fuji.math.pow(2, 3)  // 8"),
                 tok.line, tok.col)
         antes, depois = self.tokens[self.pos - 1] if self.pos else tok, self._peek()
         colado = antes.line == tok.line and antes.col + len(str(antes.value)) == tok.col
         if tok.type == TokenType.ASSIGN and colado and antes.type in (
                 TokenType.PLUS, TokenType.MINUS, TokenType.STAR, TokenType.SLASH, TokenType.PERCENT):
             raise ParseError(
-                f"A Fuji não tem '{antes.value}='.\n"
-                f"║  Dica: escreva a conta inteira: x = x {antes.value} 2",
+                _t("A Fuji não tem '{0}='.\n"
+                   "║  Dica: escreva a conta inteira: x = x {1} 2", antes.value, antes.value),
                 antes.line, antes.col)
         if tok.type == TokenType.PLUS:
             self._erro_se_mais_mais(tok)
         if tok.type == TokenType.GT and colado and antes.type == TokenType.ASSIGN:
             raise ParseError(
-                "A Fuji não usa '=>'.\n"
-                "║  Dica: função curta é |x| x * 2. No match, a seta é '->'.",
+                _t("A Fuji não usa '=>'.\n║  Dica: função curta é |x| x * 2. No match, a seta é '->'."),
                 antes.line, antes.col)
         if tok.type == TokenType.KEYWORD and tok.value == "fn":
             raise ParseError(
-                "Função sem nome, dentro de uma conta, se escreve com | |.\n"
-                "║  Dica: let dobro = |x| x * 2",
+                _t("Função sem nome, dentro de uma conta, se escreve com | |.\n"
+                   "║  Dica: let dobro = |x| x * 2"),
                 tok.line, tok.col)
         if tok.type == TokenType.KEYWORD and tok.value in ("if", "match"):
             raise ParseError(
-                f"Na Fuji, '{tok.value}' é um comando: não devolve valor pra guardar ou mostrar.\n"
-                f"║  Dica: crie a variável antes e mude dentro do {tok.value}:\n"
-                "║        let r = 0   e, na linha de baixo,   if x > 3 { r = 1 }",
+                _t("Na Fuji, '{0}' é um comando: não devolve valor pra guardar ou mostrar.\n"
+                   "║  Dica: crie a variável antes e mude dentro do {1}:\n"
+                   "║        let r = 0   e, na linha de baixo,   if x > 3 { r = 1 }", tok.value, tok.value),
                 tok.line, tok.col)
         if tok.type == TokenType.KEYWORD:
             dica = dicas.do_comando(tok.value)
@@ -1099,20 +1108,21 @@ class Parser:
         if tok.type == TokenType.SEMICOLON:
             # Quem vem de C, Java ou MATLAB tenta (achado da Aeri no teste da 1.0.2)
             raise ParseError(
-                "A Fuji não usa ';': cada comando vai na sua própria linha.\n"
-                "║  Dica: apague o ';'. Se tinha outro comando depois dele, passe esse\n"
-                "║  comando para a linha de baixo.",
+                _t("A Fuji não usa ';': cada comando vai na sua própria linha.\n"
+                   "║  Dica: apague o ';'. Se tinha outro comando depois dele, passe esse\n"
+                   "║  comando para a linha de baixo."),
                 tok.line, tok.col)
         if (tok.type == TokenType.COMMA and antes.type == TokenType.INT
                 and depois.type == TokenType.INT and depois.line == tok.line
                 and antes.col + len(antes.value) == tok.col and tok.col + 1 == depois.col):
             raise ParseError(
-                f"Número com vírgula: na Fuji o decimal é com ponto.\n"
-                f"║  Dica: escreva {antes.value}.{depois.value} em vez de {antes.value},{depois.value}",
+                _t("Número com vírgula: na Fuji o decimal é com ponto.\n"
+                   "║  Dica: escreva {0}.{1} em vez de {2},{3}",
+                   antes.value, depois.value, antes.value, depois.value),
                 tok.line, tok.col)
         raise ParseError(
-            f"Não esperava {_legivel(tok)} aqui: isso não começa um valor.\n"
-            f"║  Dica: confira se não sobrou ou faltou algo antes, na mesma linha.",
+            _t("Não esperava {0} aqui: isso não começa um valor.\n"
+               "║  Dica: confira se não sobrou ou faltou algo antes, na mesma linha.", _legivel(tok)),
             tok.line, tok.col)
 
     def _parse_interpolacao(self, tok: Token) -> A.InterpolatedString:
@@ -1134,21 +1144,24 @@ class Parser:
                 if formato:
                     nome, casas = formato
                     if casas is not None:
-                        dica = (f"pra {casas} casa{'s' if casas != 1 else ''} "
-                                f"{'decimais' if casas != 1 else 'decimal'}, arredonde com fuji.math.round: "
-                                f"\"{{fuji.math.round({nome}, {casas})}}\"")
+                        dica = (_t("pra {0} casa{1} {2}, arredonde com fuji.math.round: "
+                                   '"{fuji.math.round({3}, {4})}"',
+                                   casas, 's' if casas != 1 else '', _t("decimais") if casas != 1 else _t("decimal"), nome, casas))
                     else:
-                        dica = (f"escreva só o valor: \"{{{nome}}}\". Pra casas decimais, "
-                                f"arredonde com fuji.math.round: \"{{fuji.math.round({nome}, 2)}}\"")
+                        dica = (_t('escreva só o valor: "{{0}}". Pra casas decimais, arredonde com '
+                                   'fuji.math.round: "{fuji.math.round({1}, 2)}"', nome, nome))
                     raise ParseError(
-                        f"'{{{codigo.strip()}}}': a Fuji não tem formato depois de ':' dentro do texto.\n"
-                        f"║  Dica: {dica}\n"
-                        f"║        (o fuji.math.round precisa de import fuji.math no começo do arquivo).",
+                        _t("'{{0}}': a Fuji não tem formato depois de ':' dentro do texto.\n"
+                           "║  Dica: {1}\n"
+                           "║        (o fuji.math.round precisa de import fuji.math no começo do "
+                           "arquivo).", codigo.strip(), dica),
                         parte["line"], parte["col"]) from None
                 raise ParseError(
-                    f"'{{{codigo.strip()}}}' dentro do texto não é um valor.\n"
-                    f"║  Dica: dentro do texto, {{nome}} mostra o valor de nome (uma variável ou conta).\n"
-                    f"║        Pra escrever a chave mesmo, use {{{{ e }}}}: \"{{{{{codigo}}}}}\"",
+                    _t("'{{0}}' dentro do texto não é um valor.\n"
+                       "║  Dica: dentro do texto, {nome} mostra o valor de nome (uma variável ou "
+                       "conta).\n"
+                       '║        Pra escrever a chave mesmo, use {{ e }}: "{{{1}}}"',
+                       codigo.strip(), codigo),
                     parte["line"], parte["col"]) from None
             partes.append(expr)
         return A.InterpolatedString(parts=partes, line=tok.line, col=tok.col)
@@ -1160,8 +1173,8 @@ class Parser:
             key = self._parse_expr()
             if not self._check(TokenType.COLON):
                 raise ParseError(
-                    f"Dentro de dicionário literal, esperava ':' após a chave.\n"
-                    f"║  Dica: use a sintaxe {{ chave: valor }} para dicionários.",
+                    _t("Dentro de dicionário literal, esperava ':' após a chave.\n"
+                       "║  Dica: use a sintaxe { chave: valor } para dicionários."),
                     key.line, key.col
                 )
             self._advance()  # consome :

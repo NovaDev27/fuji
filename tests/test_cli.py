@@ -91,10 +91,11 @@ def test_readme_manda_colar_irm_iex_direto_no_windows():
     # "powershell -ExecutionPolicy Bypass -c ..." deu erro de parse num
     # Windows 11 real (simulado de 14/12/2026); colado direto funcionou,
     # inclusive com a política padrão Restricted.
-    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
     linha = "irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex"
-    assert f"```powershell\n{linha}\n```" in readme
-    assert "-ExecutionPolicy Bypass -c" not in readme
+    for nome in ("README.md", "README.pt-BR.md"):
+        readme = (RAIZ / nome).read_text(encoding="utf-8")
+        assert f"```powershell\n{linha}\n```" in readme
+        assert "-ExecutionPolicy Bypass -c" not in readme
     ci = (RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     assert "Get-Content -Raw .\\install.ps1 | iex" in ci
     assert "-ExecutionPolicy Restricted" in ci

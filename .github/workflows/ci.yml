@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ "**" ]
 
+# O site, as trilhas e estes testes estão em português. O padrão da Fuji é inglês.
+env:
+  FUJI_LANG: pt
+
 jobs:
   test:
     strategy:
@@ -42,6 +46,11 @@ jobs:
 
       - name: Run Trilha Financeiro tests
         run: python main.py --test trilhas/financeiro/exemplos
+
+      - name: Run the English examples
+        env:
+          FUJI_LANG: en
+        run: python main.py --test examples
 
       # Instalação com Python (para quem mexe no código): cria o .venv,
       # instala o comando fuji e confere com `fuji --version`.

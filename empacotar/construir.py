@@ -107,6 +107,7 @@ def construir() -> Path:
         "--collect-submodules", "serial",
         # fuji exemplos: as trilhas vão junto, para quem instalou sem o código
         "--add-data", f"{RAIZ / 'trilhas'}{os.pathsep}trilhas",
+        "--add-data", f"{RAIZ / 'examples'}{os.pathsep}examples",
         # fuji.pinos: só no Linux arm64 (Raspberry Pi); nos outros sistemas, nada
         *extras_pinos(*alvo()),
         *(["--icon", str(RAIZ / "empacotar" / "fuji.ico")] if sys.platform == "win32" else []),

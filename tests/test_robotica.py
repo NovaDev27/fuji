@@ -311,7 +311,7 @@ def test_readme_da_trilha_separa_sensor_de_gabarito():
 
 
 def test_readme_principal_diz_o_limite_na_frente():
-    txt = open(os.path.join(RAIZ, "README.md"), encoding="utf-8").read()
+    txt = open(os.path.join(RAIZ, "README.pt-BR.md"), encoding="utf-8").read()
     topo = txt[:txt.index("## Para que serve")]
     assert "simulado" in topo and "não roda em microcontrolador" in topo
 

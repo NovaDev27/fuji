@@ -28,6 +28,10 @@ on:
 permissions:
   contents: read
 
+# O site, as trilhas e estes testes estão em português. O padrão da Fuji é inglês.
+env:
+  FUJI_LANG: pt
+
 jobs:
   raspberry:
     name: Raspberry Pi simulado (${{ matrix.fuji }})

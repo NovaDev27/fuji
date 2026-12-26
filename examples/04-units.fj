@@ -1,0 +1,10 @@
+// Fuji knows units. Adding meters to seconds is an error, found before running.
+let distance = 100 m
+let time = 9.58 s
+let speed = distance / time
+
+print("Speed: {speed.to("km/h")}")
+
+let mass = 80 kg
+let force = mass * 9.8 m/s2
+print("Weight: {force}")

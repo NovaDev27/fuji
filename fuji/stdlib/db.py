@@ -4,6 +4,7 @@ Envolve chamadas sqlite3 e psycopg2 em Ok/Err para evitar exceções Python crua
 """
 import sqlite3 as _sqlite3
 import queue as _queue
+from ..idiomas import t as _t
 from fuji.bridges.python_bridge import py_to_fuji
 from fuji.interpreter import FujiOk, FujiErr, NULL
 
@@ -173,7 +174,7 @@ def sqlite_pool_acquire(pool_id: int, timeout: float = 30.0) -> object:
     try:
         q = _SQLITE_POOLS.get(pool_id)
         if q is None:
-            return _err("sqlite_pool_acquire: pool nao encontrado")
+            return _err(_t("sqlite_pool_acquire: pool nao encontrado"))
         conn = q.get(timeout=timeout)
         return _ok(conn)
     except Exception as e:
@@ -184,7 +185,7 @@ def sqlite_pool_release(pool_id: int, conn) -> object:
     try:
         q = _SQLITE_POOLS.get(pool_id)
         if q is None:
-            return _err("sqlite_pool_release: pool nao encontrado")
+            return _err(_t("sqlite_pool_release: pool nao encontrado"))
         q.put(conn)
         return _ok(NULL)
     except Exception as e:
@@ -195,7 +196,7 @@ def sqlite_pool_close(pool_id: int) -> object:
     try:
         q = _SQLITE_POOLS.pop(pool_id, None)
         if q is None:
-            return _err("sqlite_pool_close: pool nao encontrado")
+            return _err(_t("sqlite_pool_close: pool nao encontrado"))
         while not q.empty():
             conn = q.get_nowait()
             conn.close()

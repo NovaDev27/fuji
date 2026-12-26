@@ -1,0 +1,9 @@
+// Sign a command, so nobody can change it on the way.
+import fuji.crypto as crypto
+
+let key = crypto.generate_key()
+let command = "motor forward"
+let signature = crypto.sign(command, key)
+
+print(crypto.check_signature(command, signature, key))
+print(crypto.check_signature("motor backward", signature, key))

@@ -1,0 +1,6 @@
+// Your first program. Run it with:  fuji 01-hello.fj
+let name = "Ana"
+let age = 12
+
+print("Hello, {name}!")
+print("Next year you will be {age + 1}.")
