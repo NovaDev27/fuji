@@ -1,5 +1,5 @@
 """
-fuji/ast.py — Nós da AST
+fuji/ast.py: the nodes of the AST
 """
 from dataclasses import dataclass, field
 from typing import Any
@@ -63,7 +63,7 @@ class ForStatement:
     iterable: Any
     body:     Any
     label:    str | None = None
-    variables: list | None = None   # for chave, valor in ...  (2 nomes ou mais)
+    variables: list | None = None   # for key, value in ...  (2 names or more)
     line:     int = field(default=0, repr=False)
     col:      int = field(default=0, repr=False)
 
@@ -110,7 +110,7 @@ class TestBlock:
 
 @dataclass
 class ImportStatement:
-    path:  Any              # ["fuji", "math"], ou o texto "arquivo.fj"
+    path:  Any              # ["fuji", "math"], or the text "file.fj"
     alias: Any  = None
     line:  int  = field(default=0, repr=False)
     col:   int  = field(default=0, repr=False)
@@ -166,7 +166,7 @@ class FloatLiteral:
 
 @dataclass
 class UnitLiteral:
-    """Número com unidade escrita no código: `2 m/s`, `500 ms`, `90 grau`."""
+    """A number with a unit written in the code: `2 m/s`, `500 ms`, `90 deg`."""
     value: float
     unit:  str
     line:  int = field(default=0, repr=False)
@@ -180,7 +180,7 @@ class StringLiteral:
 
 @dataclass
 class InterpolatedString:
-    """Texto com valor dentro: "Olá, {nome}". parts = str ou expressão."""
+    """Text with values inside: "Hello, {name}". parts = str or expression."""
     parts: list
     line:  int = field(default=0, repr=False)
     col:   int = field(default=0, repr=False)
@@ -319,7 +319,7 @@ class FieldDef:
 class WithStatement:
     expr:     Any
     body:     Any
-    variable: str | None = None   # opcional: as nome
+    variable: str | None = None   # optional: as name
     line:     int = field(default=0, repr=False)
     col:      int = field(default=0, repr=False)
 
@@ -334,7 +334,7 @@ class TryCatchStatement:
 @dataclass
 class LambdaExpression:
     params: list
-    body:   Any       # Expression ou Block
+    body:   Any       # Expression or Block
     line:   int = field(default=0, repr=False)
     col:    int = field(default=0, repr=False)
 
@@ -348,8 +348,8 @@ class MatchArm:
 
 @dataclass
 class ResultPattern:
-    """Ok(padrão) ou Err(padrão) num braço de match: casa e desembrulha."""
-    kind:  str            # "Ok" ou "Err"
+    """Ok(pattern) or Err(pattern) in a match arm: matches and unwraps."""
+    kind:  str            # "Ok" or "Err"
     inner: Any
     line: int = field(default=0, repr=False)
     col:  int = field(default=0, repr=False)

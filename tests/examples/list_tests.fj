@@ -1,29 +1,29 @@
-// list_tests.fj — Testes de operações com listas
+// list_tests.fj — Tests of list operations
 
-test "push e pop em lista vazia" {
+test "push and pop on an empty list" {
     let lst = []
-    esperar(lst.len()).ser(0)
+    expect(lst.len()).to_be(0)
     lst.push(10)
     lst.push(20)
-    esperar(lst.len()).ser(2)
+    expect(lst.len()).to_be(2)
     let v = lst.pop()
-    esperar(v).ser(20)
-    esperar(lst.len()).ser(1)
+    expect(v).to_be(20)
+    expect(lst.len()).to_be(1)
 }
 
-test "first e last" {
+test "first and last" {
     let lst = [1, 2, 3]
-    esperar(lst.first()).ser(1)
-    esperar(lst.last()).ser(3)
+    expect(lst.first()).to_be(1)
+    expect(lst.last()).to_be(3)
 }
 
 test "contains" {
     let lst = ["a", "b", "c"]
-    esperar(lst.contains("b")).ser(true)
-    esperar(lst.contains("z")).ser(false)
+    expect(lst.contains("b")).to_be(true)
+    expect(lst.contains("z")).to_be(false)
 }
 
-test "pop em lista vazia retorna null" {
+test "pop on an empty list returns null" {
     let lst = []
-    esperar(lst.pop()).ser(null)
+    expect(lst.pop()).to_be(null)
 }

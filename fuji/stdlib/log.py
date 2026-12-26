@@ -1,9 +1,8 @@
 """
-fuji/stdlib/log.py — Logging Fuji com integracao Python logging.
-Fornece log estruturado com niveis: debug, info, warn, error.
+fuji/stdlib/log.py: logging, on top of Python's logging
+Structured log with levels: debug, info, warn, error.
 """
 import logging as _logging
-from ..idiomas import t as _t
 from fuji.interpreter import FujiOk, FujiErr, NULL
 
 _logging.basicConfig(
@@ -47,7 +46,7 @@ def set_level(level: str) -> object:
     lvl = levels.get(level)
     if lvl is None:
         return FujiErr(
-            _t("nivel de log invalido: '{0}'. Use: debug, info, warn, error", level)
+            "invalid log level: '{0}'. Use: debug, info, warn, error".format(level)
         )
     _logger().setLevel(lvl)
     return FujiOk(NULL)

@@ -1,0 +1,27 @@
+// billing.fj — checking a document, creating a Pix code and reading a boleto
+// Run: fuji tracks/finance/examples/billing.fj
+//
+// Pix (instant payment) and boleto (bank slip) are how Brazil pays its bills.
+// The key is made up. Change it to yours before charging anyone.
+
+import fuji.finance as fin
+
+for doc in ["529.982.247-25", "529.982.247-24"] {
+    print("CPF {fin.mask(doc)}: {fin.cpf(doc)}")
+}
+print("New CNPJ, with letters: {fin.cnpj("12.ABC.345/01DE-35")}")
+
+let bill = fin.reais("100.00")
+let parts = bill.split(3)
+print("{bill} in 3: {parts}")
+
+let pix = fin.pix_code("123e4567-e89b-12d3-a456-426655440000", "Joe Bakery",
+                       "Curitiba", parts[0], "ORDER42")
+print(pix.value)
+
+let data = fin.read_pix(pix.value).value
+print("Charges {data["value"]} for {data["name"]} ({data["id"]})")
+print("Someone changed the amount: {fin.read_pix(pix.value.replace("33.34", "93.34"))}")
+
+let boleto = fin.boleto("00190.50095 40144.816069 06809.350314 3 37370000000100", "2007-12-01").value
+print("Boleto from bank {boleto["bank"]}: {boleto["value"]}, due {boleto["due_date"]}")

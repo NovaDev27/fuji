@@ -1,0 +1,109 @@
+// signed-firmware.fj — Crypto track
+// The manufacturer sends firmware updates to the robots over the internet.
+// Anyone can send a file saying "I am the new firmware", so the robot only
+// installs it if:
+//   1. the firmware matches the hash in the announcement (nobody changed it);
+//   2. the announcement was signed with the manufacturer's PRIVATE key (Ed25519),
+//      checked with the PUBLIC key stored in the robot at the factory;
+//   3. the version is higher than the installed one (an old firmware with a
+//      known flaw can't come back: downgrade protection).
+//
+// Difference from signed-command.fj (HMAC): there the robot has the same key as
+// the center and, if someone opens one robot, they can sign commands for all.
+// Here the robot only has the public key: it can CHECK, but it can't SIGN.
+//
+// Run: fuji tracks/crypto/examples/signed-firmware.fj
+
+import fuji.crypto as crypto
+
+// ── At the factory (only once) ─────────────────────────────────────────────
+// The manufacturer generates the pair. The private key stays with them (in a
+// vault, in real life). The public key goes into every robot that is made.
+let manufacturer = crypto.generate_pair()
+let PUBLIC_KEY_IN_THE_ROBOT = manufacturer.public
+
+// ── Manufacturer: publishes a version ──────────────────────────────────────
+// The announcement has the version and the firmware hash, and one signature
+// for both. With a real file, the hash would be crypto.hash_file("firmware.bin").
+fn announce(version: int, firmware: str, private: str) {
+    let body = str(version) + "|" + crypto.hash(firmware)
+    return body + "|" + crypto.sign_with_private(body, private)
+}
+
+// ── Robot ──────────────────────────────────────────────────────────────────
+let installed_version = 1
+
+fn check(announcement: str, firmware: str, installed: int) {
+    let parts = announcement.split("|")
+    if len(parts) != 3 {
+        return Err("the announcement has an invalid format")
+    }
+    let body = parts[0] + "|" + parts[1]
+    if not crypto.check_with_public(body, parts[2], PUBLIC_KEY_IN_THE_ROBOT) {
+        return Err("the signature doesn't match: it wasn't the manufacturer who signed")
+    }
+    if not crypto.equal(crypto.hash(firmware), parts[1]) {
+        return Err("the firmware doesn't match the signed hash: someone changed it")
+    }
+    let version = int(parts[0])
+    if version <= installed {
+        return Err("version " + str(version) + " is not newer than " + str(installed) + ": downgrade")
+    }
+    return Ok(version)
+}
+
+fn update(announcement: str, firmware: str) {
+    match check(announcement, firmware, installed_version) {
+        Ok(version) -> {
+            installed_version = version
+            print("installed: version " + str(version))
+        }
+        Err(reason) -> print("refused:   " + reason)
+    }
+}
+
+let v1 = "motor_max=0.3;brake=ok"
+let v2 = "motor_max=0.4;brake=ok"
+let v3 = "motor_max=0.4;brake=ok;sensor=new"
+let announcement_v1 = announce(1, v1, manufacturer.private)
+let announcement_v2 = announce(2, v2, manufacturer.private)
+
+// 1. A real update:
+update(announcement_v2, v2)
+
+// 2. An intruder takes the real announcement and swaps the firmware (no brake):
+update(announcement_v2, "motor_max=0.9;brake=off")
+
+// 3. The intruder builds an announcement with their own key pair:
+let intruder = crypto.generate_pair()
+let fake = "motor_max=0.9;brake=off"
+update(announce(9, fake, intruder.private), fake)
+
+// 4. They send the old v1 firmware again, which is genuine but has a flaw:
+update(announcement_v1, v1)
+
+// 5. The manufacturer publishes the next version:
+update(announce(3, v3, manufacturer.private), v3)
+
+// ── Tests (they run with the example and in fuji --test) ───────────────────
+test "the manufacturer's announcement passes" {
+    expect(type(check(announce(5, v3, manufacturer.private), v3, 4))).to_be("Ok")
+}
+
+test "swapped firmware is refused even with a genuine signature" {
+    expect(type(check(announcement_v2, "another firmware", 1))).to_be("Err")
+}
+
+test "the intruder's key pair doesn't pass" {
+    let other = crypto.generate_pair()
+    expect(type(check(announce(5, v3, other.private), v3, 4))).to_be("Err")
+}
+
+test "an old version is refused" {
+    expect(type(check(announcement_v1, v1, 2))).to_be("Err")
+}
+
+test "the public key checks but can't sign" {
+    let sig = crypto.sign_with_private("x", PUBLIC_KEY_IN_THE_ROBOT)
+    expect(crypto.check_with_public("x", sig, PUBLIC_KEY_IN_THE_ROBOT)).to_be(false)
+}

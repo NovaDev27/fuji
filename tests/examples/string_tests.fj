@@ -1,24 +1,24 @@
-// string_tests.fj — Testes de operações com strings
+// string_tests.fj — Tests of string operations
 
-test "métodos básicos de string" {
-    let s = "  Olá, Fuji!  "
-    esperar(s.len()).ser(14)
-    esperar(s.trim().len()).ser(10)
-    esperar(s.upper().trim()).ser("OLÁ, FUJI!")
-    esperar(s.lower().trim()).ser("olá, fuji!")
+test "basic string methods" {
+    let s = "  Zoë, Fuji!  "
+    expect(s.len()).to_be(14)
+    expect(s.trim().len()).to_be(10)
+    expect(s.upper().trim()).to_be("ZOË, FUJI!")
+    expect(s.lower().trim()).to_be("zoë, fuji!")
 }
 
 test "contains, starts_with, ends_with" {
     let s = "Fuji Language"
-    esperar(s.contains("Fuji")).ser(true)
-    esperar(s.starts_with("Fuji")).ser(true)
-    esperar(s.ends_with("age")).ser(true)
-    esperar(s.contains("Python")).ser(false)
+    expect(s.contains("Fuji")).to_be(true)
+    expect(s.starts_with("Fuji")).to_be(true)
+    expect(s.ends_with("age")).to_be(true)
+    expect(s.contains("Python")).to_be(false)
 }
 
 test "split" {
-    let partes = "a,b,c".split(",")
-    esperar(partes.len()).ser(3)
-    esperar(partes.first()).ser("a")
-    esperar(partes.last()).ser("c")
+    let parts = "a,b,c".split(",")
+    expect(parts.len()).to_be(3)
+    expect(parts.first()).to_be("a")
+    expect(parts.last()).to_be("c")
 }

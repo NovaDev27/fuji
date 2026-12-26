@@ -1,0 +1,183 @@
+// contribution-ledger.fj — Crypto track
+// The robotics club wants to record who contributed what (a calibrated sensor,
+// a repair, a new lesson) in a way that anyone can check and nobody can tamper
+// with later, not even the coordinator:
+//   1. each member has an Ed25519 pair and signs their own entry;
+//   2. each entry points to the hash of the previous one (a hash chain): taking
+//      out or swapping one in the middle breaks the chain;
+//   3. the same contribution by the same author only counts once;
+//   4. at the end of the period the coordinator signs the CLOSING: how many
+//      entries and the Merkle root of the ledger. Without it, cutting off the
+//      last entry would pass;
+//   5. with a Merkle proof, a member shows that their contribution is in the
+//      ledger without having to show the whole ledger.
+// Ana's private key is stored encrypted with her password.
+//
+// The limit of this example: the signer's key comes inside the entry itself, so
+// it proves the entry was signed by SOME key, not by WHO it claims to be.
+// ledger-format-1.fj closes that gap by enrolling the keys.
+//
+// Run: fuji tracks/crypto/examples/contribution-ledger.fj
+
+import fuji.crypto as crypto
+
+let ana = crypto.generate_pair()
+let ben = crypto.generate_pair()
+let coordinator = crypto.generate_pair()
+let intruder = crypto.generate_pair()
+
+// Ana doesn't leave the private key lying around: it is encrypted with a
+// password (scrypt + AES-GCM). In a real program this would go to a file. The
+// password is written here only so the example runs by itself.
+let ana_vault = crypto.encrypt_with_password(ana.private, "my club passphrase")
+
+fn ana_private_key(password: str) {
+    match crypto.decrypt_with_password(ana_vault, password) {
+        Ok(private) -> return private
+        Err(reason) -> return ""
+    }
+}
+
+let START = crypto.hash("robotics club, period 1")
+
+// ── Recording: the author signs ────────────────────────────────────────────
+// Entry = number | hash of the previous one | author's public key | hash of the
+// work | signature. Hashing the work keeps the ledger short and doesn't expose
+// the file itself.
+fn record(number: int, previous: str, public: str, private: str, work: str) {
+    let body = str(number) + "|" + previous + "|" + public + "|" + crypto.hash(work)
+    return body + "|" + crypto.sign_with_private(body, private)
+}
+
+// ── Checking the whole ledger ──────────────────────────────────────────────
+fn check_ledger(ledger: list) {
+    let previous = START
+    let number = 1
+    let seen = []
+    for entry in ledger {
+        let p = entry.split("|")
+        if len(p) != 5 {
+            return Err("entry " + str(number) + ": invalid format")
+        }
+        if p[0] != str(number) {
+            return Err("entry " + str(number) + ": number out of order (got " + p[0] + ")")
+        }
+        if p[1] != previous {
+            return Err("entry " + str(number) + ": doesn't point to the previous one (one was removed or swapped)")
+        }
+        let body = p[0] + "|" + p[1] + "|" + p[2] + "|" + p[3]
+        if not crypto.check_with_public(body, p[4], p[2]) {
+            return Err("entry " + str(number) + ": the signature doesn't match the author's key")
+        }
+        let author_and_work = p[2] + "|" + p[3]
+        if seen.contains(author_and_work) {
+            return Err("entry " + str(number) + ": this contribution by this author was already counted")
+        }
+        seen.push(author_and_work)
+        previous = crypto.hash(entry)
+        number = number + 1
+    }
+    return Ok(len(ledger))
+}
+
+// ── Closing the period ─────────────────────────────────────────────────────
+fn close(ledger: list, private: str) {
+    let body = str(len(ledger)) + "|" + crypto.merkle_root(ledger)
+    return body + "|" + crypto.sign_with_private(body, private)
+}
+
+fn check_with_closing(ledger: list, closing: str) {
+    let c = closing.split("|")
+    if len(c) != 3 or not crypto.check_with_public(c[0] + "|" + c[1], c[2], coordinator.public) {
+        return Err("the closing wasn't signed by the coordinator")
+    }
+    let r = check_ledger(ledger)
+    if type(r) == "Err" {
+        return r
+    }
+    if str(len(ledger)) != c[0] or not crypto.equal(crypto.merkle_root(ledger), c[1]) {
+        return Err("the ledger doesn't match the closing (" + c[0] + " entries): something was cut or changed")
+    }
+    return Ok(len(ledger))
+}
+
+fn show(name: str, result) {
+    match result {
+        Ok(n) -> print(name + ": OK, " + str(n) + " entries")
+        Err(reason) -> print(name + ": REFUSED, " + reason)
+    }
+}
+
+// ── The period: three real contributions ───────────────────────────────────
+let e1 = record(1, START, ana.public, ana_private_key("my club passphrase"), "calibrated the distance sensor")
+let e2 = record(2, crypto.hash(e1), ben.public, ben.private, "fixed the left wheel")
+let e3 = record(3, crypto.hash(e2), ana.public, ana_private_key("my club passphrase"), "wrote the PID lesson")
+let ledger = [e1, e2, e3]
+let closing = close(ledger, coordinator.private)
+show("original ledger", check_with_closing(ledger, closing))
+
+// ── Fraud attempts ─────────────────────────────────────────────────────────
+// 1. Swapping the work in entry 2 without Ben's key:
+let p2 = e2.split("|")
+let e2_swapped = p2[0] + "|" + p2[1] + "|" + p2[2] + "|" + crypto.hash("built the whole robot") + "|" + p2[4]
+show("swapped work", check_ledger([e1, e2_swapped, e3]))
+
+// 2. Signing an entry in Ana's name with another key:
+let in_anas_name = record(2, crypto.hash(e1), ana.public, intruder.private, "did everything")
+show("in Ana's name", check_ledger([e1, in_anas_name]))
+
+// 3. Deleting the middle entry to make Ben's contribution disappear:
+show("middle entry deleted", check_ledger([e1, e3]))
+
+// 4. Ben himself records the same repair again, at the end of the ledger.
+//    The chain and the signature are right: only rule 3 catches it.
+let e4 = record(4, crypto.hash(e3), ben.public, ben.private, "fixed the left wheel")
+show("same contribution again", check_ledger([e1, e2, e3, e4]))
+
+// 5. Cutting the last entry: the chain that is left is perfect.
+show("last one cut, no closing", check_ledger([e1, e2]))
+show("last one cut, with closing", check_with_closing([e1, e2], closing))
+
+// 6. The wrong password doesn't open Ana's vault:
+print("does a wrong password open the vault? " + str(ana_private_key("some guess") != ""))
+
+// ── Merkle proof: Ben proves his contribution without the whole ledger ──────
+// Whoever checks only has the closing (public) and what Ben sent.
+let root = closing.split("|")[1]
+let bens_proof = crypto.merkle_proof(ledger, 1)
+print("Ben's proof: " + str(len(bens_proof)) + " hashes, does it match? "
+      + str(crypto.check_merkle_proof(e2, bens_proof, root)))
+print("same proof with the swapped entry, does it match? "
+      + str(crypto.check_merkle_proof(e2_swapped, bens_proof, root)))
+
+// ── Tests (they run with the example and in fuji --test) ───────────────────
+test "the real ledger matches the closing" {
+    expect(type(check_with_closing(ledger, closing))).to_be("Ok")
+}
+
+test "swapped work is refused" {
+    expect(type(check_ledger([e1, e2_swapped, e3]))).to_be("Err")
+}
+
+test "a signature from another pair in Ana's name is refused" {
+    expect(type(check_ledger([e1, in_anas_name]))).to_be("Err")
+}
+
+test "a contribution repeated by its own author is refused" {
+    expect(type(check_ledger([e1, e2, e3, e4]))).to_be("Err")
+}
+
+test "cutting the last entry only passes without the closing" {
+    expect(type(check_ledger([e1, e2]))).to_be("Ok")
+    expect(type(check_with_closing([e1, e2], closing))).to_be("Err")
+}
+
+test "a closing signed by another pair is refused" {
+    expect(type(check_with_closing(ledger, close(ledger, intruder.private)))).to_be("Err")
+}
+
+test "the Merkle proof of each entry matches the root" {
+    for i in range(len(ledger)) {
+        expect(crypto.check_merkle_proof(ledger[i], crypto.merkle_proof(ledger, i), root)).to_be(true)
+    }
+}

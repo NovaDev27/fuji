@@ -1,9 +1,9 @@
-// hello.fj — Primeiro programa em Fuji
-// Execute: python main.py hello.fj
+// hello.fj — First program in Fuji
+// Run: python main.py hello.fj
 
 fn main() {
-    print("Olá, Fuji!")
-    print("Uma linguagem. Todas as áreas.")
+    print("Hello, Fuji!")
+    print("A friendly first language.")
 }
 
 main()

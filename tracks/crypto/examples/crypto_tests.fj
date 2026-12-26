@@ -1,0 +1,113 @@
+// crypto_tests.fj — tests of the Crypto track
+// Run: fuji --test tracks/crypto/examples
+
+import fuji.crypto as crypto
+
+let KEY = "test-key-with-more-than-16-characters"
+
+test "the hash of abc matches the official SHA-256 value" {
+    expect(crypto.hash("abc")).to_be("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+}
+
+test "one letter changes the hash" {
+    expect(crypto.hash("robot") == crypto.hash("Robot")).to_be(false)
+}
+
+test "a hash has 64 characters" {
+    expect(len(crypto.hash("anything"))).to_be(64)
+}
+
+test "the signature matches with the same key" {
+    let sig = crypto.sign("forward", KEY)
+    expect(crypto.check_signature("forward", sig, KEY)).to_be(true)
+}
+
+test "the signature doesn't match if the message changes" {
+    let sig = crypto.sign("forward", KEY)
+    expect(crypto.check_signature("turn", sig, KEY)).to_be(false)
+}
+
+test "the signature doesn't match with another key" {
+    let sig = crypto.sign("forward", KEY)
+    expect(crypto.check_signature("forward", sig, "another-quite-long-key-here")).to_be(false)
+}
+
+test "a generated key has 64 characters and never repeats" {
+    let a = crypto.generate_key()
+    expect(len(a)).to_be(64)
+    expect(a == crypto.generate_key()).to_be(false)
+}
+
+test "a stored password matches the right password" {
+    let stored = crypto.hash_password("full-battery")
+    expect(crypto.check_password("full-battery", stored)).to_be(true)
+    expect(crypto.check_password("empty-battery", stored)).to_be(false)
+}
+
+test "the same password stored twice comes out different (salt)" {
+    expect(crypto.hash_password("x1") == crypto.hash_password("x1")).to_be(false)
+}
+
+test "the merkle root changes if an item changes" {
+    expect(crypto.merkle_root(["a", "b", "c"]) == crypto.merkle_root(["a", "b", "x"])).to_be(false)
+}
+
+test "the merkle root notices a repeated item at the end" {
+    expect(crypto.merkle_root(["a", "b", "c"]) == crypto.merkle_root(["a", "b", "c", "c"])).to_be(false)
+}
+
+test "equal compares text" {
+    expect(crypto.equal("abc", "abc")).to_be(true)
+    expect(crypto.equal("abc", "abd")).to_be(false)
+}
+
+// ── Encrypting (AES-256-GCM) ────────────────────────────────────────────────
+
+test "encrypting and decrypting with the same key gives the text back" {
+    let key = crypto.generate_key()
+    let c = crypto.encrypt("wi-fi password", key)
+    expect(crypto.decrypt(c, key)).to_be(Ok("wi-fi password"))
+}
+
+test "the encrypted text doesn't show the original and changes every time" {
+    let key = crypto.generate_key()
+    let a = crypto.encrypt("secret", key)
+    expect(a.contains("secret")).to_be(false)
+    expect(a == crypto.encrypt("secret", key)).to_be(false)
+}
+
+test "the wrong key doesn't decrypt" {
+    let c = crypto.encrypt("secret", crypto.generate_key())
+    expect(type(crypto.decrypt(c, crypto.generate_key()))).to_be("Err")
+}
+
+test "tampered encrypted text is refused" {
+    let key = crypto.generate_key()
+    let c = crypto.encrypt("forward", key)
+    let tampered = c.replace("aesgcm$", "aesgcm$A")
+    expect(type(crypto.decrypt(tampered, key))).to_be("Err")
+}
+
+// ── Key pair (Ed25519) ──────────────────────────────────────────────────────
+
+test "a signature made with the private key matches the public key" {
+    let pair = crypto.generate_pair()
+    let sig = crypto.sign_with_private("firmware v2", pair.private)
+    expect(crypto.check_with_public("firmware v2", sig, pair.public)).to_be(true)
+}
+
+test "a signature of another message doesn't match" {
+    let pair = crypto.generate_pair()
+    let sig = crypto.sign_with_private("firmware v2", pair.private)
+    expect(crypto.check_with_public("firmware v3", sig, pair.public)).to_be(false)
+}
+
+test "the public key of another pair doesn't match" {
+    let sig = crypto.sign_with_private("firmware v2", crypto.generate_pair().private)
+    expect(crypto.check_with_public("firmware v2", sig, crypto.generate_pair().public)).to_be(false)
+}
+
+test "a broken signature gives false, not an error" {
+    let pair = crypto.generate_pair()
+    expect(crypto.check_with_public("x", "not a signature", pair.public)).to_be(false)
+}

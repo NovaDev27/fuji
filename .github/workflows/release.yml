@@ -1,12 +1,12 @@
-# Fuji sem Python: gera o executável (PyInstaller, modo pasta) em cada sistema,
-# testa o PACOTE (não o código-fonte) e, numa tag v*, publica tudo numa release
-# do GitHub com o SHA256SUMS.txt.
+# Fuji without Python: builds the executable (PyInstaller, folder mode) on each
+# system, tests the PACKAGE (not the source code) and, on a v* tag, publishes
+# everything in a GitHub release with SHA256SUMS.txt.
 #
-# - Tag com hífen (v0.3.0-rc1) vira pré-release.
-# - "Run workflow" na aba Actions só gera e testa (baixe os pacotes nos
-#   artefatos); não publica nada.
-# - SHA-256 garante que o arquivo chegou inteiro (integridade). Não prova quem
-#   gerou (autenticidade): os executáveis ainda não são assinados.
+# - A tag with a hyphen (v0.3.0-rc1) becomes a pre-release.
+# - "Run workflow" in the Actions tab only builds and tests (download the packages
+#   from the artifacts); it publishes nothing.
+# - SHA-256 makes sure the file arrived whole (integrity). It doesn't prove who
+#   built it (authenticity): the executables are not signed yet.
 name: Release
 
 on:
@@ -18,103 +18,103 @@ permissions:
   contents: read
 
 jobs:
-  construir:
-    name: construir (${{ matrix.nome }})
+  build:
+    name: build (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { runner: windows-latest,   nome: windows-x64 }
-          - { runner: macos-latest,     nome: macos-arm64 }
-          - { runner: macos-15-intel,   nome: macos-x64 }
-          # Linux no 22.04: glibc mais antiga, roda também no Raspberry Pi OS (Debian 12).
-          - { runner: ubuntu-22.04,     nome: linux-x64 }
-          - { runner: ubuntu-22.04-arm, nome: linux-arm64 }
+          - { runner: windows-latest,   name: windows-x64 }
+          - { runner: macos-latest,     name: macos-arm64 }
+          - { runner: macos-15-intel,   name: macos-x64 }
+          # Linux on 22.04: an older glibc, so it also runs on Raspberry Pi OS (Debian 12).
+          - { runner: ubuntu-22.04,     name: linux-x64 }
+          - { runner: ubuntu-22.04-arm, name: linux-arm64 }
     runs-on: ${{ matrix.runner }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.12"
 
-      - name: Conferir a tag com a versão do pyproject
+      - name: Check the tag against the pyproject version
         if: startsWith(github.ref, 'refs/tags/v')
-        run: python empacotar/construir.py --conferir-tag "${{ github.ref_name }}"
+        run: python packaging/build.py --check-tag "${{ github.ref_name }}"
 
-      # Instalar a Fuji antes: sem isso o PyInstaller não acha fuji.stdlib.*
-      # A cryptography parou de publicar pacote pronto pra Mac Intel na 49. Compilada
-      # do código-fonte ela não carrega dentro do fuji; a 48 ainda vem universal2.
-      - name: Fixar a cryptography com pacote pronto (Mac Intel)
-        if: matrix.nome == 'macos-x64'
+      # Install Fuji first: without it PyInstaller doesn't find fuji.stdlib.*
+      # cryptography stopped publishing a ready package for Intel Macs in version 49.
+      # Built from source it doesn't load inside fuji; 48 still comes as universal2.
+      - name: Pin cryptography to a ready package (Intel Mac)
+        if: matrix.name == 'macos-x64'
         run: python -m pip install "cryptography>=42,<49" --only-binary cryptography
 
-      - name: Instalar a Fuji e o PyInstaller
+      - name: Install Fuji and PyInstaller
         run: python -m pip install . pyinstaller==6.22.3
 
-      # fuji.pinos no Raspberry Pi: só o pacote linux-arm64 leva o gpiozero e o
-      # lgpio (que faz PWM e roda no Pi 5). O lgpio tem pacote pronto
-      # manylinux_2_34 aarch64 pro Python 3.12; o 22.04 tem glibc 2.35.
-      # --only-binary: compilado do código-fonte ele precisaria da liblgpio do sistema.
-      - name: Pinos do Raspberry Pi (gpiozero + lgpio)
-        if: matrix.nome == 'linux-arm64'
+      # fuji.pins on the Raspberry Pi: only the linux-arm64 package carries gpiozero
+      # and lgpio (which does PWM and runs on the Pi 5). lgpio has a ready
+      # manylinux_2_34 aarch64 package for Python 3.12; 22.04 has glibc 2.35.
+      # --only-binary: built from source it would need the system's liblgpio.
+      - name: Raspberry Pi pins (gpiozero + lgpio)
+        if: matrix.name == 'linux-arm64'
         run: python -m pip install gpiozero==2.0.1.post3 lgpio==0.2.2.0 --only-binary lgpio
 
-      - name: Construir o pacote
-        run: python empacotar/construir.py
+      - name: Build the package
+        run: python packaging/build.py
 
-      - name: Conferir a assinatura ad-hoc (macOS)
+      - name: Check the ad-hoc signature (macOS)
         if: runner.os == 'macOS'
         run: codesign --verify --verbose=2 build-release/dist/fuji/fuji
 
-      - name: Testar o pacote
-        run: python empacotar/testar_exe.py
+      - name: Test the package
+        run: python packaging/check_exe.py
 
-      # O instalador de dois cliques: leva o zip dentro e é montado com o
-      # compilador C# que já vem no Windows. O runner é descartável, então o
-      # segundo teste usa o PATH e o Menu Iniciar de verdade.
-      - name: Montar e testar o instalador de dois cliques (Windows)
+      # The two-click installer: it carries the zip inside and is built with the C#
+      # compiler that comes with Windows. The runner is disposable, so the second
+      # test uses the real PATH and Start Menu.
+      - name: Build and test the two-click installer (Windows)
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          python empacotar/instalador.py
-          python empacotar/testar_instalador.py
-          python empacotar/testar_instalador.py --de-verdade
+          python packaging/installer.py
+          python packaging/check_installer.py
+          python packaging/check_installer.py --real
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         with:
-          name: fuji-${{ matrix.nome }}
+          name: fuji-${{ matrix.name }}
           path: dist-release/*
           if-no-files-found: error
 
-  publicar:
+  publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: construir
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4
         with:
-          path: arquivos
+          path: files
           merge-multiple: true
 
       - name: SHA256SUMS.txt
-        working-directory: arquivos
+        working-directory: files
         run: |
           sha256sum fuji-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Criar a release
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           EXTRA=""
           case "$TAG" in *-*) EXTRA="--prerelease" ;; esac
-          gh release create "$TAG" arquivos/* \
+          gh release create "$TAG" files/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Fuji $TAG" \
-            --notes "Fuji without Python. Download the file for your system, extract it and run fuji --version. Check the file with SHA256SUMS.txt (it proves the file arrived whole, not who built it). The programs are not signed yet: on Windows, SmartScreen may ask for 'More info' and 'Run anyway'. Messages in Portuguese: fuji --lang pt program.fj. What changed (in Portuguese): https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md" \
+            --notes "Fuji without Python. Download the file for your system, extract it and run fuji --version. Check the file with SHA256SUMS.txt (it proves the file arrived whole, not who built it). The programs are not signed yet: on Windows, SmartScreen may ask for 'More info' and 'Run anyway'. What changed: https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md" \
             $EXTRA

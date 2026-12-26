@@ -1,0 +1,88 @@
+// robotics_tests.fj — tests of the Robotics track
+// Run: fuji --test tracks/robotics/examples
+
+import fuji.robot as robot
+
+fn empty_arena() {
+    return robot.arena(3 m, 2 m)
+}
+
+test "the unit sits right on the number" {
+    expect((2 m/s * 3 s).to("m")).to_be(6 m)
+}
+
+test "cm and m mix without converting by hand" {
+    expect(1 m + 50 cm).to_be(150 cm)
+}
+
+test "an angle written directly" {
+    expect((180 deg).to("rad").value > 3.14).to_be(true)
+}
+
+test "the robot starts where it was placed" {
+    let r = robot.robot(empty_arena(), 1 m, 1 m, 0 deg)
+    expect(r.x).to_be(1 m)
+    expect(r.y).to_be(1 m)
+}
+
+test "drives forward for 1 second at 0.3 m/s" {
+    let r = robot.robot(empty_arena(), 0.5 m, 1 m, 0 deg)
+    r.wheels(0.3 m/s, 0.3 m/s)
+    r.step(1 s)
+    expect(r.x).to_be(0.8 m)
+    expect(r.odometer).to_be(30 cm)
+}
+
+test "opposite wheels turn on the spot" {
+    let r = robot.robot(empty_arena(), 1.5 m, 1 m, 0 deg)
+    r.wheels(-0.1 m/s, 0.1 m/s)
+    r.step(500 ms)
+    expect(r.x).to_be(1.5 m)
+    expect(r.compass() > 0 deg).to_be(true)
+}
+
+test "the sensor measures to the wall from the front of the robot" {
+    // center at x = 1 m, front at 1.1 m, wall at 3 m
+    let r = robot.robot(empty_arena(), 1 m, 1 m, 0 deg)
+    expect(r.distance()).to_be(1.9 m)
+}
+
+test "the sensor looking right" {
+    let r = robot.robot(empty_arena(), 1 m, 0.5 m, 0 deg)
+    expect(r.distance(-90 deg)).to_be(40 cm)
+}
+
+test "hitting the wall stops the robot" {
+    let r = robot.robot(empty_arena(), 2.5 m, 1 m, 0 deg)
+    r.wheels(0.5 m/s, 0.5 m/s)
+    r.step(1 s)
+    r.step(1 s)
+    expect(r.crashed).to_be(true)
+    expect(r.x < 2.91 m).to_be(true)
+}
+
+test "a speed above the maximum saturates" {
+    let r = robot.robot(empty_arena(), 0.5 m, 1 m, 0 deg)
+    r.wheels(2 m/s, 2 m/s)
+    r.step(1 s)
+    expect(r.saturated).to_be(true)
+    expect(r.x).to_be(1 m)
+}
+
+test "angle to the target" {
+    let a = empty_arena()
+    a.target(1 m, 1.8 m)
+    let r = robot.robot(a, 1 m, 0.5 m, 0 deg)
+    expect(r.angle_to_target()).to_be(90 deg)
+}
+
+test "reaching the target gives Ok" {
+    let a = empty_arena()
+    a.target(1.5 m, 1 m)
+    let r = robot.robot(a, 0.5 m, 1 m, 0 deg)
+    r.wheels(0.4 m/s, 0.4 m/s)
+    while not r.arrived and r.time < 10 s {
+        r.step(100 ms)
+    }
+    expect(type(robot.check(r))).to_be("Ok")
+}

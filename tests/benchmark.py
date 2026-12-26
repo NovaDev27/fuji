@@ -1,13 +1,11 @@
 """
-tests/benchmark.py — Benchmarks de performance do interpretador Fuji
-
-Uso:
+tests/benchmark.py — Performance benchmarks for the Fuji interpreter
+Usage:
     python tests/benchmark.py
-
-Adicionar novo benchmark:
-    1. Escreva o programa Fuji como string.
-    2. Crie uma função `bench_<nome>(interp)` que executa o programa.
-    3. Adicione à lista BENCHMARKS no final do arquivo.
+To add a benchmark:
+    1. Write the Fuji program as a string.
+    2. Create a function `bench_<name>(interp)` that runs the program.
+    3. Add it to the BENCHMARKS list at the end of the file.
 """
 
 import sys, os, time, io
@@ -33,11 +31,11 @@ def _run_quiet(interp: Interpreter, prog: object):
     interp.run(prog)
 
 
-# ── Benchmarks individuais ─────────────────────────────────────────────────
+# ── Benchmarks one by one ─────────────────────────────────────────────────
 
 
 def bench_fib(interp: Interpreter) -> tuple[str, int]:
-    """Fibonacci recursivo n=25 — 242.785 chamadas de função."""
+    """Recursive Fibonacci n=25 — 242,785 function calls."""
     src = """
 fn fib(n: int) -> int {
     if n <= 1 { return n }
@@ -53,7 +51,7 @@ print(fib(25))
 
 
 def bench_for_sum(interp: Interpreter) -> tuple[str, int]:
-    """Loop somando 0..99.999 — 100.000 iterações."""
+    """Loop adding 0..99,999 — 100,000 iterations."""
     src = """
 let total = 0
 for i in range(100000) {
@@ -69,7 +67,7 @@ print(total)
 
 
 def bench_list_build(interp: Interpreter) -> tuple[str, int]:
-    """Construir lista com 10.000 elementos e somá-la."""
+    """Build a list with 10,000 elements and add them up."""
     src = """
 let l = []
 for i in range(10000) {
@@ -89,7 +87,7 @@ print(total)
 
 
 def bench_while_sum(interp: Interpreter) -> tuple[str, int]:
-    """While somando 0..99.999 — 100.000 iterações."""
+    """While adding 0..99,999 — 100,000 iterations."""
     src = """
 let i = 0
 let total = 0
@@ -107,12 +105,12 @@ print(total)
 
 
 def bench_call_empty(interp: Interpreter) -> tuple[str, int]:
-    """Chamada de função sem corpo — 100.000 chamadas."""
+    """Call of an empty function — 100,000 calls."""
     src = """
-fn nada() {}
+fn nothing() {}
 let i = 0
 while i < 100000 {
-    nada()
+    nothing()
     i = i + 1
 }
 print("ok")
@@ -124,8 +122,8 @@ print("ok")
     return result, int((t1 - t0) * 1_000_000)
 
 
-def bench_bolha_len(interp: Interpreter) -> tuple[str, int]:
-    """Bubble sort de 200 itens com len(l) no while — 20.000 chamadas de len."""
+def bench_bubble_len(interp: Interpreter) -> tuple[str, int]:
+    """Bubble sort of 200 items with len(l) in the while — 20,000 calls to len."""
     src = """
 let l = []
 for q in range(200) { l.push((q * 7919) % 1000) }
@@ -151,18 +149,18 @@ print("{l[0]} {l[199]}")
     return result, int((t1 - t0) * 1_000_000)
 
 
-def bench_mola_unidades(interp: Interpreter) -> tuple[str, int]:
-    """Massa-mola com unidades (Euler) — 5.000 passos de 1 ms."""
+def bench_spring_units(interp: Interpreter) -> tuple[str, int]:
+    """Mass-spring with units (Euler) — 5,000 steps of 1 ms."""
     src = """
-import fuji.unidades
-let massa = 2 kg
+import fuji.units
+let mass = 2 kg
 let k = 50 N / (1 m)
 let x = 0.1 m
 let v = 0 m/s
 let dt = 1 ms
 let t = 0 s
 while t < 5 s {
-    let a = -k * x / massa
+    let a = -k * x / mass
     v = v + a * dt
     x = x + v * dt
     t = t + dt
@@ -176,16 +174,16 @@ print(x)
     return result, int((t1 - t0) * 1_000_000)
 
 
-# ── Lista de benchmarks ────────────────────────────────────────────────────
+# ── List of benchmarks ─────────────────────────────────────────────────────
 
 BENCHMARKS = [
-    ("fib(25) recursivo",          bench_fib,         "75025"),
-    ("for soma 0..99999",          bench_for_sum,     "4999950000"),
-    ("while soma 0..99999",        bench_while_sum,   "4999950000"),
-    ("lista 10000 push + soma",    bench_list_build,  "99990000"),
-    ("100k chamadas fn vazia",     bench_call_empty,  "ok"),
-    ("bolha 200 com len()",        bench_bolha_len,   "0 987"),
-    ("mola com unidades 5000",     bench_mola_unidades, "0.0991537 m"),
+    ("fib(25) recursive",          bench_fib,         "75025"),
+    ("for sum 0..99999",          bench_for_sum,     "4999950000"),
+    ("while sum 0..99999",        bench_while_sum,   "4999950000"),
+    ("list 10000 push + sum",    bench_list_build,  "99990000"),
+    ("100k empty fn calls",     bench_call_empty,  "ok"),
+    ("bubble 200 with len()",        bench_bubble_len,   "0 987"),
+    ("spring with units 5000",     bench_spring_units, "0.0991537 m"),
 ]
 
 
@@ -209,7 +207,7 @@ def main():
     print("╔══════════════════════════════════════════════════════╗")
     print("║        Benchmarks do Interpretador Fuji             ║")
     print("╚══════════════════════════════════════════════════════╝")
-    print(f"\n  Warming up ({WARMUP}x cada) ...", end=" ", flush=True)
+    print(f"\n  Warming up ({WARMUP}x each) ...", end=" ", flush=True)
     for name, fn, expected in BENCHMARKS:
         for _ in range(WARMUP):
             fn(Interpreter())
@@ -227,15 +225,15 @@ def main():
         med_us = _median(times)
         status = "✓" if last_result == expected else "✗"
         print(f"  {status} {name}")
-        print(f"       resultado: {last_result}  (esperado: {expected})")
-        print(f"       mediana  : {med_us/1000:.2f} ms  (min {min(times)/1000:.2f}  max {max(times)/1000:.2f})  [{RUNS} execuções]")
+        print(f"       result: {last_result}  (expected: {expected})")
+        print(f"       median  : {med_us/1000:.2f} ms  (min {min(times)/1000:.2f}  max {max(times)/1000:.2f})  [{RUNS} runs]")
         print()
 
         all_data[name] = times
 
-    # sumário compacto
+    # compact summary
     print("─" * 50)
-    print(f"{'Benchmark':30s}  {'Mediana':>8s}  {'Mínimo':>8s}  {'Máximo':>8s}")
+    print(f"{'Benchmark':30s}  {'Median':>8s}  {'Minimum':>8s}  {'Maximum':>8s}")
     print("─" * 50)
     for name, fn, expected in BENCHMARKS:
         times = all_data[name]

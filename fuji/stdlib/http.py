@@ -1,6 +1,6 @@
 """
-fuji/stdlib/http.py — Requisicoes HTTP com Result<T,E>
-Retorna Ok(conteudo) ou Err(mensagem) para operacoes de rede.
+fuji/stdlib/http.py: HTTP requests with Result
+Returns Ok(content) or Err(message) for network operations.
 """
 import urllib.request as _request
 import urllib.error as _error

@@ -1,19 +1,19 @@
-// pytorch_model_extend.fj — Rede neural com type extends (herança de classe Python)
-// Uso:          python main.py tests/examples/pytorch_model_extend.fj
-// Requer:       pip install torch
-// Demonstra:
-//   - type ... extends para herdar de nn.Module
-//   - let no corpo vira self.x em __init__
-//   - fn com self como primeiro parametro vira metodo
-//   - forward, treinamento, predicao
+// pytorch_model_extend.fj — Neural network with type extends (inherits a Python class)
+// Usage:        python main.py tests/examples/pytorch_model_extend.fj
+// Needs:        pip install torch
+// Shows:
+//   - type ... extends to inherit from nn.Module
+//   - let in the body becomes self.x in __init__
+//   - fn with self as the first parameter becomes a method
+//   - forward, training, prediction
 
 import py.torch as torch
 import py.torch.nn as nn
 import py.torch.nn.functional as F
 import py.torch.optim as optim
 
-// ─── 1. Definir modelo com herança de nn.Module ─────────────────────────────
-println("=== 1. Definir modelo: type MLP extends nn.Module ===")
+// ─── 1. Define a model that inherits nn.Module ──────────────────────────────
+println("=== 1. Define the model: type MLP extends nn.Module ===")
 
 type MLP extends py.torch.nn.Module {
     let fc1 = nn.Linear(2, 16)
@@ -27,24 +27,24 @@ type MLP extends py.torch.nn.Module {
     }
 }
 
-println("Modelo definido com sucesso!")
+println("Model defined!")
 
-// ─── 2. Instanciar modelo ──────────────────────────────────────────────────
+// ─── 2. Create the model ───────────────────────────────────────────────────
 println("")
-println("=== 2. Instanciar modelo ===")
+println("=== 2. Create the model ===")
 torch.manual_seed(42)
 let model = MLP()
 println("Model: " + str(model))
 
-// Listar parametros
-println("Parametros:")
+// List the parameters
+println("Parameters:")
 for p in model.parameters() {
     println("  shape: " + str(p.shape))
 }
 
-// ─── 3. Dados sinteticos ──────────────────────────────────────────────────
+// ─── 3. Synthetic data ────────────────────────────────────────────────────
 println("")
-println("=== 3. Dados sinteticos ===")
+println("=== 3. Synthetic data ===")
 let X = torch.randn(50, 2)
 let col0 = X.__getitem__(tup(slice(null), 0)).unsqueeze(1)
 let col1 = X.__getitem__(tup(slice(null), 1)).unsqueeze(1)
@@ -59,9 +59,9 @@ let out = model.forward(X)
 println("Output shape: " + str(out.shape))
 println("Output[:3]: " + str(out.__getitem__(slice(null, 3))))
 
-// ─── 5. Treinamento ────────────────────────────────────────────────────────
+// ─── 5. Training ───────────────────────────────────────────────────────────
 println("")
-println("=== 5. Treinamento (100 epochs) ===")
+println("=== 5. Training (100 epochs) ===")
 let loss_fn = nn.MSELoss()
 let optimizer = optim.Adam(model.parameters(), lr = 0.01)
 
@@ -77,31 +77,31 @@ for epoch in range(100) {
 }
 
 let loss_final = loss_fn(model(X), y)
-println("Loss final: " + str(loss_final.item()))
+println("Final loss: " + str(loss_final.item()))
 
-// ─── 6. Predicao ───────────────────────────────────────────────────────────
+// ─── 6. Prediction ─────────────────────────────────────────────────────────
 println("")
-println("=== 6. Predicao ===")
+println("=== 6. Prediction ===")
 let X_new = torch.tensor(tup(tup(1.0, 2.0), tup(-0.5, 0.5)))
 let y_pred = model(X_new)
-println("Predicoes:")
+println("Predictions:")
 println(str(y_pred))
 
-// ─── 7. Estado do modelo (state_dict) ─────────────────────────────────────
+// ─── 7. State of the model (state_dict) ───────────────────────────────────
 println("")
 println("=== 7. state_dict ===")
 let sd = model.state_dict()
 println("Keys: " + str(sd.keys()))
 println("fc1.weight shape: " + str(sd.__getitem__("fc1.weight").shape))
 
-// ─── 8. Acesso a atributos do nn.Module herdado ────────────────────────────
+// ─── 8. Attributes inherited from nn.Module ────────────────────────────────
 println("")
-println("=== 8. Atributos herdados ===")
+println("=== 8. Inherited attributes ===")
 println("training: " + str(model.training))
 model.eval()
-println("training (pos eval): " + str(model.training))
+println("training (after eval): " + str(model.training))
 model.train()
-println("training (pos train): " + str(model.training))
+println("training (after train): " + str(model.training))
 
 println("")
-println("OK - pytorch_model_extend.fj concluido!")
+println("OK - pytorch_model_extend.fj done!")

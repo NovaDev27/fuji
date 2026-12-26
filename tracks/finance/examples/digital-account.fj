@@ -1,0 +1,56 @@
+// digital-account.fj — an account service with a ledger
+// Run: fuji tracks/finance/examples/digital-account.fj
+//
+// Two customers, a deposit and a transfer through an API. All simulated: it
+// doesn't talk to any bank and has no login (in a real service, start with
+// app.require_key). What matters here is what a payment system can't get wrong:
+//   - a request that arrives twice (the internet dropped) doesn't pay twice
+//   - nobody spends what they don't have
+//   - a mistake is fixed with a reversal, without erasing anything
+
+import fuji.finance as fin
+import fuji.cloud as cloud
+
+let ledger = fin.ledger()                              // to save it to a file: fin.open_ledger("ledger.jsonl")
+ledger.account("bank", "asset", false, "USD")          // the money the company holds
+ledger.account("customer:ana", "liability", false, "USD")   // what the company owes Ana
+ledger.account("customer:leo", "liability", false, "USD")
+
+fn deposit(request) {
+    let p = request.json()?
+    let value = fin.read_money(p["value"], "USD")?     // a bad value becomes a 400 error by itself
+    let id = ledger.post(p["id"], "Deposit", {"bank": value}, {p["account"]: value})?
+    return Ok({"id": id})
+}
+
+fn transfer(request) {
+    let p = request.json()?
+    let value = fin.read_money(p["value"], "USD")?
+    let id = ledger.transfer(p["id"], p["from"], p["to"], value)?
+    return Ok({"id": id, "balance": ledger.balance(p["from"]).decimal})
+}
+
+let app = cloud.server("digital-account")
+app.route("POST", "/deposits", deposit)
+app.route("POST", "/transfers", transfer)
+
+fn show(what, r) {
+    print("{what}: {r.status} {r.body}")
+}
+
+show("deposit", app.simulate("POST", "/deposits",
+     {"id": "dep-1", "account": "customer:ana", "value": "100.00"}))
+
+let request = {"id": "tr-1", "from": "customer:ana", "to": "customer:leo", "value": "30.10"}
+show("transfer", app.simulate("POST", "/transfers", request))
+show("the same request again", app.simulate("POST", "/transfers", request))
+
+show("more than she has", app.simulate("POST", "/transfers",
+     {"id": "tr-2", "from": "customer:ana", "to": "customer:leo", "value": "500.00"}))
+
+print("reversal:", ledger.reverse("tr-1", "rev-1", "Ana sent it to the wrong person"))
+
+for line in ledger.statement("customer:ana") {
+    print("  {line["id"]}  {line["value"]}  balance {line["balance"]}  {line["description"]}")
+}
+print("ledger checks out:", ledger.check())

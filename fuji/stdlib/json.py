@@ -1,82 +1,81 @@
 """
-fuji/stdlib/json.py — Parsing e serializacao JSON com Result<T,E>
-Retorna Ok(valor) ou Err(mensagem) para operacoes JSON.
+fuji/stdlib/json.py: JSON with Result
+Returns Ok(value) or Err(message).
 """
 import json as _json
-from ..idiomas import t as _t
-from ..idiomas.nomes import apelidar as _apelidar
-from fuji.interpreter import FujiOk, FujiErr, nome_do_tipo
+from ..legacy import add_old_names as _add_old_names
+from fuji.interpreter import FujiOk, FujiErr, kind_name
 from fuji.bridges.python_bridge import py_to_fuji, fuji_to_py
 
-_MOTIVOS = {
-    "Expecting property name enclosed in double quotes": _t("a chave precisa estar entre aspas duplas"),
-    "Expecting value": _t("esperava um valor (texto, número, lista, objeto, true, false ou null)"),
-    "Expecting ',' delimiter": _t("faltou uma vírgula"),
-    "Expecting ':' delimiter": _t("faltou ':' entre a chave e o valor"),
-    "Unterminated string starting at": _t("um texto abriu aspas e não fechou"),
-    "Extra data": _t("sobrou coisa depois do fim do JSON"),
-    "Invalid control character at": _t("tem quebra de linha ou tab dentro de um texto"),
+_REASONS = {
+    "Expecting property name enclosed in double quotes": "the key must be in double quotes",
+    "Expecting value": "expected a value (text, number, list, object, true, false or null)",
+    "Expecting ',' delimiter": "a comma is missing",
+    "Expecting ':' delimiter": "a ':' is missing between the key and the value",
+    "Unterminated string starting at": "a text opened quotes and did not close them",
+    "Extra data": "there is something left after the end of the JSON",
+    "Invalid control character at": "there is a line break or tab inside a text",
 }
 
 
 def parse(s: str) -> object:
     if not isinstance(s, str):
-        return FujiErr(_t("json.parse: precisa de texto, mas veio {0}", nome_do_tipo(s)))
+        return FujiErr("json.parse: needs a text, but got {0}".format(kind_name(s)))
     try:
         return FujiOk(py_to_fuji(_json.loads(s)))
     except _json.JSONDecodeError as e:
-        motivo = _MOTIVOS.get(e.msg, _t("o texto não é um JSON válido"))
-        return FujiErr(_t("json.parse: {0} (linha {1}, coluna {2})", motivo, e.lineno, e.colno))
+        reason = _REASONS.get(e.msg, "the text is not valid JSON")
+        return FujiErr("json.parse: {0} (line {1}, column {2})".format(reason, e.lineno, e.colno))
 
 
 def to_json(v) -> object:
     try:
         return FujiOk(_json.dumps(fuji_to_py(v), ensure_ascii=False))
     except (TypeError, ValueError):
-        return FujiErr(_t("json.to_json: {0} não tem como virar JSON (só texto, número, bool, null, "
-                          "lista e dicionário)", nome_do_tipo(v)))
+        return FujiErr(("json.to_json: {0} can't become JSON (only text, number, bool, null, list "
+                        "and dictionary)").format(kind_name(v)))
 
 
-def _sem_forma_unica(v):
-    """Nome do primeiro valor que não tem forma canônica única, ou None."""
+def _no_single_form(v):
+    """Name of the first value that has no single canonical form, or None."""
     if isinstance(v, float):
-        return _t("número com vírgula")
+        return "number with a decimal point"
     if isinstance(v, dict):
         for k, x in v.items():
             if not isinstance(k, str):
-                return _t("chave de dicionário que não é texto")
-            ruim = _sem_forma_unica(x)
-            if ruim:
-                return ruim
+                return "dictionary key that is not a text"
+            bad = _no_single_form(x)
+            if bad:
+                return bad
     elif isinstance(v, list):
         for x in v:
-            ruim = _sem_forma_unica(x)
-            if ruim:
-                return ruim
+            bad = _no_single_form(x)
+            if bad:
+                return bad
     elif not (v is None or isinstance(v, (str, int, bool))):
-        return _t("valor que não é texto, número, bool, null, lista ou dicionário")
+        return "value that is not a text, number, bool, null, list or dictionary"
     return None
 
 
-def canonico(v) -> object:
-    """JSON na forma canônica: chaves em ordem, sem espaço, acento como é.
+def canonical(v) -> object:
+    """JSON in canonical form: keys in order, no spaces, accents as they are.
 
-    O mesmo valor dá sempre o mesmo texto, em qualquer máquina, então dá pra
-    tirar hash ou assinar o resultado. Número com vírgula não entra (0.1 tem
-    mais de um jeito de ser escrito): use inteiro ou texto.
+    The same value always gives the same text, on any machine, so the result can be
+    hashed or signed. Decimals are not accepted (0.1 can be written in more than one
+    way): use a whole number or a text.
     """
     py = fuji_to_py(v)
-    ruim = _sem_forma_unica(py)
-    if ruim:
-        return FujiErr(_t("json.canonico: {0} não tem forma canônica única (use texto, número "
-                          "inteiro, bool, null, lista e dicionário)", ruim))
+    bad = _no_single_form(py)
+    if bad:
+        return FujiErr(("json.canonical: {0} has no single canonical form (use text, whole "
+                        "number, bool, null, list and dictionary)").format(bad))
     return FujiOk(_json.dumps(py, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
 
 
 MODULE = {
     "parse":    parse,
     "to_json":  to_json,
-    "canonico": canonico,
+    "canonical": canonical,
 }
 
-_apelidar(globals())          # os nomes em inglês (fuji/idiomas/nomes.py)
+_add_old_names(globals())          # names from before 2.0 (fuji/legacy.py)

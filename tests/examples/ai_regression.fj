@@ -1,0 +1,137 @@
+// ai_regression.fj — Linear regression with scikit-learn
+// Usage:        python main.py tests/examples/ai_regression.fj
+// Needs:        pip install scikit-learn numpy
+// Shows:
+//   - Linear regression with synthetic data
+//   - Coefficients and intercept of the trained model
+//   - Prediction and error metric (MSE / R2)
+//   - A trained model shared between functions
+//   - Validation with Result<T,E> (data shape, untrained model)
+
+import py.sklearn.linear_model as lm
+import py.sklearn.metrics as metrics
+import py.sklearn.model_selection as ms
+import py.numpy as np
+import fuji.ml
+
+// ─── 1. Synthetic data: y = 2 * X + 1 + noise ────────────────────────────
+println("=== 1. Make synthetic data ===")
+np.random.seed(42)
+let X = np.random.rand(100, 1)
+let X = X * 10  // scale 0..10
+
+// y = 2 * X + 1 + normal noise
+let noise = np.random.randn(100, 1)
+let y = X.__mul__(2.0).__add__(1.0).__add__(noise)
+
+println("X shape: " + str(X.shape))
+println("y shape: " + str(y.shape))
+
+// Checks the data shape
+let _ = fuji.ml.check_data_shape(X, y)?
+
+// Checks that there is no NaN
+let _ = fuji.ml.check_no_nan(X, "X")?
+let _ = fuji.ml.check_no_nan(y, "y")?
+
+// ─── 2. Train/test split ────────────────────────────────────────────────
+println("")
+println("=== 2. 80/20 split ===")
+let split = ms.train_test_split(X, y, test_size = 0.2, random_state = 42)
+let X_train = split.__getitem__(0)
+let X_test  = split.__getitem__(1)
+let y_train = split.__getitem__(2)
+let y_test  = split.__getitem__(3)
+println("Train: " + str(X_train.shape.__getitem__(0)))
+println("Test:  " + str(X_test.shape.__getitem__(0)))
+
+let _ = fuji.ml.check_data_shape(X_train, y_train)?
+
+// ─── 3. Train the linear regression ──────────────────────────────────────
+println("")
+println("=== 3. LinearRegression ===")
+let reg = lm.LinearRegression()
+reg.fit(X_train, y_train)
+let _ = fuji.ml.check_fitted(reg)?
+
+// ─── 4. Coefficients (trained model) ────────────────────────────────────
+println("")
+println("=== 4. Coefficients of the model ===")
+let coef = reg.coef_
+let inter = reg.intercept_
+println("Coefficient (expected ~2.0): " + str(coef.__getitem__(0).__getitem__(0)))
+println("Intercept (expected ~1.0):  " + str(inter.__getitem__(0)))
+
+// ─── 5. Prediction and metrics ───────────────────────────────────────────
+println("")
+println("=== 5. Prediction and metrics ===")
+let y_pred = reg.predict(X_test)
+let mse = metrics.mean_squared_error(y_test, y_pred)
+let r2  = metrics.r2_score(y_test, y_pred)
+println("MSE: " + str(mse))
+println("R2:  " + str(r2))
+
+// ─── 6. Prediction of a single value ────────────────────────────────────
+println("")
+println("=== 6. Prediction of a single value ===")
+let new_sample = np.array(tup(tup(5.0)))
+let pred = reg.predict(new_sample)
+println("X=5.0 -> y_pred: " + str(pred.__getitem__(0).__getitem__(0)))
+// Ideal: 2*5 + 1 = 11
+
+let new_sample2 = np.array(tup(tup(0.0)))
+let pred2 = reg.predict(new_sample2)
+println("X=0.0 -> y_pred: " + str(pred2.__getitem__(0).__getitem__(0)))
+// Ideal: 2*0 + 1 = 1
+
+// ─── 7. Model as a function argument (with an inner check) ──────────────
+println("")
+println("=== 7. Model passed to a function ===")
+fn score_reg(m: any, Xte: any, yte: any) -> float {
+    let _ = fuji.ml.check_fitted(m)?
+    let _ = fuji.ml.check_data_shape(Xte, yte)?
+    let p = m.predict(Xte)
+    return metrics.r2_score(yte, p)
+}
+
+let r2_2 = score_reg(reg, X_test, y_test)
+println("R2 (via fn): " + str(r2_2))
+
+// ─── 8. Retraining with more data ────────────────────────────────────────
+println("")
+println("=== 8. Retraining with a bigger dataset ===")
+let X2 = np.random.rand(500, 1)
+let X2 = X2 * 10
+let noise2 = np.random.randn(500, 1)
+let y2 = X2.__mul__(2.0).__add__(1.0).__add__(noise2)
+let _ = fuji.ml.check_data_shape(X2, y2)?
+reg.fit(X2, y2)
+let coef2 = reg.coef_
+println("Retrained. Coefficient: " + str(coef2.__getitem__(0).__getitem__(0)))
+
+// ─── 9. Demonstration: untrained model error ────────────────────────────
+println("")
+println("=== 9. Check: an untrained model returns Err ===")
+let raw_reg = lm.LinearRegression()
+let r1 = fuji.ml.check_fitted(raw_reg)
+println("  check_fitted(no fit): " + str(r1))
+
+// ─── 10. Demonstration: incompatible dimensions error ───────────────────
+println("")
+println("=== 10. Check: X and y of different sizes ===")
+let X_short = np.array(tup(tup(1.0), tup(2.0)))
+let y_long = np.array(tup(10.0, 20.0, 30.0))
+let r2 = fuji.ml.check_data_shape(X_short, y_long)
+println("  check_data_shape(X(2), y(3)): " + str(r2))
+
+// ─── 11. Demonstration: constant feature error (division by zero) ───────
+println("")
+println("=== 11. Check: a constant feature causes a division by zero ===")
+import py.sklearn.preprocessing as pp
+let X_const = np.array(tup(tup(5.0), tup(5.0), tup(5.0)))
+let scaler  = pp.StandardScaler()
+let r3 = fuji.ml.check_scaler(scaler, X_const)
+println("  check_scaler(constant feature): " + str(r3))
+
+println("")
+println("OK - ai_regression.fj done!")

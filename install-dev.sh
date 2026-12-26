@@ -1,8 +1,8 @@
 #!/bin/sh
 #
-# install-dev.sh — Instalação da Fuji com Python, para desenvolver (Linux / macOS)
+# install-dev.sh — installs Fuji with Python, for working on it (Linux / macOS)
 #
-# Uso:  sh install-dev.sh   (para quem mexe no código; quem só usa a Fuji: install.sh)
+# Use:  sh install-dev.sh   (for working on the code; to just use Fuji: install.sh)
 #
 
 set -e
@@ -10,7 +10,7 @@ set -e
 FUJI_DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$FUJI_DIR"
 
-# ── 1. Encontrar o Python 3 ──────────────────────────────────────────────
+# ── 1. Find Python 3 ─────────────────────────────────────────────────────
 
 PYTHON=""
 
@@ -19,15 +19,15 @@ if command -v python3 >/dev/null 2>&1; then
 elif command -v python >/dev/null 2>&1; then
     PYTHON="python"
 else
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  Python 3 não encontrado no PATH."
-    echo "║  Instale o Python 3.12+ em:"
+    echo "╔══ FUJI ERROR ═════════════════════════════"
+    echo "║  Python 3 was not found in the PATH."
+    echo "║  Install Python 3.12+ from:"
     echo "║    https://python.org/downloads/"
     echo "╚═══════════════════════════════════════════"
     exit 1
 fi
 
-# ── 2. Verificar versão (>= 3.12) ────────────────────────────────────────
+# ── 2. Check the version (>= 3.12) ───────────────────────────────────────
 
 RAW_VER="$($PYTHON --version 2>&1)"
 echo "$RAW_VER"
@@ -36,69 +36,69 @@ MAJOR="$(echo "$RAW_VER" | sed -n 's/Python \([0-9]*\)\..*/\1/p')"
 MINOR="$(echo "$RAW_VER" | sed -n 's/Python [0-9]*\.\([0-9]*\).*/\1/p')"
 
 if [ -z "$MAJOR" ] || [ "$MAJOR" -lt 3 ] || { [ "$MAJOR" -eq 3 ] && [ "$MINOR" -lt 12 ]; }; then
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  Versão do Python: $MAJOR.$MINOR"
-    echo "║  É necessário Python 3.12 ou superior."
+    echo "╔══ FUJI ERROR ═════════════════════════════"
+    echo "║  Python version: $MAJOR.$MINOR"
+    echo "║  Python 3.12 or newer is needed."
     echo "╚═══════════════════════════════════════════"
     exit 1
 fi
 
-echo "  ✓ Python $MAJOR.$MINOR detectado"
+echo "  ✓ Python $MAJOR.$MINOR found"
 
-# ── 3. Ambiente virtual ──────────────────────────────────────────────────
+# ── 3. Virtual environment ───────────────────────────────────────────────
 
 if [ -d ".venv" ]; then
-    echo "  ∼ Ambiente virtual .venv já existe, recriando..."
+    echo "  ∼ The virtual environment .venv already exists, creating it again..."
     rm -rf .venv
 fi
 
-echo "  → Criando ambiente virtual..."
+echo "  → Creating the virtual environment..."
 $PYTHON -m venv .venv
 
-# ── 4. Instalar o comando fuji ───────────────────────────────────────────
+# ── 4. Install the fuji command ──────────────────────────────────────────
 
-# Usa o Python de dentro do .venv pelo caminho, para não instalar no Python
-# do sistema por engano.
+# Uses the Python inside .venv by its path, so nothing is installed into the
+# system Python by mistake.
 VENV_PY="$FUJI_DIR/.venv/bin/python"
 FUJI_BIN="$FUJI_DIR/.venv/bin/fuji"
 
-echo "  → Instalando o comando fuji..."
+echo "  → Installing the fuji command..."
 if ! "$VENV_PY" -m pip install --quiet -e .; then
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  Não deu para instalar o comando fuji."
-    echo "║  Confira a internet e rode o install-dev.sh de novo."
+    echo "╔══ FUJI ERROR ═════════════════════════════"
+    echo "║  Could not install the fuji command."
+    echo "║  Check your internet and run install-dev.sh again."
     echo "╚═══════════════════════════════════════════"
     exit 1
 fi
 
-echo "  → Instalando o pytest (para quem mexe no código da Fuji)..."
+echo "  → Installing pytest (for working on Fuji's code)..."
 "$VENV_PY" -m pip install --quiet pytest pytest-cov
 
-# ── 5. Conferir ──────────────────────────────────────────────────────────
+# ── 5. Check ─────────────────────────────────────────────────────────────
 
-if ! VERSAO="$("$FUJI_BIN" --version)"; then
-    echo "╔══ ERRO FUJI ══════════════════════════════"
-    echo "║  O comando fuji foi instalado mas não respondeu."
-    echo "║  Reporte em https://github.com/NovaDev27/fuji/issues"
+if ! VERSION="$("$FUJI_BIN" --version)"; then
+    echo "╔══ FUJI ERROR ═════════════════════════════"
+    echo "║  The fuji command was installed but did not answer."
+    echo "║  Report it at https://github.com/NovaDev27/fuji/issues"
     echo "╚═══════════════════════════════════════════"
     exit 1
 fi
 
-# ── 6. Mensagem final ────────────────────────────────────────────────────
+# ── 6. Last message ──────────────────────────────────────────────────────
 
 echo ""
 echo "╔════════════════════════════════════════════╗"
-echo "║     Fuji Language instalada com sucesso!   ║"
+echo "║          Fuji Language installed!          ║"
 echo "╚════════════════════════════════════════════╝"
 echo ""
-echo "  $VERSAO"
+echo "  $VERSION"
 echo ""
-echo "  Em cada terminal novo, ative o ambiente antes:"
+echo "  In each new terminal, turn the environment on first:"
 echo "    . .venv/bin/activate"
 echo ""
-echo "  Depois é só rodar:"
+echo "  Then just run:"
 echo "    fuji tests/examples/hello.fj"
 echo ""
-echo "  Para testar o interpretador:"
+echo "  To test the interpreter:"
 echo "    python -m pytest tests/ -v"
 echo ""

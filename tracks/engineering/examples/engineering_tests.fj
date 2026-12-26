@@ -1,0 +1,70 @@
+// engineering_tests.fj — tests of the Engineering track
+// Run: fuji --test tracks/engineering/examples
+
+import fuji.units
+import fuji.control
+import fuji.math
+
+fn measure(value: float, unit: str) {
+    return fuji.units.measure(value, unit)
+}
+
+test "80 km/h for 30 min is 40 km" {
+    let d = measure(80, "km/h") * measure(30, "min")
+    expect(str(d.to("km"))).to_be("40 km")
+}
+
+test "converting km/h to m/s" {
+    expect(measure(72, "km/h").value_in("m/s")).to_be(20.0)
+}
+
+test "a sum converts to the unit on the left" {
+    expect(str(measure(1, "km") + measure(500, "m"))).to_be("1.5 km")
+}
+
+test "mass times acceleration becomes newtons" {
+    expect(str(measure(1200, "kg") * measure(2, "m/s2"))).to_be("2400 N")
+}
+
+test "power times time becomes energy" {
+    expect((measure(2, "kW") * measure(3, "h")).value_in("kWh")).to_be(6.0)
+}
+
+test "units that cancel out become a number" {
+    expect(measure(10, "m") / measure(2, "m")).to_be(5.0)
+}
+
+test "comparing different units of the same kind" {
+    expect(measure(100, "km/h") > measure(20, "m/s")).to_be(true)
+}
+
+test "the kind of a measure" {
+    expect((measure(3, "m") / measure(1, "s")).kind).to_be("speed")
+}
+
+test "clamp keeps the value in range" {
+    expect(fuji.control.clamp(150, 0, 100)).to_be(100)
+}
+
+test "interpolate in the middle of the line" {
+    expect(fuji.control.interpolate(5, 0, 0, 10, 100)).to_be(50.0)
+}
+
+test "proportional-only pid" {
+    let pid = fuji.control.pid(2.0, 0.0, 0.0)
+    expect(pid.step(10.0, 7.0, 0.1)).to_be(6.0)
+}
+
+test "sine of 30 degrees" {
+    expect(fuji.math.round(fuji.units.sin(measure(30, "deg")), 6)).to_be(0.5)
+}
+
+test "60 rpm is one turn per second" {
+    expect(fuji.math.round(measure(60, "rpm").value_in("deg/s"), 6)).to_be(360.0)
+}
+
+test "pid respects the limit" {
+    let pid = fuji.control.pid(100.0, 0.0, 0.0)
+    pid.limits(-5.0, 5.0)
+    expect(pid.step(10.0, 0.0, 0.1)).to_be(5.0)
+}

@@ -1,5 +1,5 @@
 """
-Fuji Programming Language — Compilador/Interpretador
+Fuji Programming Language — Interpreter
 """
 
 from .lexer       import Lexer, LexerError
@@ -8,6 +8,6 @@ from .interpreter import Interpreter
 from .token       import Token, TokenType
 from .type_checker import TypeChecker
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 __all__ = ["Lexer", "Parser", "Interpreter", "LexerError", "ParseError",
            "Token", "TokenType", "TypeChecker"]

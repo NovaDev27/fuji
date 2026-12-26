@@ -1,0 +1,40 @@
+// follow-wall.fj — Robotics track, mission 2
+// A U-shaped corridor. The robot doesn't know where the target is: it only
+// follows the wall on its left, the way many robot vacuums go around furniture.
+// A PID keeps the diagonal sensor (60 deg) reading 30 cm, which leaves the
+// robot about 26 cm away from the wall, measured sideways.
+//
+// Run: fuji tracks/robotics/examples/follow-wall.fj
+
+import fuji.robot as robot
+import fuji.control
+
+let arena = robot.arena(4 m, 1.8 m)
+arena.wall(0 m, 0.9 m, 3.1 m, 0.9 m)     // the wall in the middle of the U
+arena.target(0.4 m, 1.35 m)
+
+let r  = robot.robot(arena, 0.4 m, 0.45 m, 0 deg)
+let dt = 100 ms
+
+let wall_distance = 30 cm                // measured on the diagonal, not sideways
+let sideways = fuji.control.pid(0.8, 0.0, 0.1)
+sideways.limits(-0.15, 0.15)
+
+let speed = 0.2 m/s
+
+while r.time < 90 s and not r.arrived and not r.crashed {
+    let wall  = r.distance(60 deg)           // sensor on the left diagonal
+    let front = r.distance()
+
+    if front < 30 cm {
+        r.wheels(0.1 m/s, -0.1 m/s)          // wall ahead: turn right
+    } else {
+        // far from the wall (reading above the goal) -> negative error -> turn left
+        let turn = -sideways.step(wall_distance, wall, dt) * 1 m/s
+        r.wheels(speed - turn, speed + turn)
+    }
+    r.step(dt)
+}
+
+print(robot.check(r))
+print("animation: " + r.animate("follow-wall.html"))

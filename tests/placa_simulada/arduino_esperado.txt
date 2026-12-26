@@ -1,6 +1,0 @@
-Ok("PRONTO")
-Ok("OK")
-Ok("OK")
-Ok("SENSOR 122")
-Ok("ERRO comando desconhecido")
-Ok("OK")

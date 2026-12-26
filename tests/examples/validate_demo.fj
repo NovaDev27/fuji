@@ -1,0 +1,72 @@
+// validate_demo.fj — A tour of the fuji.validate module
+import fuji.validate
+
+println("=== Tour: fuji.validate ===\n")
+
+// ─── email ─────────────────────────────────────────────────────────────────
+println("--- validate.email ---")
+
+let r1 = fuji.validate.email("user@example.com")
+println("  valid:   " + str(r1))       // Ok(user@example.com)
+
+let r2 = fuji.validate.email("invalid")
+println("  invalid: " + str(r2))       // Err("'invalid' is not a valid email")
+
+let r3 = fuji.validate.email("")
+println("  empty:    " + str(r3))       // Err("'' is not a valid email")
+
+// ─── positive_number ───────────────────────────────────────────────────────
+println("\n--- validate.positive_number ---")
+
+let r4 = fuji.validate.positive_number(42)
+println("  42:   " + str(r4))           // Ok(42.0)
+
+let r5 = fuji.validate.positive_number(-1)
+println("  -1:   " + str(r5))           // Err(-1 is not a positive number)
+
+let r6 = fuji.validate.positive_number(0)
+println("  0:    " + str(r6))           // Err(0 is not a positive number)
+
+let r7 = fuji.validate.positive_number(7.5)
+println("  7.5:  " + str(r7))           // Ok(7.5)
+
+// ─── min_length ────────────────────────────────────────────────────────────
+println("\n--- validate.min_length ---")
+
+let r8 = fuji.validate.min_length("hello", 3)
+println("  'hello' >= 3: " + str(r8))  // Ok(hello)
+
+let r9 = fuji.validate.min_length("ab", 5)
+println("  'ab' >= 5:    " + str(r9))  // Err(The text must have at least 5 character(s), but it has 2)
+
+let r10 = fuji.validate.min_length("", 1)
+println("  '' >= 1:      " + str(r10)) // Err(The text can't be empty)
+
+// ─── The '?' operator (passing errors along) ───────────────────────────────
+println("\n--- The '?' operator ---")
+
+fn check_and_return(email: str) -> Result<str, str> {
+    let v = fuji.validate.email(email)?
+    return Ok("Valid email: " + v)
+}
+
+let r11 = check_and_return("a@b.com")
+println("  valid:   " + str(r11))
+
+let r12 = check_and_return("invalid")
+println("  invalid: " + str(r12))
+
+// ─── type() to check Ok/Err ───────────────────────────────────────────────
+println("\n--- type() to check a result ---")
+
+fn describe_it(r: any) -> str {
+    if type(r) == "Ok" {
+        return "OK: " + str(r.value)
+    }
+    return "ERROR: " + str(r.value)
+}
+
+println("  " + describe_it(fuji.validate.email("test@example.com")))
+println("  " + describe_it(fuji.validate.email("invalid")))
+
+println("\nOK - validate_demo.fj done!")

@@ -1,72 +1,70 @@
 """
-fuji/stdlib/io.py — Operacoes de entrada/saida (arquivos CSV, texto)
-Retorna Result<T, str> (Ok/Err) para operacoes com arquivos.
+fuji/stdlib/io.py: files (text and CSV)
+Returns Ok or Err for every file operation.
 """
 import os, csv, io as _py_io
-from ..idiomas import t as _t
 from fuji.bridges.python_bridge import py_to_fuji
 from fuji.interpreter import FujiOk, FujiErr
 
 
 def _ok(value):
-    return FujiOk(py_to_fuji(value))      # .valor não converte: None vira null aqui
+    return FujiOk(py_to_fuji(value))      # .value does not convert: None becomes null here
 
 
 def _err(msg):
     return FujiErr(str(msg))
 
 
-def _falha(operacao, caminho, e):
-    """Traduz o erro do sistema de arquivos pra português, com o caminho."""
+def _failure(operation, path, e):
+    """Turns the file system error into a clear sentence, with the path."""
     if isinstance(e, FileNotFoundError):
-        motivo = _t("arquivo não encontrado: {0}", caminho)
+        reason = "file not found: {0}".format(path)
     elif isinstance(e, IsADirectoryError):
-        motivo = _t("{0} é uma pasta, não um arquivo", caminho)
+        reason = "{0} is a folder, not a file".format(path)
     elif isinstance(e, PermissionError):
-        motivo = _t("sem permissão pra acessar {0}", caminho)
+        reason = "no permission to access {0}".format(path)
     elif isinstance(e, UnicodeDecodeError):
-        motivo = _t("{0} não é um arquivo de texto UTF-8", caminho)
+        reason = "{0} is not a UTF-8 text file".format(path)
     elif isinstance(e, NotADirectoryError):
-        motivo = _t("uma parte do caminho {0} não é pasta", caminho)
+        reason = "a part of the path {0} is not a folder".format(path)
     elif isinstance(e, OSError):
-        motivo = _t("o sistema não deixou usar {0} ({1})", caminho, e.strerror or _t("erro do sistema"))
+        reason = "the system did not allow using {0} ({1})".format(path, e.strerror or "system error")
     else:
-        motivo = _t("não deu pra ler/escrever {0}", caminho)
-    return _err(f"{operacao}: {motivo}")
+        reason = "could not read/write {0}".format(path)
+    return _err(f"{operation}: {reason}")
 
 
 def read_text(path: str) -> object:
-    """Le um arquivo texto e retorna Ok(conteudo) ou Err(erro)."""
+    """Reads a text file and returns Ok(content) or Err(error)."""
     try:
         with open(path, "r", encoding="utf-8") as f:
             return _ok(f.read())
     except Exception as e:
-        return _falha("read_text", path, e)
+        return _failure("read_text", path, e)
 
 
 def write_text(path: str, content: str) -> object:
-    """Escreve conteudo em um arquivo texto. Retorna Ok(null) ou Err(erro)."""
+    """Writes content to a text file. Returns Ok(null) or Err(error)."""
     try:
         with open(path, "w", encoding="utf-8") as f:
             f.write(content)
         return _ok(None)
     except Exception as e:
-        return _falha("write_text", path, e)
+        return _failure("write_text", path, e)
 
 
 def read_lines(path: str) -> object:
-    """Le linhas de um arquivo texto. Retorna Ok(lista) ou Err(erro)."""
+    """Reads the lines of a text file. Returns Ok(list) or Err(error)."""
     try:
         with open(path, "r", encoding="utf-8") as f:
             return _ok([line.rstrip("\n\r") for line in f])
     except Exception as e:
-        return _falha("read_lines", path, e)
+        return _failure("read_lines", path, e)
 
 
 def read_csv(path: str, **kwargs) -> object:
-    """Le um CSV e retorna Ok(lista de dicts) ou Err(erro).
-    
-    Suporta kwargs do Python csv.DictReader (delimiter, quotechar, etc).
+    """Reads a CSV and returns Ok(list of dicts) or Err(error).
+    Accepts the options of Python's csv.DictReader (delimiter, quotechar, etc).
     """
     try:
         rows = []
@@ -76,17 +74,16 @@ def read_csv(path: str, **kwargs) -> object:
                 rows.append(dict(row))
         return _ok(rows)
     except Exception as e:
-        return _falha("read_csv", path, e)
+        return _failure("read_csv", path, e)
 
 
 def write_csv(path: str, rows: list, fieldnames: list | None = None) -> object:
-    """Escreve uma lista de dicts em CSV. Retorna Ok(null) ou Err(erro).
-    
-    Se fieldnames for None, usa as chaves do primeiro dict.
+    """Writes a list of dicts as CSV. Returns Ok(null) or Err(error).
+    If fieldnames is None, uses the keys of the first dict.
     """
     try:
         if not rows:
-            return _err(_t("write_csv: lista vazia"))
+            return _err("write_csv: empty list")
         if fieldnames is None:
             fieldnames = list(rows[0].keys())
         with open(path, "w", newline="", encoding="utf-8") as f:
@@ -95,48 +92,46 @@ def write_csv(path: str, rows: list, fieldnames: list | None = None) -> object:
             writer.writerows(rows)
         return _ok(None)
     except Exception as e:
-        return _falha("write_csv", path, e)
+        return _failure("write_csv", path, e)
 
 
 def read_csv_pandas(path: str, **kwargs) -> object:
-    """Le CSV com pandas e retorna Ok(DataFrame) ou Err(erro).
-    
-    Requer pandas instalado. Suporta kwargs do pd.read_csv.
+    """Reads a CSV with pandas and returns Ok(DataFrame) or Err(error).
+    Needs pandas installed. Accepts the options of pd.read_csv.
     """
     try:
         import pandas as pd
         df = pd.read_csv(path, **kwargs)
         return _ok(df)
     except ImportError:
-        return _err(_t("read_csv_pandas: pandas nao instalado (pip install pandas)"))
+        return _err("read_csv_pandas: pandas is not installed (pip install pandas)")
     except Exception as e:
-        return _falha("read_csv_pandas", path, e)
+        return _failure("read_csv_pandas", path, e)
 
 
 def write_csv_pandas(path: str, df, **kwargs) -> object:
-    """Escreve DataFrame pandas em CSV. Retorna Ok(null) ou Err(erro).
-    
-    Suporta kwargs do df.to_csv (index, sep, etc).
+    """Writes a pandas DataFrame as CSV. Returns Ok(null) or Err(error).
+    Accepts the options of df.to_csv (index, sep, etc).
     """
     try:
         df.to_csv(path, **kwargs)
         return _ok(None)
     except Exception as e:
-        return _falha("write_csv_pandas", path, e)
+        return _failure("write_csv_pandas", path, e)
 
 
 def file_exists(path: str) -> object:
-    """Verifica se um arquivo existe. Retorna Ok(true/false)."""
+    """Checks whether a file exists. Returns Ok(true/false)."""
     return _ok(os.path.isfile(path))
 
 
 def remove(path: str) -> object:
-    """Remove um arquivo. Retorna Ok(null) ou Err(erro)."""
+    """Removes a file. Returns Ok(null) or Err(error)."""
     try:
         os.remove(path)
         return _ok(None)
     except Exception as e:
-        return _falha("remove", path, e)
+        return _failure("remove", path, e)
 
 
 MODULE = {

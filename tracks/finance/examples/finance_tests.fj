@@ -1,0 +1,54 @@
+// finance_tests.fj — tests of the Finance track
+// Run: fuji --test tracks/finance/examples
+
+import fuji.finance as fin
+
+test "0.10 + 0.20 is exactly 0.30" {
+    expect(fin.money(0.1, "USD") + fin.money(0.2, "USD")).to_be(fin.money("0.30", "USD"))
+}
+
+test "splitting in 3 doesn't lose a cent" {
+    let bill = fin.money("100.00", "USD")
+    let parts = bill.split(3)
+    expect(fin.total(parts)).to_be(bill)
+    expect(parts[0]).to_be(fin.money("33.34", "USD"))
+}
+
+test "one thousand is written 1,000.00" {
+    expect(str(fin.reais(1000))).to_be("R$ 1,000.00")
+}
+
+test "1% per month is more than 12% per year" {
+    expect(fin.rate(1, "month").to("year") > fin.rate(12, "year")).to_be(true)
+}
+
+test "a fixed-installment loan ends with a zero balance" {
+    let loan = fin.money(1000, "USD")
+    let table = fin.price(loan, fin.rate(2, "month"), 12)
+    expect(table[-1]["balance"]).to_be(fin.money(0, "USD"))
+    expect(fin.total(table.map(|l| l["principal"]))).to_be(loan)
+}
+
+test "CNPJ with letters, the official example" {
+    expect(fin.cnpj("12ABC34501DE35").value).to_be("12.ABC.345/01DE-35")
+}
+
+test "a Pix code with a changed amount is refused" {
+    let pix = fin.pix_code("ana@example.com", "Ana", "Londrina", fin.reais(10)).value
+    expect(fin.read_pix(pix).value["value"]).to_be(fin.reais(10))
+    expect(type(fin.read_pix(pix.replace("10.00", "90.00")))).to_be("Err")
+}
+
+test "after Carnival Friday, the next business day is Wednesday" {
+    expect(fin.add_business_days("2027-02-05", 1)).to_be("2027-02-10")
+}
+
+test "the same entry sent twice counts once" {
+    let ledger = fin.ledger()
+    ledger.account("bank", "asset", false, "USD")
+    ledger.account("ana", "liability", false, "USD")
+    let v = fin.money(50, "USD")
+    ledger.post("dep-1", "Deposit", {"bank": v}, {"ana": v})
+    ledger.post("dep-1", "Deposit", {"bank": v}, {"ana": v})
+    expect(ledger.balance("ana")).to_be(v)
+}

@@ -1,0 +1,72 @@
+// arduino-serial.fj — Robotics track: talking to an Arduino over USB
+// Automatic light: Fuji reads the Arduino's light sensor and, if it is dark,
+// tells the board to turn its LED on.
+//
+// The Arduino needs the sketch ../arduino/fuji_serial/fuji_serial.ino
+// (upload it with the Arduino IDE and CLOSE the Serial Monitor before running this).
+// Sensor (optional): LDR from 5 V to A0 and a 10 kohm resistor from A0 to GND.
+//
+// On a PC with no Arduino: keep SIMULATED = true (a pretend Arduino answers the same way).
+// With the Arduino on USB: SIMULATED = false and PORT with the right name.
+
+import fuji.serial as serial
+
+let SIMULATED = true
+let PORT = "COM3"              // Linux/Raspberry Pi: "/dev/ttyACM0". To list them: print(serial.ports())
+let DARK = 300                 // below this (from 0 to 1023) the LED goes on
+
+fn connect() {
+    if SIMULATED {
+        return serial.simulated()
+    }
+    return serial.open(PORT, 9600)      // waits 2 s: the Arduino restarts when the port opens
+}
+
+// "SENSOR 512" -> Ok(512)
+fn read_sensor(ard) {
+    let r = ard.ask("READ", 1 s)
+    if type(r) == "Err" {
+        return r
+    }
+    let parts = r.value.split(" ")
+    if len(parts) != 2 or parts[0] != "SENSOR" {
+        return Err("strange answer: " + r.value)
+    }
+    return Ok(int(parts[1]))
+}
+
+fn led(ard, is_on) {
+    let request = "LED 0"
+    if is_on {
+        request = "LED 1"
+    }
+    match ard.ask(request, 1 s) {
+        Ok(answer) -> {
+            if answer != "OK" {
+                print("the Arduino answered", answer)
+            }
+        }
+        Err(reason) -> print("the Arduino did not answer:", reason)
+    }
+}
+
+with connect() as ard {
+    match ard.read_line(3 s) {
+        Ok(hello) -> print("Arduino:", hello)
+        Err(reason) -> print("the Arduino did not send READY:", reason)
+    }
+    for round in range(3) {
+        if SIMULATED and round == 2 {
+            ard.arduino.sensor = 120     // simulated: "turn off the light in the room"
+        }
+        match read_sensor(ard) {
+            Ok(light) -> {
+                let dark = light < DARK
+                led(ard, dark)
+                print("light", light, "-> LED", dark)
+            }
+            Err(reason) -> print("no reading:", reason)
+        }
+    }
+    led(ard, false)
+}

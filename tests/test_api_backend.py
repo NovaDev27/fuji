@@ -24,7 +24,7 @@ def request(method, path, body=None):
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read())
     except urllib.error.URLError:
-        return 0, {"erro": "connection refused"}
+        return 0, {"error": "connection refused"}
 
 def main():
     proc = subprocess.Popen(
@@ -59,48 +59,48 @@ def main():
         else:
             failed += 1
 
-    print("=== Testes da API com validacao ===")
+    print("=== API tests with validation ===")
     print()
 
     # 1. GET /tasks (200, list)
     check("GET /tasks", request("GET", "/tasks"), 200)
 
-    # 2. POST com title valido (201)
-    check("POST title valido", request("POST", "/tasks", {"title": "Estudar Fuji"}), 201, "title")
+    # 2. POST with a valid title (201)
+    check("POST valid title", request("POST", "/tasks", {"title": "Study Fuji"}), 201, "title")
 
-    # 3. POST sem title (400)
-    check("POST sem title", request("POST", "/tasks", {}), 400, "erro")
+    # 3. POST without a title (400)
+    check("POST without title", request("POST", "/tasks", {}), 400, "error")
 
-    # 4. POST com title vazio (400)
-    check("POST title vazio", request("POST", "/tasks", {"title": ""}), 400, "erro")
+    # 4. POST with an empty title (400)
+    check("POST empty title", request("POST", "/tasks", {"title": ""}), 400, "error")
 
-    # 5. POST com email invalido (400)
-    check("POST email invalido", request("POST", "/tasks", {"title": "x", "email": "invalido"}), 400, "erro")
+    # 5. POST with an invalid email (400)
+    check("POST invalid email", request("POST", "/tasks", {"title": "x", "email": "invalid"}), 400, "error")
 
-    # 6. POST com email valido (201)
-    check("POST email valido", request("POST", "/tasks", {"title": "Comprar pao", "email": "user@teste.com"}), 201, "email")
+    # 6. POST with a valid email (201)
+    check("POST valid email", request("POST", "/tasks", {"title": "Buy bread", "email": "user@example.com"}), 201, "email")
 
-    # 7. POST com title numerico (400 — nao e string)
-    check("POST title numero", request("POST", "/tasks", {"title": 123}), 400, "erro")
+    # 7. POST with a numeric title (400 — not a string)
+    check("POST number title", request("POST", "/tasks", {"title": 123}), 400, "error")
 
-    # 8. GET /tasks apos insercoes (200, 4 itens)
+    # 8. GET /tasks after the inserts (200, 4 items)
     status, body = request("GET", "/tasks")
-    check("GET final 4 itens", (status, body), 200)
+    check("GET final 4 items", (status, body), 200)
     if status == 200 and len(body) != 4:
-        print(f"  FAIL [GET final] esperava 4 itens, tem {len(body)}")
+        print(f"  FAIL [GET final] expected 4 items, got {len(body)}")
         failed += 1
     else:
-        print(f"  OK   [GET final] 4 itens confirmados")
+        print(f"  OK   [GET final] 4 items confirmed")
         passed += 1
 
     # 9. GET /tasks/999 (404)
-    check("GET id 999", request("GET", "/tasks/999"), 404, "erro")
+    check("GET id 999", request("GET", "/tasks/999"), 404, "error")
 
-    # 10. POST email valido — verifica email no retorno
+    # 10. POST valid email — checks the email in the answer
     status, body = request("POST", "/tasks", {"title": "Email task", "email": "a@b.com"})
     check("POST email no response", (status, body), 201, "email")
     if status == 201 and body.get("email") != "a@b.com":
-        print(f"  FAIL [POST email] esperava 'a@b.com', got {body.get('email')}")
+        print(f"  FAIL [POST email] expected 'a@b.com', got {body.get('email')}")
         failed += 1
 
     proc.terminate()
@@ -114,7 +114,7 @@ def main():
         proc.send_signal(signal.SIGTERM)
 
     print()
-    print(f"Resultado: {passed} passaram, {failed} falharam")
+    print(f"Result: {passed} passed, {failed} failed")
     return 0 if failed == 0 else 1
 
 if __name__ == "__main__":

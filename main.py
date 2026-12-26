@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-main.py — Entry point da linguagem Fuji (compatibilidade)
-Uso: python main.py <arquivo.fj>
-     python main.py --tokens <arquivo.fj>
-     python main.py --ast   <arquivo.fj>
-     python main.py --repl
+main.py — runs Fuji straight from the source folder
+Usage: python main.py <file.fj>
+       python main.py --tokens <file.fj>
+       python main.py --ast    <file.fj>
+       python main.py --repl
 """
 
 import sys

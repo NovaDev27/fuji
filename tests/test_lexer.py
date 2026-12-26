@@ -1,4 +1,4 @@
-"""tests/test_lexer.py — Testes completos do Lexer Fuji"""
+"""tests/test_lexer.py — Full tests of the Fuji lexer"""
 import pytest, sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fuji.lexer import Lexer, LexerError
@@ -10,35 +10,35 @@ def lex(src):
 
 
 # ── Keywords ──────────────────────────────────────────────────────────────────
-def test_keywords_basicos():
+def test_keywords_basic():
     toks = lex("fn let if else for while return")
     typs = [t.type for t in toks]
     assert all(t == TokenType.KEYWORD for t in typs)
 
 def test_keywords_fuji():
-    toks = lex("match async await type import pub modulo test esperar")
+    toks = lex("match async await type import pub test")
     assert all(t.type == TokenType.KEYWORD for t in toks)
 
-# ── Identificadores ───────────────────────────────────────────────────────────
+# ── Identifiers ───────────────────────────────────────────────────────────
 def test_identificador_simples():
-    toks = lex("nome x _variavel minhaFuncao")
+    toks = lex("name x _variable myFunction")
     assert all(t.type == TokenType.IDENT for t in toks if t.type != TokenType.NEWLINE)
 
-def test_identificador_com_numeros():
+def test_identifier_with_numbers():
     toks = lex("var1 x2 _abc3")
     assert all(t.type == TokenType.IDENT for t in toks if t.type != TokenType.NEWLINE)
 
-# ── Literais inteiros ─────────────────────────────────────────────────────────
-def test_inteiros():
+# ── Whole number literals ─────────────────────────────────────────────────────────
+def test_ints():
     assert lex("0")[0].value   == "0"
     assert lex("42")[0].value  == "42"
     assert lex("999")[0].value == "999"
 
-def test_inteiro_hex():
+def test_int_hex():
     toks = lex("0xFF 0x1A")
     assert all(t.type == TokenType.INT for t in toks if t.type != TokenType.NEWLINE)
 
-def test_inteiro_separador():
+def test_int_separator():
     toks = lex("1_000_000")
     assert toks[0].type  == TokenType.INT
     assert toks[0].value == "1000000"
@@ -48,21 +48,21 @@ def test_floats():
     assert lex("3.14")[0].type == TokenType.FLOAT
     assert lex("0.5")[0].type  == TokenType.FLOAT
 
-def test_float_notacao_cientifica():
+def test_float_scientific_notation():
     toks = lex("1e10 2.5e-3")
     assert all(t.type == TokenType.FLOAT for t in toks if t.type != TokenType.NEWLINE)
 
 # ── Strings ───────────────────────────────────────────────────────────────────
 def test_string_simples():
-    t = lex('"Olá, Fuji"')[0]
+    t = lex('"Hello, Fuji"')[0]
     assert t.type  == TokenType.STRING
-    assert t.value == "Olá, Fuji"
+    assert t.value == "Hello, Fuji"
 
 def test_string_escape():
-    t = lex('"linha\\nnova"')[0]
+    t = lex('"line\\nnew"')[0]
     assert "\n" in t.value
 
-def test_string_vazia():
+def test_string_empty():
     t = lex('""')[0]
     assert t.type  == TokenType.STRING
     assert t.value == ""
@@ -107,8 +107,8 @@ def test_dotdot():
     t = lex("..")[0]
     assert t.type  == TokenType.DOTDOT
 
-# ── Operadores comuns ─────────────────────────────────────────────────────────
-def test_operadores_aritmeticos():
+# ── Common operators ─────────────────────────────────────────────────────────
+def test_arithmetic_operators():
     toks = lex("+ - * / %")
     typs = [t.type for t in toks if t.type != TokenType.NEWLINE]
     assert TokenType.PLUS    in typs
@@ -117,7 +117,7 @@ def test_operadores_aritmeticos():
     assert TokenType.SLASH   in typs
     assert TokenType.PERCENT in typs
 
-def test_operadores_comparacao():
+def test_comparison_operators():
     toks = lex("== != < > <= >=")
     typs = [t.type for t in toks if t.type != TokenType.NEWLINE]
     assert TokenType.EQ  in typs
@@ -127,8 +127,8 @@ def test_operadores_comparacao():
     assert TokenType.LTE in typs
     assert TokenType.GTE in typs
 
-# ── Pontuação ─────────────────────────────────────────────────────────────────
-def test_pontuacao():
+# ── Punctuation ───────────────────────────────────────────────────────────────
+def test_punctuation():
     toks = lex("{ } ( ) [ ] , ;")
     typs = [t.type for t in toks if t.type != TokenType.NEWLINE]
     for expected in [TokenType.LBRACE, TokenType.RBRACE,
@@ -137,65 +137,65 @@ def test_pontuacao():
                      TokenType.COMMA, TokenType.SEMICOLON]:
         assert expected in typs
 
-# ── Comentários ───────────────────────────────────────────────────────────────
-def test_comentario_linha():
-    toks = lex("// isso é um comentário\nlet x = 1")
+# ── Comments ──────────────────────────────────────────────────────────────────
+def test_line_comment():
+    toks = lex("// this is a comment\nlet x = 1")
     typs = [t.type for t in toks if t.type not in (TokenType.NEWLINE, TokenType.EOF)]
     assert TokenType.KEYWORD in typs   # let
     assert TokenType.IDENT   in typs   # x
 
-def test_comentario_bloco():
-    toks = lex("/* bloco */ let x = 42")
+def test_block_comment():
+    toks = lex("/* block */ let x = 42")
     typs = [t.type for t in toks if t.type not in (TokenType.NEWLINE, TokenType.EOF)]
     assert TokenType.INT in typs
 
-# ── Posição (linha e coluna) ──────────────────────────────────────────────────
-def test_posicao_linha():
+# ── Position (line and column) ────────────────────────────────────────────────
+def test_line_position():
     toks = lex("fn\nlet\nif")
-    linhas = [t.line for t in toks if t.type == TokenType.KEYWORD]
-    assert linhas == [1, 2, 3]
+    lines = [t.line for t in toks if t.type == TokenType.KEYWORD]
+    assert lines == [1, 2, 3]
 
-def test_posicao_coluna():
-    toks = lex("fn nome(")
+def test_position_column():
+    toks = lex("fn name(")
     assert toks[0].col == 1   # fn
-    assert toks[1].col == 4   # nome
+    assert toks[1].col == 4   # name
     assert toks[2].col == 8   # (
 
-# ── Erros pedagógicos ─────────────────────────────────────────────────────────
-def test_string_nao_fechada():
+# ── Errors that teach ─────────────────────────────────────────────────────────
+def test_unclosed_string():
     with pytest.raises(LexerError) as exc:
-        lex('"string sem fechar')
-    assert "String não fechada" in str(exc.value)
+        lex('"text without an end')
+    assert "Text not closed" in str(exc.value)
 
-def test_comentario_bloco_nao_fechado():
+def test_unclosed_block_comment():
     with pytest.raises(LexerError) as exc:
-        lex("/* comentário sem fechar")
-    assert "não fechado" in str(exc.value).lower()
+        lex("/* comment without an end")
+    assert "not closed" in str(exc.value).lower()
 
-def test_caractere_invalido():
+def test_invalid_character():
     with pytest.raises(LexerError) as exc:
         lex("let x = ~")
-    assert "não reconhecido" in str(exc.value)
+    assert "does not know the character" in str(exc.value)
 
-def test_exclamacao_sozinha():
+def test_lone_exclamation_mark():
     with pytest.raises(LexerError) as exc:
         lex("!")
     assert "!=" in str(exc.value)
 
-# ── Código completo ───────────────────────────────────────────────────────────
-def test_funcao_completa():
-    src = '''fn somar(a: int, b: int) -> int {
+# ── Whole code ────────────────────────────────────────────────────────────────
+def test_whole_function():
+    src = '''fn add(a: int, b: int) -> int {
     return a + b
 }'''
     toks = lex(src)
     vals = [t.value for t in toks if t.type not in (TokenType.NEWLINE,)]
     assert "fn" in vals
-    assert "somar" in vals
+    assert "add" in vals
     assert "->" in vals
     assert "return" in vals
 
 def test_null_safety():
-    src = 'let nome = usuario?.nome ?? "Anônimo"'
+    src = 'let name = user?.name ?? "Anonymous"'
     toks = lex(src)
     typs = [t.type for t in toks]
     assert TokenType.SAFE_DOT  in typs

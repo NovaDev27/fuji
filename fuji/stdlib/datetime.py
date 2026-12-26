@@ -1,6 +1,6 @@
 """
-fuji/stdlib/datetime.py — Operacoes de data e hora com Result<T,E>
-Retorna Ok(valor) ou Err(mensagem).
+fuji/stdlib/datetime.py: date and time with Result
+Returns Ok(value) or Err(message).
 """
 from datetime import datetime as _datetime, date as _date
 from fuji.interpreter import FujiOk, FujiErr

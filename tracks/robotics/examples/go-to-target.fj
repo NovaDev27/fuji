@@ -1,0 +1,49 @@
+// go-to-target.fj — Robotics track, mission 1
+// The robot has to cross the arena to the green target, going around two
+// boxes. A PID points the robot at the target; the side sensors push it away
+// from the closest obstacle.
+//
+// Run: fuji tracks/robotics/examples/go-to-target.fj
+// Then open go-to-target.html in the browser to watch the path.
+
+import fuji.robot as robot
+import fuji.control
+
+let arena = robot.arena(4 m, 3 m)
+arena.box(1.4 m, 0.9 m, 50 cm, 1.2 m)
+arena.box(2.6 m, 1.9 m, 60 cm, 40 cm)
+arena.target(3.5 m, 2.5 m)
+
+let r  = robot.robot(arena, 0.4 m, 0.5 m, 0 deg)
+let dt = 100 ms
+
+// The PID takes the angle to the target and returns how much to turn.
+let steering = fuji.control.pid(0.25, 0.0, 0.02)
+steering.limits(-0.25, 0.25)
+
+let cruise_speed = 0.3 m/s
+let close = 45 cm
+
+while r.time < 60 s and not r.arrived and not r.crashed {
+    let turn = steering.step(r.angle_to_target(), 0 deg, dt) * 1 m/s
+
+    // Going around: compare the free space on the left and on the right.
+    let left  = r.distance(35 deg)
+    let right = r.distance(-35 deg)
+    let front = r.distance()
+    let speed = cruise_speed
+    if front < close or left < close or right < close {
+        speed = 0.12 m/s
+        if left > right {
+            turn = 0.2 m/s
+        } else {
+            turn = -0.2 m/s
+        }
+    }
+
+    r.wheels(speed - turn, speed + turn)
+    r.step(dt)
+}
+
+print(robot.check(r))
+print("animation: " + r.animate("go-to-target.html"))

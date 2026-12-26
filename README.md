@@ -2,7 +2,7 @@
 
 > A friendly language for your first programs. It understands units, explains every error, and takes you from `print` to robots.
 
-[Leia em português](README.pt-BR.md)
+[Website](https://novadev27.github.io/fuji/) · [Getting started](docs/getting-started.md) · [Fuji on one page](docs/reference.md)
 
 ```fuji
 let name = "Ana"
@@ -60,6 +60,17 @@ Nine short programs, in order. Copy them with `fuji examples`:
 | [`08-signed-messages.fj`](examples/08-signed-messages.fj) | signing a message with a key |
 | [`09-web-service.fj`](examples/09-web-service.fj) | a small web service |
 
+## Tracks
+
+Longer lessons, each with programs that run and tests:
+
+| Track | What you build |
+|---|---|
+| [Robotics](tracks/robotics/README.md) | a robot that reaches a target and follows a wall; Raspberry Pi and Arduino |
+| [Engineering](tracks/engineering/README.md) | cruise control and a water heater, with units and PID |
+| [Crypto](tracks/crypto/README.md) | signed commands, signed firmware and a contribution ledger |
+| [Finance](tracks/finance/README.md) | a digital account, a loan and billing, exact to the cent |
+
 ## What comes with it
 
 | Module | What it does |
@@ -82,14 +93,11 @@ Nine short programs, in order. Copy them with `fuji examples`:
 - Fuji is an interpreter written in Python. It is slower than Python, so it is not
   the choice for heavy computation.
 - `fuji.finance` does the math and the records. It does not talk to any bank.
-- The [website](https://novadev27.github.io/fuji/), the reference and the longer
-  lessons are still in Portuguese.
 
 ## Install
 
 You do not need Python. The command downloads Fuji, checks the file's SHA-256 and
 adds the `fuji` command to your terminal. It does not ask for administrator rights.
-The installer's own messages are in Portuguese.
 
 **Windows** (PowerShell):
 
@@ -103,8 +111,7 @@ irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/NovaDev27/fuji/master/install.sh | sh
 ```
 
-Check it with `fuji --version`. English is the default since version 2.0.0;
-older versions speak Portuguese. All versions are on the
+Check it with `fuji --version`. All versions are on the
 [releases page](https://github.com/NovaDev27/fuji/releases).
 
 **From the source code** (Python 3.12 or newer):
@@ -123,13 +130,8 @@ sh install-dev.sh               # Windows: .\install-dev.ps1
 | `fuji` | opens the interactive mode |
 | `fuji --test [folder]` | runs the tests in the folder |
 | `fuji --check-types program.fj` | checks the types before running |
-| `fuji examples [folder]` | copies the example programs |
-| `fuji --lang pt program.fj` | shows the messages in Portuguese |
+| `fuji examples [folder]` | copies the example programs and the tracks |
 | `fuji --version` | shows the version |
-
-Names work in both languages at the same time: `fuji.finance` and `fuji.financeiro`
-are the same module. The language setting changes the messages, the number format
-and the keys of the dictionaries that the library returns.
 
 ## A bit more of the language
 
@@ -162,4 +164,4 @@ test "add works" {
 ## License
 
 [Apache License 2.0](LICENSE). What changed in each version is in the
-[CHANGELOG](CHANGELOG.md) (in Portuguese).
+[CHANGELOG](CHANGELOG.md).

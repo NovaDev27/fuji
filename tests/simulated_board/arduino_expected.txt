@@ -1,0 +1,6 @@
+Ok("READY")
+Ok("OK")
+Ok("OK")
+Ok("SENSOR 122")
+Ok("ERROR unknown command")
+Ok("OK")

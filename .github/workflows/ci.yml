@@ -6,10 +6,6 @@ on:
   pull_request:
     branches: [ "**" ]
 
-# O site, as trilhas e estes testes estão em português. O padrão da Fuji é inglês.
-env:
-  FUJI_LANG: pt
-
 jobs:
   test:
     strategy:
@@ -20,9 +16,9 @@ jobs:
     runs-on: ${{ matrix.os }}
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5
         with:
           python-version: "3.12"
 
@@ -32,35 +28,33 @@ jobs:
       - name: Run unit tests
         run: python -m pytest tests/ -v
 
-      - name: Run example programs
+      - name: Run the test programs
         run: python main.py --test tests/examples
 
-      - name: Run Trilha Engenharia tests
-        run: python main.py --test trilhas/engenharia/exemplos
+      - name: Run the Engineering track
+        run: python main.py --test tracks/engineering/examples
 
-      - name: Run Trilha Robotica tests
-        run: python main.py --test trilhas/robotica/exemplos
+      - name: Run the Robotics track
+        run: python main.py --test tracks/robotics/examples
 
-      - name: Run Trilha Criptografia tests
-        run: python main.py --test trilhas/criptografia/exemplos
+      - name: Run the Crypto track
+        run: python main.py --test tracks/crypto/examples
 
-      - name: Run Trilha Financeiro tests
-        run: python main.py --test trilhas/financeiro/exemplos
+      - name: Run the Finance track
+        run: python main.py --test tracks/finance/examples
 
-      - name: Run the English examples
-        env:
-          FUJI_LANG: en
+      - name: Run the beginner examples
         run: python main.py --test examples
 
-      # Instalação com Python (para quem mexe no código): cria o .venv,
-      # instala o comando fuji e confere com `fuji --version`.
-      - name: Instalador com Python (Linux e macOS)
+      # Install with Python (for people who change the code): creates the .venv,
+      # installs the fuji command and checks it with `fuji --version`.
+      - name: Installer with Python (Linux and macOS)
         if: runner.os != 'Windows'
         run: |
           sh install-dev.sh
           .venv/bin/fuji tests/examples/hello.fj
 
-      - name: Instalador com Python (Windows PowerShell)
+      - name: Installer with Python (Windows PowerShell)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
@@ -69,48 +63,49 @@ jobs:
           .\.venv\Scripts\fuji.exe tests/examples/hello.fj
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      # Instalação sem Python, do jeito que quem usa roda: baixa a release mais
-      # nova, confere o SHA-256, põe no PATH. Roda 2 vezes (a 2ª é "atualizar"
-      # e não pode repetir a linha do PATH), testa num terminal novo e desinstala.
-      - name: Instalador sem Python (Linux e macOS)
+      # Install without Python, the way a user does it: downloads the newest
+      # release, checks the SHA-256 and adds it to the PATH. Runs twice (the second
+      # one is "update" and can't repeat the PATH line), tests in a new terminal
+      # and uninstalls.
+      - name: Installer without Python (Linux and macOS)
         if: runner.os != 'Windows'
         run: |
-          if [ "$(uname -s)" = Darwin ]; then CONCHA=/bin/zsh; RC=~/.zshrc; else CONCHA=/bin/bash; RC=~/.bashrc; fi
-          # PATH sem ~/.local/bin, para o instalador ter que mexer no arquivo do shell
-          env PATH=/usr/bin:/bin SHELL=$CONCHA sh install.sh
-          env PATH=/usr/bin:/bin SHELL=$CONCHA sh install.sh
-          test "$(grep -c 'adicionado pelo instalador da Fuji' "$RC")" = 1
+          if [ "$(uname -s)" = Darwin ]; then USER_SHELL=/bin/zsh; RC=~/.zshrc; else USER_SHELL=/bin/bash; RC=~/.bashrc; fi
+          # a PATH without ~/.local/bin, so the installer has to change the shell file
+          env PATH=/usr/bin:/bin SHELL=$USER_SHELL sh install.sh
+          env PATH=/usr/bin:/bin SHELL=$USER_SHELL sh install.sh
+          test "$(grep -c 'added by the Fuji installer' "$RC")" = 1
           ~/.local/bin/fuji tests/examples/hello.fj
-          env PATH=/usr/bin:/bin $CONCHA -ic 'cd tests/examples && fuji hello.fj'
-          FUJI_DESINSTALAR=1 sh install.sh
+          env PATH=/usr/bin:/bin $USER_SHELL -ic 'cd tests/examples && fuji hello.fj'
+          FUJI_UNINSTALL=1 sh install.sh
           test ! -e ~/.local/bin/fuji
           test ! -e ~/.local/share/fuji
 
-      - name: Instalador sem Python (Windows)
+      - name: Installer without Python (Windows)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          $pasta = Join-Path $env:LOCALAPPDATA "Programs\Fuji\fuji"
-          function Contar { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -eq $pasta }).Count }
+          $folder = Join-Path $env:LOCALAPPDATA "Programs\Fuji\fuji"
+          function Count-InPath { @([Environment]::GetEnvironmentVariable("Path", "User") -split ";" | Where-Object { $_ -eq $folder }).Count }
           .\install.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
           .\install.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if ((Contar) -ne 1) { Write-Host "A pasta aparece $(Contar) vezes no PATH do usuario"; exit 1 }
-          # Terminal novo: PATH lido do registro, como o Windows faz.
+          if ((Count-InPath) -ne 1) { Write-Host "The folder is $(Count-InPath) times in the user PATH"; exit 1 }
+          # New terminal: PATH read from the registry, like Windows does.
           powershell -NoProfile -c "`$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'); fuji tests/examples/hello.fj; exit `$LASTEXITCODE"
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          $env:FUJI_DESINSTALAR = "1"
+          $env:FUJI_UNINSTALL = "1"
           .\install.ps1
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          if ((Contar) -ne 0) { Write-Host "A pasta ficou no PATH depois de desinstalar"; exit 1 }
-          if (Test-Path $pasta) { Write-Host "A pasta ficou depois de desinstalar"; exit 1 }
+          if ((Count-InPath) -ne 0) { Write-Host "The folder stayed in the PATH after uninstalling"; exit 1 }
+          if (Test-Path $folder) { Write-Host "The folder stayed after uninstalling"; exit 1 }
 
-      # A API do GitHub recusa (403) quem passou de 60 consultas por hora no
-      # mesmo IP. Aqui ela fica bloqueada no hosts e a instalação tem que sair
-      # sem ela: pelo /releases/latest do site (desde a 1.0.0, que é estável)
-      # ou, se um dia não houver versão estável, pelo feed releases.atom.
-      - name: Instalador sem a API do GitHub (Linux e macOS)
+      # The GitHub API refuses (403) after 60 requests per hour from the same IP.
+      # Here it is blocked in the hosts file and the install has to work without
+      # it: through /releases/latest on the site or, if one day there is no stable
+      # version, through the releases.atom feed.
+      - name: Installer without the GitHub API (Linux and macOS)
         if: runner.os != 'Windows'
         run: |
           set -o pipefail
@@ -118,14 +113,14 @@ jobs:
           trap 'sudo cp /tmp/hosts.orig /etc/hosts' EXIT
           echo "127.0.0.1 api.github.com" | sudo tee -a /etc/hosts > /dev/null
           if [ "$(uname -s)" = Darwin ]; then sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder || true; fi
-          if curl -fsS --max-time 10 https://api.github.com/ > /dev/null 2>&1; then echo "a API nao ficou bloqueada"; exit 1; fi
-          sh install.sh 2>&1 | tee /tmp/saida.txt
-          grep -q "Fuji instalada" /tmp/saida.txt
+          if curl -fsS --max-time 10 https://api.github.com/ > /dev/null 2>&1; then echo "the API was not blocked"; exit 1; fi
+          sh install.sh 2>&1 | tee /tmp/output.txt
+          grep -q "Fuji installed" /tmp/output.txt
           ~/.local/bin/fuji tests/examples/hello.fj
-          FUJI_DESINSTALAR=1 sh install.sh
+          FUJI_UNINSTALL=1 sh install.sh
           test ! -e ~/.local/bin/fuji
 
-      - name: Instalador sem a API do GitHub (Windows)
+      - name: Installer without the GitHub API (Windows)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
@@ -134,15 +129,15 @@ jobs:
           try {
             Add-Content $hosts "`r`n127.0.0.1 api.github.com"
             ipconfig /flushdns | Out-Null
-            $bloqueada = $true
-            try { Invoke-RestMethod -UseBasicParsing -TimeoutSec 10 https://api.github.com/ | Out-Null; $bloqueada = $false } catch { }
-            if (-not $bloqueada) { Write-Host "a API nao ficou bloqueada"; exit 1 }
-            $saida = .\install.ps1 *>&1 | Out-String
-            Write-Host $saida
-            if ($LASTEXITCODE -ne 0 -or $saida -notmatch "Fuji instalada") { exit 1 }
+            $blocked = $true
+            try { Invoke-RestMethod -UseBasicParsing -TimeoutSec 10 https://api.github.com/ | Out-Null; $blocked = $false } catch { }
+            if (-not $blocked) { Write-Host "the API was not blocked"; exit 1 }
+            $output = .\install.ps1 *>&1 | Out-String
+            Write-Host $output
+            if ($LASTEXITCODE -ne 0 -or $output -notmatch "Fuji installed") { exit 1 }
             & "$env:LOCALAPPDATA\Programs\Fuji\fuji\fuji.exe" tests/examples/hello.fj
             if ($LASTEXITCODE -ne 0) { exit 1 }
-            $env:FUJI_DESINSTALAR = "1"
+            $env:FUJI_UNINSTALL = "1"
             .\install.ps1
             if ($LASTEXITCODE -ne 0) { exit 1 }
           } finally {
@@ -150,42 +145,42 @@ jobs:
             ipconfig /flushdns | Out-Null
           }
 
-      # No Ubuntu, quem não tem curl ouve do terminal "sudo snap install curl".
-      # Esse curl roda isolado e não grava na pasta temporária; o instalador
-      # tem que ir pelo wget. O curl falso abaixo derruba o teste se for usado.
-      - name: Instalador com o curl do snap (Ubuntu)
+      # On Ubuntu, without curl, the terminal says "sudo snap install curl". That
+      # curl runs isolated and can't write to the temporary folder; the installer
+      # has to use wget. The fake curl below fails the test if it is used.
+      - name: Installer with the snap curl (Ubuntu)
         if: runner.os == 'Linux'
         run: |
           set -o pipefail
           test ! -e /snap/bin/curl
           trap 'sudo rm -f /snap/bin/curl' EXIT
           sudo mkdir -p /snap/bin
-          printf '#!/bin/sh\necho "CURL DO SNAP USADO" >&2\nexit 1\n' | sudo tee /snap/bin/curl > /dev/null
+          printf '#!/bin/sh\necho "SNAP CURL USED" >&2\nexit 1\n' | sudo tee /snap/bin/curl > /dev/null
           sudo chmod +x /snap/bin/curl
-          env PATH=/snap/bin:/usr/bin:/bin sh install.sh 2>&1 | tee /tmp/saida-snap.txt
-          ! grep -q "CURL DO SNAP USADO" /tmp/saida-snap.txt
+          env PATH=/snap/bin:/usr/bin:/bin sh install.sh 2>&1 | tee /tmp/output-snap.txt
+          ! grep -q "SNAP CURL USED" /tmp/output-snap.txt
           ~/.local/bin/fuji tests/examples/hello.fj
-          FUJI_DESINSTALAR=1 sh install.sh
+          FUJI_UNINSTALL=1 sh install.sh
           test ! -e ~/.local/bin/fuji
 
-      - name: Instalador colado direto (Windows, politica padrao Restricted)
+      - name: Installer pasted directly (Windows, default Restricted policy)
         if: runner.os == 'Windows'
         shell: powershell
         run: |
-          # Como o aluno faz pelo README: "irm ... | iex" colado direto numa janela
-          # com a politica padrao do Windows. O arquivo deste commit entra no lugar
-          # do download do master. Na mesma janela, sem abrir outra, o fuji tem que
-          # funcionar depois de instalar e sumir depois de desinstalar.
-          $roteiro = @'
-          "politica: " + (Get-ExecutionPolicy)
+          # The way the README says: "irm ... | iex" pasted directly in a window with
+          # the default Windows policy. This commit's file takes the place of the
+          # download from master. In the same window, without opening another one,
+          # fuji has to work after installing and be gone after uninstalling.
+          $script = @'
+          "policy: " + (Get-ExecutionPolicy)
           Get-Content -Raw .\install.ps1 | iex
           fuji tests/examples/hello.fj
-          if ($LASTEXITCODE -ne 0) { "FALHOU: fuji nao rodou na mesma janela" }
-          $env:FUJI_DESINSTALAR = "1"
+          if ($LASTEXITCODE -ne 0) { "FAILED: fuji did not run in the same window" }
+          $env:FUJI_UNINSTALL = "1"
           Get-Content -Raw .\install.ps1 | iex
-          if (Get-Command fuji -ErrorAction SilentlyContinue) { "FALHOU: fuji ficou no PATH da janela" }
-          "JANELA VIVA"
+          if (Get-Command fuji -ErrorAction SilentlyContinue) { "FAILED: fuji stayed in the PATH of the window" }
+          "WINDOW ALIVE"
           '@
-          $saida = $roteiro | powershell -NoProfile -ExecutionPolicy Restricted -Command - 2>&1 | Out-String
-          Write-Host $saida
-          if ($saida -match "FALHOU" -or $saida -notmatch "JANELA VIVA" -or $saida -notmatch "Fuji instalada") { exit 1 }
+          $output = $script | powershell -NoProfile -ExecutionPolicy Restricted -Command - 2>&1 | Out-String
+          Write-Host $output
+          if ($output -match "FAILED" -or $output -notmatch "WINDOW ALIVE" -or $output -notmatch "Fuji installed") { exit 1 }

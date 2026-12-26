@@ -1,6 +1,6 @@
 """
-fuji/interpreter.py — Interpretador da linguagem Fuji
-Fase 3: executa a AST diretamente (tree-walk interpreter).
+fuji/interpreter.py: the interpreter of the Fuji language
+Phase 3: runs the AST directly (tree-walk interpreter).
 """
 
 import difflib
@@ -12,9 +12,8 @@ import sys
 import threading
 from collections.abc import Mapping
 from pathlib import Path
-from .idiomas import t as _t
-from .idiomas import nomes as _nomes
-from . import dicas as _dicas
+from . import legacy as _legacy
+from . import tips as _tips
 from .ast import *
 from .bridges.python_bridge import (
     build_py_module_tree,
@@ -23,13 +22,13 @@ from .bridges.python_bridge import (
 )
 
 
-# ── Interface de saída ─────────────────────────────────────────────────────────
+# ── Output ─────────────────────────────────────────────────────────────────────
 
 class FujiOutput:
-    """Abstração de saída para o interpretador Fuji.
+    """Where the interpreter writes.
 
-    Permite injetar um destino de saída diferente (StringIO, arquivo, rede, etc.)
-    sem que o interpretador precise conhecer a implementação concreta.
+    It allows another destination (StringIO, file, network...) without the
+    interpreter having to know which one it is.
     """
 
     __slots__ = ("_file",)
@@ -38,19 +37,19 @@ class FujiOutput:
         self._file = file or sys.stdout
 
     def print(self, *values):
-        """Escreve valores separados por espaço + newline."""
+        """Writes values separated by a space, plus a newline."""
         print(*values, file=self._file)
 
     def write(self, text: str):
-        """Escreve texto cru sem newline extra."""
+        """Writes raw text with no extra newline."""
         self._file.write(text)
 
     def write_line(self, text: str = ""):
-        """Escreve texto + newline."""
+        """Writes text plus a newline."""
         self._file.write(text + "\n")
 
 
-# ── Valores em runtime ────────────────────────────────────────────────────────
+# ── Values at run time ────────────────────────────────────────────────────────
 
 class FujiNull:
     __slots__ = ()
@@ -59,9 +58,7 @@ class FujiNull:
 class FujiOk:
     __slots__ = ("value",)
     def __init__(self, value): self.value = value
-    def __repr__(self): return f"Ok({mostrar_dentro(self.value)})"
-    @property
-    def valor(self): return self.value      # nome em português; .value continua valendo
+    def __repr__(self): return f"Ok({show_inside(self.value)})"
     def __eq__(self, other):
         if not isinstance(other, FujiOk): return False
         return self.value == other.value
@@ -69,9 +66,7 @@ class FujiOk:
 class FujiErr:
     __slots__ = ("value",)
     def __init__(self, value): self.value = value
-    def __repr__(self): return f"Err({mostrar_dentro(self.value)})"
-    @property
-    def valor(self): return self.value      # nome em português; .value continua valendo
+    def __repr__(self): return f"Err({show_inside(self.value)})"
     def __eq__(self, other):
         if not isinstance(other, FujiErr): return False
         return self.value == other.value
@@ -85,19 +80,19 @@ class FujiFunction:
         self.__name__ = decl.name
         self._interp  = interp
     def __repr__(self):
-        nome = self.decl.name
-        return _t("<fn anônima>") if not nome or nome.startswith("<") else f"<fn {nome}>"
+        name = self.decl.name
+        return "<anonymous fn>" if not name or name.startswith("<") else f"<fn {name}>"
     def __call__(self, *args: Any, **kwargs: Any) -> Any:
-        """Permite que Python chame FujiFunction diretamente (ex: Flask)."""
+        """Lets Python call a FujiFunction directly (e.g. Flask)."""
         from .bridges.python_bridge import py_to_fuji, fuji_to_py
         # Converte args Python → Fuji
         fuji_args = [py_to_fuji(a) for a in args]
-        # Mapeia kwargs por nome do parâmetro (ex: Flask URL params <id>)
+        # Maps kwargs by parameter name (e.g. Flask's URL params <id>)
         param_names = [p.name for p in self.decl.params]
         for i, name in enumerate(param_names):
             if i >= len(fuji_args) and name in kwargs:
                 fuji_args.append(py_to_fuji(kwargs[name]))
-        # Se temos um interpreter, usa-o; senão cria um temporário
+        # Uses the interpreter if there is one; otherwise creates a temporary one
         if self._interp is not None:
             result = self._interp._call_fuji_fn(self, fuji_args)
             return fuji_to_py(result)
@@ -109,7 +104,7 @@ class FujiType:
     __slots__ = ("name", "fields")
     def __init__(self, name: str, fields: dict):
         self.name   = name
-        self.fields = fields   # nome do campo -> TypeAnnotation (ou None)
+        self.fields = fields   # field name -> TypeAnnotation (or None)
     def __repr__(self): return f"<type {self.name}>"
 
 class FujiInstance:
@@ -119,7 +114,7 @@ class FujiInstance:
         self.attrs     = attrs
         self.fuji_type = fuji_type
     def __repr__(self):
-        parts = ", ".join(f"{k}: {mostrar_dentro(v)}" for k, v in self.attrs.items())
+        parts = ", ".join(f"{k}: {show_inside(v)}" for k, v in self.attrs.items())
         return f"{self.type_name} {{ {parts} }}"
 
 class FujiModule:
@@ -132,13 +127,13 @@ class FujiModule:
 NULL = FujiNull()
 
 
-# ── Como a Fuji mostra e nomeia valores (sem nada de Python aparecendo) ──────
+# ── How Fuji shows and names values (with nothing of Python showing) ─────────
 
-_VISOES_DE_DICT = (type({}.keys()), type({}.values()), type({}.items()))
+_DICT_VIEWS = (type({}.keys()), type({}.values()), type({}.items()))
 
 
-def nome_do_tipo(v) -> str:
-    """O nome que a Fuji usa pro tipo de um valor (é o que type() devolve)."""
+def kind_name(v) -> str:
+    """The name Fuji gives to the type of a value (what type() returns)."""
     if v is None or isinstance(v, FujiNull): return "null"
     if isinstance(v, bool):        return "bool"
     if isinstance(v, int):         return "int"
@@ -147,79 +142,79 @@ def nome_do_tipo(v) -> str:
     if isinstance(v, list):        return "List"
     if isinstance(v, dict):        return "Dict"
     if isinstance(v, tuple):       return "Tuple"
-    if isinstance(v, _VISOES_DE_DICT): return "List"
-    if isinstance(v, slice):       return _t("Fatia")
+    if isinstance(v, _DICT_VIEWS): return "List"
+    if isinstance(v, slice):       return "Slice"
     if isinstance(v, FujiOk):      return "Ok"
     if isinstance(v, FujiErr):     return "Err"
     if isinstance(v, FujiInstance):return v.type_name
     if isinstance(v, (FujiType, type)): return "type"
     if isinstance(v, FujiModule) or type(v).__name__ == "module": return "module"
     if isinstance(v, FujiFunction) or inspect.isroutine(v): return "fn"
-    nome = type(v).__name__        # objetos dos módulos: Medida, Robo, Arena...
-    return _NOMES_INTERNOS.get(nome) or _t(nome.lstrip("_") or "valor")
+    name = type(v).__name__        # objects of the modules: Measure, Robot, Arena...
+    return _INTERNAL_NAMES.get(name) or name.lstrip("_") or "value"
 
 
-def _piso_sem_ruido(q: float) -> int:
-    """floor que não cai no ruído do float: 0.3 / 0.1 = 2.9999999999999996 → 3."""
-    from .stdlib.unidades import _piso_sem_ruido as piso
-    return piso(q)
+def _floor_without_noise(q: float) -> int:
+    """A floor that does not fall for float noise: 0.3 / 0.1 = 2.9999999999999996 → 3."""
+    from .stdlib.units import _floor_without_noise as floor
+    return floor(q)
 
 
-_OPS_DE_NUMERO = {"+", "-", "*", "/", "%", "div", "<", ">", "<=", ">="}
+_NUMBER_OPS = {"+", "-", "*", "/", "%", "div", "<", ">", "<=", ">="}
 
-# Caminho rápido: int/float dos dois lados (bool fica de fora: type(True) é bool).
-# "/" e "%" não entram: precisam da mensagem de divisão por zero.
-_OPS_RAPIDOS = {
+# Fast path: int/float on both sides (bool stays out: type(True) is bool). "/" and "%" are not
+# here because they need the division by zero message.
+_FAST_OPS = {
     "+": operator.add, "-": operator.sub, "*": operator.mul,
     "<": operator.lt, ">": operator.gt, "<=": operator.le, ">=": operator.ge,
     "==": operator.eq, "!=": operator.ne,
 }
-_TIPOS_FUJI = {"int", "float", "bool", "null", "Dict", "Ok", "Err", "fn", _t("Fatia")}
+_FUJI_TYPES = {"int", "float", "bool", "null", "Dict", "Ok", "Err", "fn", "Slice"}
 
-_NOMES_INTERNOS = {"_Expectation": _t("Expectativa"), "FujiNull": "null"}
+_INTERNAL_NAMES = {"_Expectation": "Expectation", "FujiNull": "null"}
 
 
-def _float_fuji(x: float) -> str:
+def _fuji_float(x: float) -> str:
     r = float.__repr__(x)          # repr() do numpy 2 daria "np.float64(1.5)"
     if r in ("inf", "-inf", "nan"):
-        return {"inf": _t("infinito"), "-inf": _t("-infinito"), "nan": _t("não é número")}[r]
+        return {"inf": "infinity", "-inf": "-infinity", "nan": "not a number"}[r]
     if "e" in r:                   # 1e-05 -> 1e-5, 1e+20 -> 1e20
         mantissa, exp = r.split("e")
         r = f"{mantissa}e{int(exp)}"
     return r
 
 
-_MOSTRANDO = threading.local()       # o que está sendo mostrado agora: g.push(g) não vira laço sem fim
+_SHOWING = threading.local()       # what is being shown right now: g.push(g) does not become an endless loop
 
 
-def mostrar(v) -> str:
-    """Texto que print() mostra."""
+def show(v) -> str:
+    """The text print() shows."""
     if not isinstance(v, (list, dict, tuple, FujiOk, FujiErr, FujiInstance)):
-        return _mostrar(v)
-    abertos = _MOSTRANDO.__dict__.setdefault("ids", set())
-    if id(v) in abertos:
+        return _show(v)
+    opened = _SHOWING.__dict__.setdefault("ids", set())
+    if id(v) in opened:
         return "{...}" if isinstance(v, dict) else "[...]" if isinstance(v, list) else "..."
-    abertos.add(id(v))
+    opened.add(id(v))
     try:
-        return _mostrar(v)
+        return _show(v)
     finally:
-        abertos.discard(id(v))
+        opened.discard(id(v))
 
 
-def _mostrar(v) -> str:
+def _show(v) -> str:
     if v is None or isinstance(v, FujiNull): return "null"
     if isinstance(v, bool):  return "true" if v else "false"
-    if isinstance(v, float): return _float_fuji(v)
+    if isinstance(v, float): return _fuji_float(v)
     if isinstance(v, tuple):
-        if len(v) == 1: return "(" + mostrar_dentro(v[0]) + ",)"
-        return "(" + ", ".join(mostrar_dentro(x) for x in v) + ")"
+        if len(v) == 1: return "(" + show_inside(v[0]) + ",)"
+        return "(" + ", ".join(show_inside(x) for x in v) + ")"
     if isinstance(v, dict):
-        return "{" + ", ".join(mostrar_dentro(k) + ": " + mostrar_dentro(x) for k, x in v.items()) + "}"
-    if isinstance(v, (list,) + _VISOES_DE_DICT):
-        return "[" + ", ".join(mostrar_dentro(x) for x in v) + "]"
+        return "{" + ", ".join(show_inside(k) + ": " + show_inside(x) for k, x in v.items()) + "}"
+    if isinstance(v, (list,) + _DICT_VIEWS):
+        return "[" + ", ".join(show_inside(x) for x in v) + "]"
     if isinstance(v, slice):
-        partes = ["" if x is None else mostrar(x) for x in (v.start, v.stop, v.step)]
-        return _t("fatia(") + ":".join(partes if v.step is not None else partes[:2]) + ")"
+        parts = ["" if x is None else show(x) for x in (v.start, v.stop, v.step)]
+        return "slice(" + ":".join(parts if v.step is not None else parts[:2]) + ")"
     if isinstance(v, (str, int)):
         return str(v)
     if isinstance(v, (FujiOk, FujiErr, FujiInstance, FujiFunction, FujiType, FujiModule)):
@@ -227,135 +222,134 @@ def _mostrar(v) -> str:
     if type(v).__name__ == "module":
         return f"<module {v.__name__.split('.')[-1]}>"
     if inspect.isroutine(v):
-        nome = getattr(v, "__name__", "") or "fn"
-        return f"<fn {_t("anônima") if nome == '<lambda>' else nome}>"
+        name = getattr(v, "__name__", "") or "fn"
+        return f"<fn {"anonymous" if name == '<lambda>' else name}>"
     return str(v)
 
 
-def mostrar_dentro(v) -> str:
-    """Como um valor aparece dentro de outro (Ok, Err, campos): texto ganha aspas."""
+def show_inside(v) -> str:
+    """How a value shows up inside another (Ok, Err, fields): text gets quotes."""
     if isinstance(v, str):
         return '"' + (v.replace("\\", "\\\\").replace('"', '\\"')
                        .replace("\n", "\\n").replace("\t", "\\t").replace("\r", "\\r")) + '"'
-    return mostrar(v)
+    return show(v)
 
 
-def _erro_fuji(titulo: str, *linhas: str) -> RuntimeError:
-    corpo = "\n".join(f"║  {l}" for l in linhas)
+def _fuji_error(title: str, *lines: str) -> RuntimeError:
+    body = "\n".join(f"║  {l}" for l in lines)
     return RuntimeError(
-        _t("\n"
-           "╔══ ERRO FUJI — {0} ═══════════════════\n"
-           "{1}\n"
-           "╚═══════════════════════════════════════════", titulo, corpo)
+        ("\n"
+         "╔══ FUJI ERROR — {0} ══════════════════\n"
+         "{1}\n"
+         "╚═══════════════════════════════════════════").format(title, body)
     )
 
 
-class _TextoDoErro(str):
-    """O `e` do catch: a frase do erro, sem a moldura.
+class _ErrorText(str):
+    """The `e` of a catch: the sentence of the error, without the frame.
 
-    É um texto como outro qualquer (dá pra juntar, medir, procurar). Antes
-    vinha a caixa inteira, e print("erro: {e}") desenhava um quadro no meio da
-    tela. A caixa continua em e.completo.
+    It is a text like any other (it can be joined, measured, searched). It used to
+    bring the whole box, and print("error: {e}") drew a frame in the middle of the
+    screen. The box is still there in e.full.
     """
-    completo = ""
+    full = ""
 
 
-def _texto_do_erro(e: Exception) -> str:
-    caixa = str(e).strip("\n")
-    linhas = caixa.split("\n")
-    if not linhas[0].startswith("╔"):
-        frase = caixa
+def _error_text(e: Exception) -> str:
+    box = str(e).strip("\n")
+    lines = box.split("\n")
+    if not lines[0].startswith("╔"):
+        sentence = box
     else:
-        meio = []
-        for linha in linhas[1:]:
-            t = linha.removeprefix("║").strip()
-            if linha.startswith("╚") or t.startswith((_t("Dica:"), _t("Linha "), _t("Exemplo:"))):
+        middle = []
+        for line in lines[1:]:
+            t = line.removeprefix("║").strip()
+            if line.startswith("╚") or t.startswith(("Tip:", "Line ", "Example:")):
                 break
-            meio.append(t)
-        frase = " ".join(meio) or caixa
-    texto = _TextoDoErro(frase)
-    texto.completo = caixa
-    return texto
+            middle.append(t)
+        sentence = " ".join(middle) or box
+    text = _ErrorText(sentence)
+    text.full = box
+    return text
 
 
-def _erro_nome_indefinido(name: str, env: "Environment", chamada: bool = False) -> RuntimeError:
-    # Quem está começando erra o nome (Print, velocidde) ou esquece as aspas
-    # do texto (print(Ola)). A dica tenta adivinhar qual dos dois foi.
-    from .stdlib.unidades import _UNIDADES
-    nomes: set[str] = set()
+def _undefined_name_error(name: str, env: "Environment", call: bool = False) -> RuntimeError:
+    # Beginners misspell the name (Print, speeed) or forget the quotes around text
+    # (print(Hello)). The tip tries to guess which one it was.
+    from .stdlib.units import _UNITS
+    names: set[str] = set()
     e = env
     while e is not None:
-        nomes.update(e._vars)
+        names.update(e._vars)
         e = e.parent
-    mesmo = sorted(n for n in nomes if n.lower() == name.lower())
-    if mesmo:
-        dica = (_t("Dica: você quis dizer '{0}'? A Fuji diferencia maiúscula de minúscula.", mesmo[0]),)
+    same_one = sorted(n for n in names if n.lower() == name.lower())
+    if same_one:
+        tip = ("Tip: did you mean '{0}'? Fuji cares about upper and lower case.".format(same_one[0]),)
     else:
-        parecido = difflib.get_close_matches(name, sorted(nomes), n=1, cutoff=0.75)
-        conhecido = _dicas.do_nome(name)
-        if conhecido:
-            dica = conhecido
-        elif parecido:
-            dica = (_t("Dica: você quis dizer '{0}'?", parecido[0]),)
-        elif chamada:
-            dica = (_t("Dica: se a função é sua, crie antes com  fn {0}(...) { ... }", name),
-                    _t("      Se vem de uma biblioteca, confira o import no começo do arquivo."))
-        elif name in _UNIDADES:
-            # 50 N/m (constante de mola): o N cola no 50, e o m sobra sozinho.
-            dica = (_t("Dica: se é a unidade {0}, ela só vem depois de um número:  50 N / (1 {1})",
-                       name, name),
-                    _t("      Se é uma variável, crie antes com  let {0} = ...", name))
+        similar = difflib.get_close_matches(name, sorted(names), n=1, cutoff=0.75)
+        known = _tips.for_name(name)
+        if known:
+            tip = known
+        elif similar:
+            tip = ("Tip: did you mean '{0}'?".format(similar[0]),)
+        elif call:
+            tip = ("Tip: if the function is yours, create it first with  fn {0}(...) {{ ... }}".format(name),
+                    "      If it comes from a library, check the import at the top of the file.")
+        elif name in _UNITS:
+            # 50 N/m (a spring constant): the N sticks to the 50, and the m is left alone.
+            tip = ("Tip: if it is the unit {0}, it only goes after a number:  50 N / (1 {1})".format(name, name),
+                    "      If it is a variable, create it first with  let {0} = ...".format(name))
         else:
-            dica = (_t('Dica: se é texto, ponha entre aspas: "{0}".', name),
-                    _t("      Se é uma variável, crie antes com  let {0} = ...", name))
-    return _erro_fuji("Runtime", _t("'{0}' não existe aqui: nenhuma variável ou função tem esse "
-                                    "nome.", name), *dica)
+            tip = ('Tip: if it is text, put it in quotes: "{0}".'.format(name),
+                    "      If it is a variable, create it first with  let {0} = ...".format(name))
+    return _fuji_error("Runtime", ("'{0}' does not exist here: no variable or function has that "
+                                  "name.").format(name), *tip)
 
 
-def _com_linha(e: RuntimeError) -> RuntimeError:
-    """Põe a linha do programa na caixa de um erro de execução que não tem."""
+def _with_line(e: RuntimeError) -> RuntimeError:
+    """Adds the program line to the box of a runtime error that has none."""
     msg = str(e)
-    linha = getattr(e, "linha_fuji", 0)
-    partes = msg.rstrip().rsplit("\n", 1)
-    if not linha or _t("Linha ") in msg or len(partes) < 2 or not partes[1].startswith("╚"):
+    line = getattr(e, "fuji_line", 0)
+    parts = msg.rstrip().rsplit("\n", 1)
+    if not line or "Line " in msg or len(parts) < 2 or not parts[1].startswith("╚"):
         return e
-    onde = _t("Linha {0}", linha)
-    if getattr(linha, "arquivo", None):
-        onde += _t(" de {0}", linha.arquivo)
-    novo = RuntimeError(f"{partes[0]}\n║  {onde}\n╚═══════════════════════════════════════════")
-    novo.linha_fuji = linha
-    return novo
+    where = "Line {0}".format(line)
+    if getattr(line, "file", None):
+        where += " of {0}".format(line.file)
+    new = RuntimeError(f"{parts[0]}\n║  {where}\n╚═══════════════════════════════════════════")
+    new.fuji_line = line
+    return new
 
 
-class _LinhaDe(int):
-    """Número de linha que sabe de qual arquivo importado ela é."""
+class _LineOf(int):
+    """A line number that knows which imported file it belongs to."""
 
-    def __new__(cls, linha, arquivo):
-        novo = super().__new__(cls, linha)
-        novo.arquivo = arquivo
-        return novo
+    def __new__(cls, line, file):
+        new = super().__new__(cls, line)
+        new.file = file
+        return new
 
 
-class _MembrosDoArquivo(Mapping):
-    """O que um arquivo .fj importado oferece, sempre com o valor de agora."""
+class _FileMembers(Mapping):
+    """What an imported .fj file offers, always with the current value."""
 
-    def __init__(self, env, embutidos):
-        self._env, self._embutidos = env, embutidos
+    def __init__(self, env, builtins):
+        self._env, self._builtins = env, builtins
 
-    def __getitem__(self, nome):
-        valor = self._env._vars[nome]
-        if self._embutidos.get(nome) is valor:      # print, len...: não são do arquivo
-            raise KeyError(nome)
-        return valor[0]
+    def __getitem__(self, name):
+        value = self._env._vars[name]
+        if self._builtins.get(name) is value:      # print, len...: they do not belong to the file
+            raise KeyError(name)
+        return value[0]
 
     def __iter__(self):
-        return (n for n, v in self._env._vars.items() if self._embutidos.get(n) is not v)
+        return (n for n, v in self._env._vars.items() if self._builtins.get(n) is not v)
 
     def __len__(self):
         return sum(1 for _ in self)
 
 
-# ── Sinais de controle ────────────────────────────────────────────────────────
+# ── Control signals ───────────────────────────────────────────────────────────
 
 class ReturnSignal(Exception):
     def __init__(self, value): self.value = value
@@ -372,7 +366,7 @@ class ResultPropagateSignal(Exception):
     def __init__(self, err): self.err = err
 
 
-# ── Ambiente (escopo) ─────────────────────────────────────────────────────────
+# ── Environment (scope) ───────────────────────────────────────────────────────
 
 class Environment:
     __slots__ = ("_vars", "parent")
@@ -381,12 +375,12 @@ class Environment:
         self._vars: dict[str, tuple] = {}
         self.parent = parent
 
-    def get(self, name: str, chamada: bool = False) -> object:
+    def get(self, name: str, call: bool = False) -> object:
         if name in self._vars:
             return self._vars[name][0]
         if self.parent:
-            return self.parent.get(name, chamada)
-        raise _erro_nome_indefinido(name, self, chamada)
+            return self.parent.get(name, call)
+        raise _undefined_name_error(name, self, call)
 
     def set(self, name: str, value: object, mutable: bool = True):
         self._vars[name] = (value, mutable)
@@ -396,106 +390,106 @@ class Environment:
             _, mutable = self._vars[name]
             if not mutable:
                 raise RuntimeError(
-                    _t("\n"
-                       "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                       "║  Variável '{0}' é imutável (declarada com 'let imut').\n"
-                       "║  Dica: remova 'imut' da declaração se quiser modificar.\n"
-                       "╚═══════════════════════════════════════════", name)
+                    ("\n"
+                     "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                     "║  The variable '{0}' can't change (it was declared with 'let immut').\n"
+                     "║  Tip: remove 'immut' from the declaration if you want to change it.\n"
+                     "╚═══════════════════════════════════════════").format(name)
                 )
             self._vars[name] = (value, mutable)
         elif self.parent:
             self.parent.assign(name, value)
         else:
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Variável '{0}' não definida para atribuição.\n"
-                   "║  Dica: declare com 'let {1} = ...' antes de modificar.\n"
-                   "╚═══════════════════════════════════════════", name, name)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  The variable '{0}' was not created yet.\n"
+                 "║  Tip: create it with 'let {1} = ...' before changing it.\n"
+                 "╚═══════════════════════════════════════════").format(name, name)
             )
 
 
-# ── Escopo só quando precisa ─────────────────────────────────────────────────
+# ── A scope only when it is needed ───────────────────────────────────────────
 
-# Instruções que não criam nome nenhum no bloco onde estão. Um bloco feito só
-# delas pode rodar no escopo de fora: não há o que esconder nem o que vazar.
-_SEM_DECLARACAO = frozenset((ExprStatement, IfStatement, WhileStatement, ForStatement,
+# Statements that create no name in the block they are in. A block made only of them can run in
+# the outer scope: there is nothing to hide and nothing to leak.
+_NO_DECLARATION = frozenset((ExprStatement, IfStatement, WhileStatement, ForStatement,
                              LoopStatement, ReturnStatement, BreakStatement,
                              ContinueStatement))
 
 
-def _bloco_precisa_de_escopo(block) -> bool:
-    precisa = block.__dict__.get("_precisa_escopo")
-    if precisa is None:
-        precisa = not all(type(s) in _SEM_DECLARACAO for s in block.stmts)
-        block._precisa_escopo = precisa
-    return precisa
+def _block_needs_scope(block) -> bool:
+    needs = block.__dict__.get("_needs_scope")
+    if needs is None:
+        needs = not all(type(s) in _NO_DECLARATION for s in block.stmts)
+        block._needs_scope = needs
+    return needs
 
 
-def _tem_funcao_dentro(node) -> bool:
-    """True se há lambda ou fn em qualquer lugar dentro do nó (elas guardam o escopo)."""
+def _has_function_inside(node) -> bool:
+    """True if there is a lambda or fn anywhere inside the node (they keep the scope)."""
     if isinstance(node, (LambdaExpression, FnDeclaration)):
         return True
     if isinstance(node, list):
-        return any(_tem_funcao_dentro(x) for x in node)
-    campos = getattr(node, "__dataclass_fields__", None)
-    if not campos:
+        return any(_has_function_inside(x) for x in node)
+    fields = getattr(node, "__dataclass_fields__", None)
+    if not fields:
         return False
-    return any(_tem_funcao_dentro(getattr(node, c)) for c in campos)
+    return any(_has_function_inside(getattr(node, c)) for c in fields)
 
 
-def _for_reaproveita_escopo(node) -> bool:
-    pode = node.__dict__.get("_reaproveita")
-    if pode is None:
-        pode = not _bloco_precisa_de_escopo(node.body) and not _tem_funcao_dentro(node.body)
-        node._reaproveita = pode
-    return pode
+def _for_reuses_scope(node) -> bool:
+    can = node.__dict__.get("_reuses")
+    if can is None:
+        can = not _block_needs_scope(node.body) and not _has_function_inside(node.body)
+        node._reuses = can
+    return can
 
 
 # ── Interpretador ─────────────────────────────────────────────────────────────
 
-def _tabela_de_despacho(interp, prefixo: str) -> dict:
-    """tipo do nó → método que roda esse nó, já pronta para todo nó da AST.
+def _dispatch_table(interp, prefix: str) -> dict:
+    """node type → method that runs that node, ready for every node of the AST.
 
-    dict comum de propósito: buscar numa subclasse de dict custa ~1,8× mais.
-    Nó sem método ganha uma função que dá o mesmo erro de antes."""
+    A plain dict on purpose: looking up in a dict subclass costs about 1.8× more.
+    A node without a method gets a function that gives the usual error."""
     from . import ast as _ast
-    tabela = {}
-    for nome in dir(_ast):
-        cls = getattr(_ast, nome)
+    table = {}
+    for name in dir(_ast):
+        cls = getattr(_ast, name)
         if not (isinstance(cls, type) and getattr(cls, "__dataclass_fields__", None)):
             continue
-        handler = getattr(interp, prefixo + cls.__name__, None)
+        handler = getattr(interp, prefix + cls.__name__, None)
         if handler is None:
-            handler = _sem_metodo(prefixo, cls.__name__)
-        tabela[cls] = handler
-    return tabela
+            handler = _no_method(prefix, cls.__name__)
+        table[cls] = handler
+    return table
 
 
-def _sem_metodo(prefixo: str, nome: str):
-    def falta(node, env):
-        if prefixo == "_exec_":
-            raise NotImplementedError(_t("Nó não suportado: {0}", nome))
-        raise _erro_fuji("Runtime", _t("A Fuji ainda não sabe avaliar essa expressão ({0}).", nome))
-    return falta
+def _no_method(prefix: str, name: str):
+    def missing(node, env):
+        if prefix == "_exec_":
+            raise NotImplementedError("Unsupported node: {0}".format(name))
+        raise _fuji_error("Runtime", "Fuji does not know how to evaluate this expression yet ({0}).".format(name))
+    return missing
 
 
-_LIMITE_RECURSAO = 50_000          # ~5 mil chamadas Fuji aninhadas
+_RECURSION_LIMIT = 50_000          # about 5,000 nested Fuji calls
 
 
 class Interpreter:
-    def __init__(self, output: FujiOutput | None = None, check_types: bool = False, pasta=None):
-        if sys.getrecursionlimit() < _LIMITE_RECURSAO:
-            sys.setrecursionlimit(_LIMITE_RECURSAO)
+    def __init__(self, output: FujiOutput | None = None, check_types: bool = False, folder=None):
+        if sys.getrecursionlimit() < _RECURSION_LIMIT:
+            sys.setrecursionlimit(_RECURSION_LIMIT)
         self.globals = Environment()
         self._output = output or FujiOutput()
         self._setup_builtins()
-        self._embutidos = dict(self.globals._vars)
-        self._pastas = [Path(pasta) if pasta is not None else Path.cwd()]   # a do arquivo que está rodando
-        self._arquivos: dict = {}                   # caminho → módulo (null enquanto carrega)
+        self._builtins = dict(self.globals._vars)
+        self._folders = [Path(folder) if folder is not None else Path.cwd()]   # the folder of the file that is running
+        self._files: dict = {}                   # path → module (null while it loads)
         self.test_results: list[bool] = []
-        self._ex = _tabela_de_despacho(self, "_exec_")
-        self._ev = _tabela_de_despacho(self, "_eval_")
+        self._ex = _dispatch_table(self, "_exec_")
+        self._ev = _dispatch_table(self, "_eval_")
         self._check_types = check_types
         self._fuji_type_names: set[str] = set()
 
@@ -504,37 +498,37 @@ class Interpreter:
         env.set("print",   lambda *a: self._output.print(*[self._to_str(x) for x in a]) or NULL)
         env.set("println", lambda *a: self._output.print(*[self._to_str(x) for x in a]) or NULL)
         env.set("input",   lambda p="": input(p))
-        env.set("len",     _len_fuji)
-        env.set("range",   _range_fuji)
-        env.set("int",     _int_fuji)
-        env.set("float",   _float_conv_fuji)
+        env.set("len",     _fuji_len)
+        env.set("range",   _fuji_range)
+        env.set("int",     _fuji_int)
+        env.set("float",   _fuji_to_float)
         env.set("str",     lambda x: self._to_str(x))
-        env.set("bool",    lambda x: self._truthy(x))      # mesma regra do if: null é false
-        env.set("type",    nome_do_tipo)
+        env.set("bool",    lambda x: self._truthy(x))      # same rule as if: null is false
+        env.set("type",    kind_name)
         env.set("Ok",      lambda v: FujiOk(v))
         env.set("Err",     lambda v: FujiErr(v))
-        env.set("slice",   _fatia_fuji)
+        env.set("slice",   _fuji_slice)
         env.set("tup",     lambda *a: tuple(a))
         env.set("dict",    lambda *a: dict(a))
         # test helpers
-        env.set("expect",  lambda v: _Expectation(v))
-        env.set("esperar", lambda v: _Expectation(v))      # o mesmo, em português
-        for nome, valor in env._vars.items():   # print(len) mostra <fn len>
-            f = valor[0]
+        env.set("expect", lambda v: _Expectation(v))
+        env.set("esperar", lambda v: _Expectation(v))      # name from before 2.0
+        for name, value in env._vars.items():   # print(len) shows <fn len>
+            f = value[0]
             try:
                 f._fuji = True
             except (AttributeError, TypeError):
                 pass
-            if isinstance(f, types.FunctionType) and f.__name__ != nome:
+            if isinstance(f, types.FunctionType) and f.__name__ != name:
                 try:
-                    f.__name__ = nome
+                    f.__name__ = name
                 except (AttributeError, TypeError):
                     pass
 
     def _to_str(self, v) -> str:
-        return mostrar(v)
+        return show(v)
 
-    # ── Execução ─────────────────────────────────────────────────────────────
+    # ── Running ──────────────────────────────────────────────────────────────
 
     def run(self, program: Program) -> None:
         if self._check_types:
@@ -542,53 +536,51 @@ class Interpreter:
             errors = TypeChecker().check(program)
             if errors:
                 raise RuntimeError(
-                    _t("\n"
-                       "╔══ ERRO FUJI — Type Checker ═══════════════\n")
+                    "\n╔══ FUJI ERROR — Type Checker ══════════════\n"
                     + "\n".join(f"║  {e}" for e in errors)
                     + "\n╚═══════════════════════════════════════════"
                 )
-        from .conferir_unidades import conferir as _conferir_unidades
-        problema = _conferir_unidades(program)
-        if problema is not None:
-            e = _erro_fuji(_t("Unidades"), *problema.linhas,
-                           _t("(A Fuji achou isso antes de rodar: nenhuma linha do programa rodou.)"))
-            e.linha_fuji = problema.linha
-            raise _com_linha(e) from None
+        from .unit_check import check as _unit_check
+        problem = _unit_check(program)
+        if problem is not None:
+            e = _fuji_error("Units", *problem.lines,
+                           "(Fuji found this before running: no line of the program ran.)")
+            e.fuji_line = problem.line
+            raise _with_line(e) from None
         try:
             for stmt in program.body:
                 self._exec(stmt, self.globals)
         except (ReturnSignal, BreakSignal, ContinueSignal, ResultPropagateSignal) as s:
-            raise self._erro_fora_de_lugar(s) from None
+            raise self._misplaced_error(s) from None
         except RuntimeError as e:
-            raise _com_linha(e) from None
+            raise _with_line(e) from None
         except Exception as e:
             raise self._internal_error(e)
 
     @staticmethod
-    def _erro_fora_de_lugar(s) -> RuntimeError:
-        """break, return ou ? que chegou ao topo do programa sem ninguém pegar."""
+    def _misplaced_error(s) -> RuntimeError:
+        """A break, return or ? that reached the top of the program with nobody to catch it."""
         if isinstance(s, ReturnSignal):
-            e = _erro_fuji("Runtime", _t("'return' fora de uma função."),
-                           _t("Dica: return só vale dentro de fn nome() { ... }. Pra mostrar um "
-                              "valor, use print."))
+            e = _fuji_error("Runtime", "'return' outside a function.",
+                           "Tip: return only works inside fn name() { ... }. To show a value, use print.")
         elif isinstance(s, ResultPropagateSignal):
-            e = _erro_fuji("Runtime", _t("O ? encontrou um Err e não tinha pra quem devolver: "
-                                         "Err({0})", mostrar_dentro(s.err)),
-                           _t("Dica: fora de função, use match com Ok(v) e Err(e)."))
+            e = _fuji_error("Runtime", ("The ? found an Err and had nobody to return it to: "
+                                       "Err({0})").format(show_inside(s.err)),
+                           "Tip: outside a function, use match with Ok(v) and Err(e).")
         else:
-            palavra = "break" if isinstance(s, BreakSignal) else "continue"
-            e = _erro_fuji("Runtime", _t("'{0}' fora de um laço.", palavra),
-                           _t("Dica: {0} só vale dentro de for, while ou loop.", palavra))
-        e.linha_fuji = getattr(s, "linha", 0)
-        return _com_linha(e)
+            word = "break" if isinstance(s, BreakSignal) else "continue"
+            e = _fuji_error("Runtime", "'{0}' outside a loop.".format(word),
+                           "Tip: {0} only works inside for, while or loop.".format(word))
+        e.fuji_line = getattr(s, "line", 0)
+        return _with_line(e)
 
     def _exec(self, node, env: Environment) -> object:
         try:
             return self._ex[type(node)](node, env)
         except RuntimeError as e:
-            # A instrução mais de dentro marca a linha; as de fora não mexem.
-            if not getattr(e, "linha_fuji", 0) and getattr(node, "line", 0):
-                e.linha_fuji = node.line
+            # The innermost statement marks the line; the outer ones leave it alone.
+            if not getattr(e, "fuji_line", 0) and getattr(node, "line", 0):
+                e.fuji_line = node.line
             raise
 
     def _exec_Program(self, node: Program, env: Environment):
@@ -605,16 +597,16 @@ class Interpreter:
 
     def _exec_FnDeclaration(self, node: FnDeclaration, env: Environment):
         value: Any = FujiFunction(node, env, self)
-        # Aplica decorators de baixo para cima
+        # Applies decorators from bottom to top
         for decorator_expr in reversed(node.decorators):
             decorator = self._eval(decorator_expr, env)
             if not callable(decorator):
                 raise RuntimeError(
-                    _t("\n"
-                       "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                       "║  Decorador '{0}' não é uma função chamável.\n"
-                       "║  Dica: decoradores precisam ser funções que recebem a função original.\n"
-                       "╚═══════════════════════════════════════════", decorator)
+                    ("\n"
+                     "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                     "║  The decorator '{0}' is not a function.\n"
+                     "║  Tip: a decorator must be a function that takes the original function.\n"
+                     "╚═══════════════════════════════════════════").format(decorator)
                 )
             value = py_call(decorator, value)
         env.set(node.name, value)
@@ -625,7 +617,7 @@ class Interpreter:
         env.set(node.name, FujiType(node.name, fields))
 
     def _exec_TypeExtendsStatement(self, node: TypeExtendsStatement, env: Environment):
-        # 1. Resolve a classe base Python pelo caminho (ex: py.torch.nn.Module)
+        # 1. Finds the Python base class by its path (e.g. py.torch.nn.Module)
         import importlib
         py_path = ".".join(p for p in node.base_path if p != "py")
         try:
@@ -633,18 +625,18 @@ class Interpreter:
             base_cls = getattr(base_mod, py_path.rsplit(".", 1)[1])
         except (ImportError, AttributeError, IndexError) as e:
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Classe base '{0}' não encontrada: {1}\n"
-                   "║  Dica: verifique se o caminho do extends está correto.\n"
-                   "╚═══════════════════════════════════════════", '.'.join(node.base_path), e)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  The base class '{0}' was not found: {1}\n"
+                 "║  Tip: check if the path after extends is right.\n"
+                 "╚═══════════════════════════════════════════").format('.'.join(node.base_path), e)
             )
 
-        # 2. Separa let (__init__) e fn (métodos)
+        # 2. Separates let (__init__) from fn (methods)
         init_lets = [s for s in node.body if isinstance(s, LetStatement)]
         fn_decls  = [s for s in node.body if isinstance(s, FnDeclaration)]
 
-        # 3. Cria __init__ que avalia let statements e chama super().__init__
+        # 3. Creates an __init__ that runs the let statements and calls super().__init__
         def make_init(let_stmts: list, interp: "Interpreter",
                       global_env: Environment):
             def __init__(self):
@@ -654,7 +646,7 @@ class Interpreter:
                     setattr(self, stmt.name, value)
             return __init__
 
-        # 4. Cria cada método como Python function que despacha para Fuji
+        # 4. Creates each method as a Python function that hands over to Fuji
         def make_method(decl: FnDeclaration, interp: "Interpreter",
                         global_env: Environment):
             params = decl.params
@@ -677,7 +669,7 @@ class Interpreter:
         for fd in fn_decls:
             methods_dict[fd.name] = make_method(fd, self, env)
 
-        # 5. Cria a classe Python dinamicamente
+        # 5. Create the Python class while running
         cls = type(node.name, (base_cls,), {
             "__init__": make_init(init_lets, self, env),
             **methods_dict,
@@ -694,39 +686,38 @@ class Interpreter:
         cond = self._ev[type(c)](c, env)
         if self._truthy(cond):
             b = node.then_branch
-            return self._exec_block(b, Environment(env) if _bloco_precisa_de_escopo(b) else env)
+            return self._exec_block(b, Environment(env) if _block_needs_scope(b) else env)
         elif node.else_branch:
             b = node.else_branch
             if isinstance(b, IfStatement):
                 return self._exec(b, env)
-            return self._exec_block(b, Environment(env) if _bloco_precisa_de_escopo(b) else env)
+            return self._exec_block(b, Environment(env) if _block_needs_scope(b) else env)
 
     def _exec_ForStatement(self, node: ForStatement, env: Environment):
         iterable = self._eval(node.iterable, env)
         if not hasattr(iterable, "__iter__"):
             if isinstance(iterable, (FujiOk, FujiErr)):
-                dica = _t("Dica: abra o resultado antes: match r { Ok(lista) -> ...  Err(e) -> print(e) }")
+                tip = "Tip: open the result first: match r { Ok(list) -> ...  Err(e) -> print(e) }"
             elif isinstance(iterable, int) and not isinstance(iterable, bool):
-                dica = _t("Dica: pra repetir {0} vezes, use for i in range({1}) { ... }",
-                          iterable, iterable)
+                tip = "Tip: to repeat {0} times, use for i in range({1}) {{ ... }}".format(iterable, iterable)
             else:
-                dica = _t("Dica: use uma lista, um texto, um dicionário ou range no for.")
-            raise _erro_fuji("Runtime", _t("O for passa por uma lista, mas veio {0} ({1}): não é "
-                                           "iterável.", nome_do_tipo(iterable), mostrar_dentro(iterable)), dica)
-        nomes = node.variables
-        if isinstance(iterable, dict):           # for chave, valor in dicionario
-            # list(): o corpo do for pode pôr e tirar chaves do próprio dicionário
-            iterable = list(iterable.items() if nomes else iterable)
-        reaproveita = _for_reaproveita_escopo(node)
-        if reaproveita:
-            body_env = Environment(env)       # um só para o laço todo: o corpo não guarda escopo
+                tip = "Tip: use a list, a text, a dictionary or range in the for."
+            raise _fuji_error("Runtime", ("for goes through a list, but got {0} ({1}): it can't be "
+                                         "looped over.").format(kind_name(iterable), show_inside(iterable)), tip)
+        names = node.variables
+        if isinstance(iterable, dict):           # for key, value in dictionary
+            # list(): the body of the for may add and remove keys of the dictionary itself
+            iterable = list(iterable.items() if names else iterable)
+        reuses = _for_reuses_scope(node)
+        if reuses:
+            body_env = Environment(env)       # a single one for the whole loop: the body does not keep the scope
         for item in iterable:
             try:
-                if not reaproveita:
+                if not reuses:
                     body_env = Environment(env)
-                if nomes:
-                    for nome, valor in zip(nomes, self._desempacotar(item, nomes)):
-                        body_env.set(nome, valor)
+                if names:
+                    for name, value in zip(names, self._unpack(item, names)):
+                        body_env.set(name, value)
                 else:
                     body_env.set(node.variable, item)
                 self._exec_block(node.body, body_env)
@@ -739,32 +730,30 @@ class Interpreter:
                     raise
                 continue
 
-    def _desempacotar(self, item, nomes):
-        """for a, b in ...: cada item precisa ter exatamente len(nomes) partes."""
-        if isinstance(item, (tuple, list)) and len(item) == len(nomes):
+    def _unpack(self, item, names):
+        """for a, b in ...: each item must have exactly len(names) parts."""
+        if isinstance(item, (tuple, list)) and len(item) == len(names):
             return item
-        juntos = ", ".join(nomes)
+        joined = ", ".join(names)
         if isinstance(item, (tuple, list)):
-            raise _erro_fuji(
+            raise _fuji_error(
                 "Runtime",
-                _t("'for {0} in ...' pede {1} partes em cada item, mas veio um item com {2}: {3}.",
-                   juntos, len(nomes), len(item), mostrar_dentro(item)),
-                _t("Dica: confira quantos nomes você pôs antes do 'in'."))
-        raise _erro_fuji(
+                "'for {0} in ...' asks for {1} parts in each item, but got an item with {2}: {3}.".format(joined, len(names), len(item), show_inside(item)),
+                "Tip: check how many names you put before 'in'.")
+        raise _fuji_error(
             "Runtime",
-            _t("'for {0} in ...' precisa de pares, mas o item é {1} ({2}).",
-               juntos, nome_do_tipo(item), mostrar_dentro(item)),
-            _t("Dica: com dicionário, 'for chave, valor in d' já funciona. Pra pegar a posição de "
-               "uma lista, use 'for i in range(len(lista))'."))
+            "'for {0} in ...' needs pairs, but the item is {1} ({2}).".format(joined, kind_name(item), show_inside(item)),
+            ("Tip: with a dictionary, 'for key, value in d' already works. To get the position in "
+             "a list, use 'for i in range(len(list))'."))
 
     def _exec_WhileStatement(self, node: WhileStatement, env: Environment):
         c = node.condition
         ev = self._ev
-        corpo = node.body
-        novo = _bloco_precisa_de_escopo(corpo)
+        body = node.body
+        new = _block_needs_scope(body)
         while self._truthy(ev[type(c)](c, env)):
             try:
-                self._exec_block(corpo, Environment(env) if novo else env)
+                self._exec_block(body, Environment(env) if new else env)
             except BreakSignal as e:
                 if e.label and e.label != node.label:
                     raise
@@ -775,11 +764,11 @@ class Interpreter:
                 continue
 
     def _exec_LoopStatement(self, node: LoopStatement, env: Environment):
-        corpo = node.body
-        novo = _bloco_precisa_de_escopo(corpo)
+        body = node.body
+        new = _block_needs_scope(body)
         while True:
             try:
-                self._exec_block(corpo, Environment(env) if novo else env)
+                self._exec_block(body, Environment(env) if new else env)
             except BreakSignal as e:
                 if e.label and e.label != node.label:
                     raise
@@ -790,14 +779,14 @@ class Interpreter:
                 continue
 
     def _exec_BreakStatement(self, node: BreakStatement, env: Environment):
-        sinal = BreakSignal(label=node.label)
-        sinal.linha = node.line
-        raise sinal
+        sign_of = BreakSignal(label=node.label)
+        sign_of.line = node.line
+        raise sign_of
 
     def _exec_ContinueStatement(self, node: ContinueStatement, env: Environment):
-        sinal = ContinueSignal(label=node.label)
-        sinal.linha = node.line
-        raise sinal
+        sign_of = ContinueSignal(label=node.label)
+        sign_of.line = node.line
+        raise sign_of
 
     def _exec_MatchStatement(self, node: MatchStatement, env: Environment):
         subject = self._eval(node.subject, env)
@@ -816,29 +805,28 @@ class Interpreter:
     def _exec_ImportStatement(self, node: ImportStatement, env: Environment):
         path = node.path
         if isinstance(path, str):
-            env.set(node.alias, self._importar_arquivo(path))
+            env.set(node.alias, self._import_file(path))
             return
 
         # ── stdlib nativa (fuji.xxx) ────────────────────────────────────────
         if len(path) >= 2 and path[0] == "fuji":
             mod_name = ".".join(path[1:])
             try:
-                mod = __import__(f"fuji.stdlib.{_nomes.modulo(mod_name)}", fromlist=["MODULE"])
+                mod = __import__(f"fuji.stdlib.{_legacy.module(mod_name)}", fromlist=["MODULE"])
                 members = dict(mod.MODULE)
             except (ImportError, AttributeError):
                 raise RuntimeError(
-                    _t("\n"
-                       "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                       "║  Módulo '{0}' não encontrado.\n"
-                       "║  {1}\n"
-                       "╚═══════════════════════════════════════════",
-                       '.'.join(path), _dicas.do_modulo(mod_name))
+                    ("\n"
+                     "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                     "║  The module '{0}' was not found.\n"
+                     "║  {1}\n"
+                     "╚═══════════════════════════════════════════").format('.'.join(path), _tips.for_module(mod_name))
                 )
             if node.alias:
                 env.set(node.alias, FujiModule(node.alias, members))
             else:
                 sub_name = path[1]
-                # Mescla no módulo fuji existente (ex: import fuji.db + fuji.validar)
+                # Merges into the existing fuji module (e.g. import fuji.db + fuji.validate)
                 try:
                     existing = env.get("fuji")
                     if isinstance(existing, FujiModule):
@@ -850,10 +838,10 @@ class Interpreter:
                 env.set("fuji", top)
             return
 
-        # ── Bridge Python (py.xxx ou import direto) ─────────────────────────
+        # ── Python bridge (py.xxx or direct import) ─────────────────────────
         tree = build_py_module_tree(path)
         if node.alias:
-            # Navega por py.a.b.c → tree.members[a].members[b].members[c]
+            # Walks py.a.b.c → tree.members[a].members[b].members[c]
             current = tree
             for segment in path[1:]:
                 current = current.members[segment]
@@ -861,7 +849,7 @@ class Interpreter:
         else:
             top_name = path[0]
             if top_name == "py":
-                # Mescla no módulo py existente (ex: import py.flask + py.json)
+                # Merges into the existing py module (e.g. import py.flask + py.json)
                 try:
                     existing = env.get(top_name)
                     if isinstance(existing, FujiModule):
@@ -872,79 +860,79 @@ class Interpreter:
                     pass
             env.set(top_name, tree)
 
-    def _importar_arquivo(self, nome: str) -> FujiModule:
-        """import "motor.fj" as motor: roda o arquivo uma vez, sem os testes dele.
+    def _import_file(self, name: str) -> FujiModule:
+        """import "motor.fj" as motor: runs the file once, without its tests.
 
-        O caminho conta a partir da pasta de quem importa."""
-        from .conferir_unidades import conferir as _conferir_unidades
-        from .fonte import ler_fonte
+        The path starts at the folder of the file that imports it."""
+        from .unit_check import check as _unit_check
+        from .source import read_source
         from .lexer import Lexer, LexerError
         from .parser import ParseError, Parser
-        if not nome.endswith(".fj"):
-            raise _erro_fuji("Import", _t('"{0}" não é um arquivo .fj.', nome),
-                             _t("Módulo da Fuji ou do Python vai sem aspas: import fuji.math"))
-        caminho = (self._pastas[-1] / nome).resolve()
-        if caminho in self._arquivos:
-            if self._arquivos[caminho] is None:
-                raise _erro_fuji("Import", _t('"{0}" já está sendo importado: um arquivo importa o '
-                                              "outro em círculo.", nome),
-                                 _t("Dica: ponha o que os dois usam num terceiro arquivo."))
-            return self._arquivos[caminho]
+        if not name.endswith(".fj"):
+            raise _fuji_error("Import", '"{0}" is not a .fj file.'.format(name),
+                             "A Fuji or Python module goes without quotes: import fuji.math")
+        path = (self._folders[-1] / name).resolve()
+        if path in self._files:
+            if self._files[path] is None:
+                raise _fuji_error("Import", ('"{0}" is already being imported: one file imports '
+                                            "the other in a circle.").format(name),
+                                 "Tip: put what both of them use in a third file.")
+            return self._files[path]
         try:
-            fonte = ler_fonte(caminho)
+            source = read_source(path)
         except OSError:
-            raise _erro_fuji("Import", _t('Não achei o arquivo "{0}".', nome), _t("Procurei em: {0}",
-                                                                            caminho.parent)) from None
+            raise _fuji_error("Import", 'The file "{0}" was not found.'.format(name), "Looked in: {0}".format(path.parent)) from None
         try:
-            tokens = Lexer(fonte).tokenize()
+            tokens = Lexer(source).tokenize()
             for t in tokens:
-                t.line = _LinhaDe(t.line, nome)
-            programa = Parser(tokens).parse()
+                t.line = _LineOf(t.line, name)
+            program = Parser(tokens).parse()
         except (LexerError, ParseError) as e:
-            linhas = [l.strip("║ ") for l in str(e).splitlines() if l.startswith("║")]
-            raise _erro_fuji("Import", _t('O arquivo "{0}" tem um erro:', nome), *linhas) from None
-        problema = _conferir_unidades(programa)
-        if problema is not None:
-            raise _erro_fuji(_t("Unidades"), *problema.linhas, _t("Linha {0} de {1}", problema.linha, nome))
+            lines = [l.strip("║ ") for l in str(e).splitlines() if l.startswith("║")]
+            raise _fuji_error("Import", 'The file "{0}" has an error:'.format(name), *lines) from None
+        problem = _unit_check(program)
+        if problem is not None:
+            raise _fuji_error("Units", *problem.lines, "Line {0} of {1}".format(problem.line, name))
         env = Environment()
-        env._vars.update(self._embutidos)
-        self._arquivos[caminho] = None
-        self._pastas.append(caminho.parent)
+        env._vars.update(self._builtins)
+        self._files[path] = None
+        self._folders.append(path.parent)
         try:
-            for stmt in programa.body:
+            for stmt in program.body:
                 if not isinstance(stmt, TestBlock):
                     self._exec(stmt, env)
         except BaseException:
-            del self._arquivos[caminho]
+            del self._files[path]
             raise
         finally:
-            self._pastas.pop()
-        modulo = FujiModule(caminho.stem, _MembrosDoArquivo(env, self._embutidos))
-        self._arquivos[caminho] = modulo
-        return modulo
+            self._folders.pop()
+        module = FujiModule(path.stem, _FileMembers(env, self._builtins))
+        self._files[path] = module
+        return module
 
     def _exec_TestBlock(self, node: TestBlock, env: Environment):
-        self._output.write(_t("  teste '{0}' ... ", node.name))
+        self._output.write("  test '{0}' ... ".format(node.name))
         try:
             self._exec_block(node.body, Environment(env))
             self._output.write_line("OK")
             self.test_results.append(True)
         except (AssertionError, RuntimeError, ReturnSignal) as e:
-            self._output.write_line(_t("FALHOU\n    {0}", e))
+            self._output.write_line(("FAILED\n"
+                                     "    {0}").format(e))
             self.test_results.append(False)
 
     def _exec_WithStatement(self, node: WithStatement, env: Environment):
         ctx = self._eval(node.expr, env)
-        # Obtém __enter__ e __exit__ do objeto Python
+        # Gets __enter__ and __exit__ from the Python object
         enter = getattr(ctx, "__enter__", None)
         exit_ = getattr(ctx, "__exit__", None)
         if enter is None or exit_ is None:
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Objeto '{0}' não suporta 'with' (falta __enter__/__exit__).\n"
-                   "║  Dica: use 'with' apenas com objetos que são gerenciadores de contexto.\n"
-                   "╚═══════════════════════════════════════════", type(ctx).__name__)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  Object '{0}' does not support 'with' (missing __enter__/__exit__).\n"
+                 "║  Tip: use 'with' only with objects that are context managers.\n"
+                 "╚═══════════════════════════════════════════").format(type(ctx).__name__)
             )
         try:
             result = enter()
@@ -964,7 +952,7 @@ class Interpreter:
             raise
         except Exception as e:
             catch_env = Environment(env)
-            catch_env.set(node.catch_var, _texto_do_erro(e))
+            catch_env.set(node.catch_var, _error_text(e))
             return self._exec_block(node.catch_body, catch_env)
 
     def _exec_Block(self, node: Block, env: Environment):
@@ -977,15 +965,15 @@ class Interpreter:
             try:
                 result = ex[type(stmt)](stmt, env)
             except RuntimeError as e:
-                # A instrução mais de dentro marca a linha (igual ao _exec).
-                if not getattr(e, "linha_fuji", 0) and getattr(stmt, "line", 0):
-                    e.linha_fuji = stmt.line
+                # The innermost statement marks the line (same as _exec).
+                if not getattr(e, "fuji_line", 0) and getattr(stmt, "line", 0):
+                    e.fuji_line = stmt.line
                 raise
             if result is None:
                 result = NULL
         return result
 
-    # ── Avaliação de expressões ───────────────────────────────────────────────
+    # ── Evaluating expressions ────────────────────────────────────────────────
 
     def _eval(self, node, env: Environment) -> object:
         return self._ev[type(node)](node, env)
@@ -993,55 +981,54 @@ class Interpreter:
     def _eval_IntLiteral(self, n: IntLiteral, env): return n.value
     def _eval_FloatLiteral(self, n: FloatLiteral, env): return n.value
     def _eval_UnitLiteral(self, n: UnitLiteral, env):
-        if self._eh_variavel_do_usuario(n.unit, env):
-            from .stdlib.unidades import nome_da_unidade
-            valor = int(n.value) if float(n.value).is_integer() else n.value
+        if self._is_user_variable(n.unit, env):
+            from .stdlib.units import unit_name
+            value = int(n.value) if float(n.value).is_integer() else n.value
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Unidades ═══════════════════\n"
-                   "║  '{0} {1}' é ambíguo: depois de um número, '{2}' é a unidade {3}, mas você "
-                   "também tem uma variável chamada '{4}'.\n"
-                   "║  Se é uma conta, escreva {5} * {6}\n"
-                   "║  Se é a unidade, dê outro nome pra variável (ex.: tempo, massa, altura).\n"
-                   "║  Linha {7}\n"
-                   "╚═══════════════════════════════════════════",
-                   valor, n.unit, n.unit, nome_da_unidade(n.unit), n.unit, valor, n.unit, n.line)
+                ("\n"
+                 "╔══ FUJI ERROR — Units ═════════════════════\n"
+                 "║  '{0} {1}' is ambiguous: after a number, '{2}' is the unit {3}, but you also "
+                 "have a variable called '{4}'.\n"
+                 "║  If it is math, write {5} * {6}\n"
+                 "║  If it is the unit, give the variable another name (e.g. time, mass, height).\n"
+                 "║  Line {7}\n"
+                 "╚═══════════════════════════════════════════").format(value, n.unit, n.unit, unit_name(n.unit), n.unit, value, n.unit, n.line)
             )
-        # `20 s` dentro de um laço: a conta da unidade é feita uma vez só. Cada
-        # volta ganha uma Medida nova com os mesmos dados (nada é compartilhado).
-        dados = n.__dict__.get("_medida")
-        if dados is None:
-            from .stdlib.unidades import medida
-            m = medida(n.value, n.unit)
-            n._medida = (type(m), m._si, m._dim, m._unidade, m._escala, m._desloc)
+        # `20 s` inside a loop: the unit is worked out only once. Each round gets a new Measure
+        # with the same data (nothing is shared).
+        data = n.__dict__.get("_measure")
+        if data is None:
+            from .stdlib.units import measure
+            m = measure(n.value, n.unit)
+            n._measure = (type(m), m._si, m._dim, m._unit, m._scale, m._offset)
             return m
-        return dados[0](*dados[1:])
+        return data[0](*data[1:])
 
-    def _eh_variavel_do_usuario(self, nome, env) -> bool:
+    def _is_user_variable(self, name, env) -> bool:
         while env is not None:
-            if nome in env._vars:
-                return env._vars[nome] is not self._embutidos.get(nome)
+            if name in env._vars:
+                return env._vars[name] is not self._builtins.get(name)
             env = env.parent
         return False
     def _eval_StringLiteral(self, n: StringLiteral, env): return n.value
     def _eval_InterpolatedString(self, n: InterpolatedString, env):
         for p in n.parts:
-            # "/produtos/{id}" sem variável id: a dica de sempre ("ponha entre
-            # aspas") engana, porque o nome já está dentro do texto.
-            if isinstance(p, Identifier) and not self._existe(p.name, env):
-                raise _erro_fuji(
+            # "/products/{id}" with no variable id: the usual tip ("put it in quotes") misleads,
+            # because the name is already inside a text.
+            if isinstance(p, Identifier) and not self._exists(p.name, env):
+                raise _fuji_error(
                     "Runtime",
-                    _t("'{0}' não existe aqui: dentro do texto, {{1}} mostra o valor da variável "
-                       "{2}, e ela não foi criada.", p.name, p.name, p.name),
-                    _t("Dica: pra escrever {{0}} mesmo (com as chaves), use {{{1}}}.", p.name, p.name),
-                    _t("      Se é uma variável, crie antes com  let {0} = ...", p.name))
+                    ("'{0}' does not exist here: inside a text, {{{1}}} shows the value of the "
+                     "variable {2}, and it was not created.").format(p.name, p.name, p.name),
+                    "Tip: to write {{{0}}} itself (with the braces), use {{{{{1}}}}}.".format(p.name, p.name),
+                    "      If it is a variable, create it first with  let {0} = ...".format(p.name))
         return "".join(p if isinstance(p, str) else self._to_str(self._eval(p, env))
                        for p in n.parts)
 
     @staticmethod
-    def _existe(nome, env) -> bool:
+    def _exists(name, env) -> bool:
         while env is not None:
-            if nome in env._vars:
+            if name in env._vars:
                 return True
             env = env.parent
         return False
@@ -1065,51 +1052,49 @@ class Interpreter:
         start = self._eval(n.start, env) if n.start is not None else None
         stop = self._eval(n.stop, env) if n.stop is not None else None
         step = self._eval(n.step, env) if n.step is not None else None
-        fatia = _fatia_fuji(start, stop, step)
-        if not isinstance(obj, (list, str, tuple)) and nome_do_tipo(obj) in _TIPOS_FUJI:
-            raise _erro_fuji(_t("Tipos"), _t("Não dá pra fatiar {0}.", nome_do_tipo(obj)),
-                             _t("Dica: fatia ([inicio:fim]) funciona em lista, texto e tupla."))
+        slice_ = _fuji_slice(start, stop, step)
+        if not isinstance(obj, (list, str, tuple)) and kind_name(obj) in _FUJI_TYPES:
+            raise _fuji_error("Types", "Can't slice {0}.".format(kind_name(obj)),
+                             "Tip: slicing ([start:end]) works on lists, texts and tuples.")
         if type(obj) in (list, str, tuple):
-            return obj[fatia]                    # lista nova, com os mesmos itens
-        return py_to_fuji(obj[fatia])
+            return obj[slice_]                    # new list, with the same items
+        return py_to_fuji(obj[slice_])
 
-    def _erro_de_operador(self, op, l, r, e):
+    def _operator_error(self, op, l, r, e):
         if not isinstance(e, TypeError):
             return self._internal_error(e)
-        tl, tr = nome_do_tipo(l), nome_do_tipo(r)
-        verbo = {"+": _t("somar"), "-": _t("subtrair"), "*": _t("multiplicar"), "/": _t("dividir"),
-                 "%": _t("tirar o resto (%) de"), "div": _t("fazer a divisão inteira (div) de"),
-                 "<": _t("comparar"), ">": _t("comparar"), "<=": _t("comparar"),
-                 ">=": _t("comparar")}.get(op, _t("usar '{0}' com", op))
-        linhas = [_t("Não dá pra {0} {1} com {2} (em '{3} {4} {5}').",
-                     verbo, tl, tr, mostrar_dentro(l), op, mostrar_dentro(r))]
+        tl, tr = kind_name(l), kind_name(r)
+        verb = {"+": "add", "-": "subtract", "*": "multiply", "/": "divide",
+                 "%": "take the remainder (%) of", "div": "do whole division (div) with",
+                 "<": "compare", ">": "compare", "<=": "compare",
+                 ">=": "compare"}.get(op, "use '{0}' on".format(op))
+        lines = ["Can't {0} {1} and {2} (in '{3} {4} {5}').".format(verb, tl, tr, show_inside(l), op, show_inside(r))]
         if "str" in (tl, tr) and {tl, tr} & {"int", "float"}:
-            linhas.append(_t("Dica: se o texto é um número, converta antes: int(texto) ou float(texto)."))
+            lines.append("Tip: if the text is a number, convert it first: int(text) or float(text).")
         elif "bool" in (tl, tr):
-            linhas.append(_t("Dica: true e false não são números na Fuji. Pra contar, use um if: if "
-                             "ok { total = total + 1 }"))
+            lines.append(("Tip: true and false are not numbers in Fuji. To count, use an if: if "
+                           "ok { total = total + 1 }"))
         elif tl == "List" and op == "+":
-            linhas.append(_t("Dica: pra pôr um item na lista use lista.append(x), ou junte listas: "
-                             "lista + [x]."))
+            lines.append("Tip: to put an item in the list use list.append(x), or join lists: list + [x].")
         else:
-            linhas.append(_t("Dica: confira os tipos com type(valor) antes da conta."))
-        return _erro_fuji(_t("Tipos"), *linhas)
+            lines.append("Tip: check the types with type(value) before the math.")
+        return _fuji_error("Types", *lines)
 
-    def _erro_do_in(self, l, r, e):
+    def _in_error(self, l, r, e):
         if not isinstance(e, TypeError):
             return self._internal_error(e)
-        tl, tr = nome_do_tipo(l), nome_do_tipo(r)
-        conta = _t("(em '{0} in {1}')", mostrar_dentro(l), mostrar_dentro(r))
+        tl, tr = kind_name(l), kind_name(r)
+        account = "(in '{0} in {1}')".format(show_inside(l), show_inside(r))
         if isinstance(r, str):
-            return _erro_fuji(_t("Tipos"), _t("Dentro de um texto só dá pra procurar outro texto, não "
-                                          "{0} {1}.", tl, conta),
-                              _t("Dica: converta antes, com str(valor) in texto."))
+            return _fuji_error("Types", ("Inside a text you can only search for another text, not "
+                                        "{0} {1}.").format(tl, account),
+                              "Tip: convert it first, with str(value) in text.")
         if isinstance(r, dict):
-            return _erro_fuji(_t("Tipos"), _t("{0} não pode ser chave de dicionário {1}.", tl, conta),
-                              _t("Dica: 'in' num dicionário procura a chave. Pra procurar um valor, "
-                                 "use dicionario.values()."))
-        return _erro_fuji(_t("Tipos"), _t("Não dá pra procurar com 'in' dentro de {0} {1}.", tr, conta),
-                          _t("Dica: 'in' procura em lista, tupla, texto e nas chaves de um dicionário."))
+            return _fuji_error("Types", "{0} can't be a dictionary key {1}.".format(tl, account),
+                              ("Tip: 'in' on a dictionary searches the keys. To search for a "
+                               "value, use dictionary.values()."))
+        return _fuji_error("Types", "Can't search with 'in' inside {0} {1}.".format(tr, account),
+                          "Tip: 'in' searches lists, tuples, texts and the keys of a dictionary.")
 
     def _eval_BinaryOp(self, n: BinaryOp, env: Environment):
         op = n.op
@@ -1121,12 +1106,12 @@ class Interpreter:
         r = self._eval(n.right, env)
         tl = type(l); tr = type(r)
         if (tl is int or tl is float) and (tr is int or tr is float):
-            f = _OPS_RAPIDOS.get(op)
+            f = _FAST_OPS.get(op)
             if f is not None:
                 return f(l, r)
-        if (op in _OPS_DE_NUMERO and (isinstance(l, bool) or isinstance(r, bool))
+        if (op in _NUMBER_OPS and (isinstance(l, bool) or isinstance(r, bool))
                 and not (op == "+" and (isinstance(l, str) or isinstance(r, str)))):
-            raise self._erro_de_operador(op, l, r, TypeError())
+            raise self._operator_error(op, l, r, TypeError())
         if op == "+":
             if isinstance(l, str) or isinstance(r, str):
                 try:
@@ -1134,89 +1119,89 @@ class Interpreter:
                 except RuntimeError:
                     raise
                 except Exception as e:
-                    raise self._erro_de_operador(op, l, r, e)
+                    raise self._operator_error(op, l, r, e)
             try:
                 return l + r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "-":
             try:
                 return l - r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "*":
             try:
                 return l * r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "/":
             if isinstance(r, (int, float)) and r == 0:
                 raise RuntimeError(
-                    _t("\n"
-                       "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                       "║  Divisão por zero não é permitida.\n"
-                       "║  Dica: verifique se o divisor pode ser zero antes de dividir.\n"
-                       "╚═══════════════════════════════════════════")
+                    ("\n"
+                     "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                     "║  Division by zero is not allowed.\n"
+                     "║  Tip: check if the divisor can be zero before dividing.\n"
+                     "╚═══════════════════════════════════════════")
                 )
             try:
                 return l / r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "%":
             if isinstance(r, (int, float)) and not isinstance(r, bool) and r == 0:
-                raise _erro_fuji("Runtime", _t("Resto da divisão (%) por zero não existe."),
-                                 _t("Dica: verifique se o divisor pode ser zero antes da conta."))
+                raise _fuji_error("Runtime", "The remainder (%) of a division by zero does not exist.",
+                                 "Tip: check if the divisor can be zero before the math.")
             try:
                 return l % r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "div":
-            return self._divisao_inteira(l, r)
+            return self._whole_division(l, r)
         if op == "==" or op == "!=":
             try:
-                return self._igual_ou_diferente(op, l, r)
+                return self._equal_or_not(op, l, r)
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "<":
             try:
                 return l < r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == ">":
             try:
                 return l > r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "<=":
             try:
                 return l <= r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == ">=":
             try:
                 return l >= r
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_operador(op, l, r, e)
+                raise self._operator_error(op, l, r, e)
         if op == "and":return self._truthy(l) and self._truthy(r)
         if op == "or": return self._truthy(l) or self._truthy(r)
         if op == "in":
@@ -1225,36 +1210,35 @@ class Interpreter:
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_do_in(l, r, e)
+                raise self._in_error(l, r, e)
         raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Operador binário '{0}' não é reconhecido.\n"
-                   "║  Dica: use um dos operadores: + - * / % == != < > <= >= and or in\n"
-                   "╚═══════════════════════════════════════════", op)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  The binary operator '{0}' is not known.\n"
+                 "║  Tip: use one of these: + - * / % == != < > <= >= and or in\n"
+                 "╚═══════════════════════════════════════════").format(op)
             )
 
-    def _divisao_inteira(self, l, r):
-        """7 div 2 == 3: quantas vezes r cabe inteiro em l (arredonda pra baixo)."""
-        from .stdlib.unidades import Medida
-        if isinstance(l, Medida) or isinstance(r, Medida):
+    def _whole_division(self, l, r):
+        """7 div 2 == 3: how many whole times r fits in l (rounds down)."""
+        from .stdlib.units import Measure
+        if isinstance(l, Measure) or isinstance(r, Measure):
             return l // r
         if not (isinstance(l, (int, float)) and isinstance(r, (int, float))):
-            raise self._erro_de_operador("div", l, r, TypeError())
+            raise self._operator_error("div", l, r, TypeError())
         if r == 0:
-            raise _erro_fuji("Runtime", _t("Divisão por zero não é permitida (div por 0)."),
-                             _t("Dica: verifique se o divisor pode ser zero antes de dividir."))
+            raise _fuji_error("Runtime", "Division by zero is not allowed (div by 0).",
+                             "Tip: check if the divisor can be zero before dividing.")
         if isinstance(l, int) and isinstance(r, int):
             return l // r
         import math
         q = l / r
         if not math.isfinite(q):
-            raise _erro_fuji("Runtime",
-                             _t("O resultado de '{0} div {1}' não é um número inteiro: a conta deu "
-                                "infinito (ou indefinido).", mostrar_dentro(l), mostrar_dentro(r)),
-                             _t("Dica: confira se algum dos números não ficou grande demais (ou é "
-                                "infinito)."))
-        return _piso_sem_ruido(q)
+            raise _fuji_error("Runtime",
+                             ("The result of '{0} div {1}' is not a whole number: the math gave "
+                              "infinity (or undefined).").format(show_inside(l), show_inside(r)),
+                             "Tip: check if one of the numbers got too big (or is infinite).")
+        return _floor_without_noise(q)
 
     def _eval_UnaryOp(self, n: UnaryOp, env: Environment):
         v = self._eval(n.operand, env)
@@ -1264,18 +1248,17 @@ class Interpreter:
             except RuntimeError:
                 raise
             except TypeError:
-                raise _erro_fuji(_t("Tipos"), _t("Não dá pra usar '-' na frente de {0} ({1}).",
-                                             nome_do_tipo(v), mostrar_dentro(v)),
-                                 _t("Dica: o '-' na frente só funciona com número ou medida."))
+                raise _fuji_error("Types", "Can't use '-' in front of {0} ({1}).".format(kind_name(v), show_inside(v)),
+                                 "Tip: a '-' in front only works with a number or a measurement.")
             except Exception as e:
                 raise self._internal_error(e)
         if n.op == "not": return not self._truthy(v)
         raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Operador unário '{0}' não é reconhecido.\n"
-                   "║  Dica: os operadores unários disponíveis são: -  not\n"
-                   "╚═══════════════════════════════════════════", n.op)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  The unary operator '{0}' is not known.\n"
+                 "║  Tip: the unary operators are: -  not\n"
+                 "╚═══════════════════════════════════════════").format(n.op)
             )
 
     def _eval_NullCoalesce(self, n: NullCoalesce, env: Environment):
@@ -1286,7 +1269,7 @@ class Interpreter:
 
     def _eval_CallExpression(self, n: CallExpression, env: Environment):
         if type(n.callee) is Identifier:
-            callee = env.get(n.callee.name, chamada=True)
+            callee = env.get(n.callee.name, call=True)
         else:
             callee = self._eval(n.callee, env)
         ev = self._ev
@@ -1294,11 +1277,11 @@ class Interpreter:
         kwargs = {}
         for kw in n.kwargs:
             if kw.name in kwargs:                    # f(a = 1, a = 2)
-                self._erro_nome_repetido(callee, kw.name)
+                self._repeated_name_error(callee, kw.name)
             kwargs[kw.name] = self._eval(kw.value, env)
 
         if isinstance(callee, FujiFunction):
-            self._conferir_argumentos(callee, args, kwargs)
+            self._check_arguments(callee, args, kwargs)
             if callee.decl.is_async:
                 async def _async_call():
                     return self._call_fuji_fn(callee, args, kwargs)
@@ -1311,7 +1294,7 @@ class Interpreter:
                     return callee(*args, **kwargs)
                 if kwargs:
                     if (getattr(callee, "__module__", None) or "").startswith("fuji.stdlib."):
-                        kwargs = _nomes.parametros(callee, kwargs)
+                        kwargs = _legacy.params(callee, kwargs)
                     result = py_call(callee, *args, **kwargs)
                 else:
                     result = py_call(callee, *args)
@@ -1320,148 +1303,144 @@ class Interpreter:
             except RuntimeError:
                 raise
             except Exception as e:
-                raise self._erro_de_chamada(callee, args, e)
+                raise self._call_error(callee, args, e)
             return result
 
         if isinstance(callee, FujiType):
             return self._call_constructor(callee, args, kwargs)
 
         raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  '{0}' não é uma função ou tipo construtível.\n"
-                   "║  Dica: declare uma função com 'fn nome(...)' antes de chamá-la.\n"
-                   "╚═══════════════════════════════════════════", callee)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  '{0}' is not a function or a type you can create.\n"
+                 "║  Tip: declare a function with 'fn name(...)' before calling it.\n"
+                 "╚═══════════════════════════════════════════").format(callee)
             )
 
-    def _erro_nome_repetido(self, callee, nome: str):
-        dica = _t("Dica: passe cada valor uma vez só.")
+    def _repeated_name_error(self, callee, name: str):
+        tip = "Tip: pass each value only once."
         if isinstance(callee, FujiType):
             raise self._type_error(
-                _t("O campo '{0}' de '{1}' recebeu valor duas vezes.", nome, callee.name), dica)
+                "The field '{0}' of '{1}' got a value twice.".format(name, callee.name), tip)
         if isinstance(callee, FujiFunction):
             d = callee.decl.name
-            quem = d if d and not d.startswith("<") else _t("a função")
+            who = d if d and not d.startswith("<") else "the function"
         else:
-            quem = getattr(callee, "__name__", _t("a função"))
-        raise _erro_fuji("Runtime", _t("{0} recebeu '{1}' duas vezes pelo nome.", quem, nome), dica)
+            who = getattr(callee, "__name__", "the function")
+        raise _fuji_error("Runtime", "{0} got '{1}' twice by name.".format(who, name), tip)
 
-    def _conferir_argumentos(self, fn: FujiFunction, args: list, kwargs: dict):
+    def _check_arguments(self, fn: FujiFunction, args: list, kwargs: dict):
         params = fn.decl.params
         if not kwargs and len(args) == len(params):
-            return                                   # o caso comum: um valor para cada parâmetro
-        obrig = [p for p in params if not p.default]
+            return                                   # the common case: one value for each parameter
+        required = [p for p in params if not p.default]
         n = len(args) + len(kwargs)
-        if len(obrig) <= n <= len(params):
+        if len(required) <= n <= len(params):
             return
-        nome = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else _t("a função anônima")
-        nomes = ", ".join(p.name for p in params) or _t("nenhum")
-        if len(obrig) == len(params):
-            espera = _t("{0} valor{1}", len(params), _t("es") if len(params) != 1 else '')
+        name = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else "the anonymous function"
+        names = ", ".join(p.name for p in params) or "none"
+        if len(required) == len(params):
+            wait = "{0} value{1}".format(len(params), "s" if len(params) != 1 else '')
         else:
-            espera = _t("de {0} a {1} valores", len(obrig), len(params))
-        raise _erro_fuji("Runtime",
-                         _t("{0} espera {1} ({2}), mas recebeu {3}.", nome, espera, nomes, n),
-                         _t("Dica: confira a chamada: {0}({1})", nome, nomes))
+            wait = "{0} to {1} values".format(len(required), len(params))
+        raise _fuji_error("Runtime",
+                         "{0} expects {1} ({2}), but got {3}.".format(name, wait, names, n),
+                         "Tip: check the call: {0}({1})".format(name, names))
 
-    def _erro_de_chamada(self, callee, args, e):
-        nome = getattr(callee, "__name__", "") or _t("a função")
+    def _call_error(self, callee, args, e):
+        name = getattr(callee, "__name__", "") or "the function"
         if isinstance(e, TypeError):
-            texto = str(e)
-            if re.search(r"argument|positional|takes|missing|given|unexpected keyword", texto):
+            text = str(e)
+            if re.search(r"argument|positional|takes|missing|given|unexpected keyword", text):
                 try:
-                    params = [_nomes.parametro_no_idioma(p.name) for p in inspect.signature(callee).parameters.values()
+                    params = [p.name for p in inspect.signature(callee).parameters.values()
                               if p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
-                    dica = _t("Jeito certo: {0}({1})", nome, ', '.join(params))
+                    tip = "The right way: {0}({1})".format(name, ', '.join(params))
                 except (TypeError, ValueError):
-                    dica = _t("Confira quantos valores essa função recebe.")
-                return _erro_fuji("Runtime",
-                                  _t("{0}() não aceita esses argumentos (recebeu {1}).", nome, len(args)), dica)
-            tipos = ", ".join(nome_do_tipo(a) for a in args) or _t("nada")
-            return _erro_fuji(_t("Tipos"), _t("{0}() não funciona com o que recebeu ({1}).", nome, tipos),
-                              _t("Dica: confira o tipo de cada valor com type(valor)."))
+                    tip = "Check how many values this function takes."
+                return _fuji_error("Runtime",
+                                  "{0}() does not accept these arguments (got {1}).".format(name, len(args)), tip)
+            kinds = ", ".join(kind_name(a) for a in args) or "nothing"
+            return _fuji_error("Types", "{0}() does not work with what it got ({1}).".format(name, kinds),
+                              "Tip: check the type of each value with type(value).")
         if isinstance(e, ValueError) and "math domain error" in str(e):
-            valores = ", ".join(mostrar_dentro(a) for a in args)
-            return _erro_fuji(_t("Conta"), _t("{0}({1}) não existe nos números reais.", nome, valores),
-                              _t("Ex.: raiz de número negativo, log de zero ou de negativo."))
-        dono = getattr(getattr(callee, "__wrapped__", callee), "__self__", None)
-        if (isinstance(e, ValueError) and isinstance(dono, (str, list, tuple)) and args
-                and nome in ("index", "rindex", "remove")):
-            onde = _t("nesse texto") if isinstance(dono, str) else _t("nessa lista") if isinstance(dono, list) else _t("nessa tupla")
-            return _erro_fuji("Runtime", _t("{0}() não achou {1} {2}.", nome, mostrar_dentro(args[0]), onde),
-                              _t("Dica: confira antes com in: if x in y { ... }"))
+            values = ", ".join(show_inside(a) for a in args)
+            return _fuji_error("Math", "{0}({1}) does not exist in the real numbers.".format(name, values),
+                              "E.g. root of a negative number, log of zero or of a negative.")
+        owner = getattr(getattr(callee, "__wrapped__", callee), "__self__", None)
+        if (isinstance(e, ValueError) and isinstance(owner, (str, list, tuple)) and args
+                and name in ("index", "rindex", "remove")):
+            where = "in this text" if isinstance(owner, str) else "in this list" if isinstance(owner, list) else "in this tuple"
+            return _fuji_error("Runtime", "{0}() did not find {1} {2}.".format(name, show_inside(args[0]), where),
+                              "Tip: check first with in: if x in y { ... }")
         if isinstance(e, ValueError) and str(e) == "empty separator":
-            return _erro_fuji("Runtime", _t('{0}() não funciona com separador vazio ("").', nome),
-                              _t("Dica: pra passar letra por letra, use for letra in texto { ... }"))
+            return _fuji_error("Runtime", '{0}() does not work with an empty separator ("").'.format(name),
+                              "Tip: to go letter by letter, use for letter in text { ... }")
         if isinstance(e, LookupError) and str(e).startswith("unknown encoding"):
-            return _erro_fuji("Runtime", _t("{0}() não conhece a codificação {1}.",
-                                            nome, mostrar_dentro(args[0])),
-                              _t('Dica: quase sempre é "utf-8".'))
+            return _fuji_error("Runtime", "{0}() does not know the encoding {1}.".format(name, show_inside(args[0])),
+                              'Tip: it is almost always "utf-8".')
         if isinstance(e, OverflowError):
-            return _erro_fuji(_t("Conta"), _t("O resultado de {0}() ficou grande demais pra caber num "
-                                          "número.", nome))
+            return _fuji_error("Math", "The result of {0}() got too big to fit in a number.".format(name))
         if isinstance(e, ZeroDivisionError):
-            return _erro_fuji(_t("Conta"), _t("{0}() acabou dividindo por zero.", nome))
-        modulo = getattr(callee, "__module__", None) or type(dono).__module__
-        if isinstance(modulo, str) and modulo.split(".")[0] not in ("fuji", "builtins"):
-            detalhe = [l.strip() for l in str(e).strip().split("\n")[:3]]
-            return _erro_fuji(_t("Biblioteca Python"),
-                              _t("{0}() da biblioteca {1} parou com erro:", nome, modulo.split('.')[0]),
-                              f"{type(e).__name__}: {detalhe[0]}", *detalhe[1:],
-                              _t("Dica: confira o que você passou pra ela. Pra tratar o erro, use "
-                                 "try { ... } catch e { ... }"))
+            return _fuji_error("Math", "{0}() ended up dividing by zero.".format(name))
+        module = getattr(callee, "__module__", None) or type(owner).__module__
+        if isinstance(module, str) and module.split(".")[0] not in ("fuji", "builtins"):
+            detail = [l.strip() for l in str(e).strip().split("\n")[:3]]
+            return _fuji_error("Python library",
+                              "{0}() from the library {1} stopped with an error:".format(name, module.split('.')[0]),
+                              f"{type(e).__name__}: {detail[0]}", *detail[1:],
+                              ("Tip: check what you passed to it. To handle the error, use try { "
+                               "... } catch e { ... }"))
         return self._internal_error(e)
 
     def _call_fuji_fn(self, fn: FujiFunction, args: list, kwargs: dict | None = None) -> object:
         params = fn.decl.params
         if not kwargs and len(args) == len(params):
-            # Caminho rápido: um valor para cada parâmetro, sem nome e sem default.
+            # Fast path: one value for each parameter, no names and no defaults.
             fn_env = Environment(fn.closure)
             fn_env._vars = {p.name: (a, True) for p, a in zip(params, args)}
-            return self._rodar_corpo(fn, fn_env)
+            return self._run_body(fn, fn_env)
         fn_env = Environment(fn.closure)
-        definidos = set()
+        defined = set()
         for param, arg in zip(params, args):
             fn_env.set(param.name, arg)
-            definidos.add(param.name)
+            defined.add(param.name)
         if kwargs:                                   # f(n = "fuji")
-            nome_fn = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else _t("a função")
-            nomes = [p.name for p in params]
-            for nome, valor in kwargs.items():
-                if nome not in nomes:
-                    raise _erro_fuji("Runtime", _t("{0} não tem parâmetro chamado '{1}'.", nome_fn, nome),
-                                     _t("Parâmetros dela: {0}", ', '.join(nomes) or _t("nenhum")))
-                if nome in definidos:
-                    raise _erro_fuji("Runtime", _t("{0} recebeu '{1}' duas vezes (pela posição e pelo "
-                                                   "nome).", nome_fn, nome))
-                fn_env.set(nome, valor)
-                definidos.add(nome)
+            fn_name = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else "the function"
+            names = [p.name for p in params]
+            for name, value in kwargs.items():
+                if name not in names:
+                    raise _fuji_error("Runtime", "{0} has no parameter called '{1}'.".format(fn_name, name),
+                                     "Its parameters: {0}".format(', '.join(names) or "none"))
+                if name in defined:
+                    raise _fuji_error("Runtime", "{0} got '{1}' twice (by position and by name).".format(fn_name, name))
+                fn_env.set(name, value)
+                defined.add(name)
         # defaults
         na = len(args)
         if na < len(params):
             for i in range(na, len(params)):
                 p = params[i]
-                if p.name in definidos:
+                if p.name in defined:
                     continue
                 if not p.default:
-                    nome_fn = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else _t("a função")
-                    raise _erro_fuji("Runtime", _t("{0} precisa do valor de '{1}'.", nome_fn, p.name),
-                                     _t("Dica: passe pela posição ou pelo nome: {0} = ...", p.name))
+                    fn_name = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else "the function"
+                    raise _fuji_error("Runtime", "{0} needs a value for '{1}'.".format(fn_name, p.name),
+                                     "Tip: pass it by position or by name: {0} = ...".format(p.name))
                 if p.default:
                     try:
                         default_val = self._eval(p.default, fn.closure)
                     except Exception as e:
                         raise self._internal_error(e)
                     fn_env.set(p.name, default_val)
-        return self._rodar_corpo(fn, fn_env)
+        return self._run_body(fn, fn_env)
 
-    def _rodar_corpo(self, fn: FujiFunction, fn_env: Environment) -> object:
+    def _run_body(self, fn: FujiFunction, fn_env: Environment) -> object:
         body = fn.decl.body
         try:
             if type(body) is Block:
-                # Igual ao _exec_block, mas o return do nível de cima da função
-                # devolve direto, sem exceção (o return de dentro de um if ainda
-                # usa o ReturnSignal).
+                # Same as _exec_block, but a return at the top level of the function returns
+                # directly, with no exception (a return inside an if still uses ReturnSignal).
                 ex = self._ex
                 for stmt in body.stmts:
                     try:
@@ -1470,8 +1449,8 @@ class Interpreter:
                             return self._eval(v, fn_env) if v else NULL
                         ex[type(stmt)](stmt, fn_env)
                     except RuntimeError as e:
-                        if not getattr(e, "linha_fuji", 0) and getattr(stmt, "line", 0):
-                            e.linha_fuji = stmt.line
+                        if not getattr(e, "fuji_line", 0) and getattr(stmt, "line", 0):
+                            e.fuji_line = stmt.line
                         raise
                 return NULL
             # Expression body (lambda: |x| x + 1)
@@ -1481,26 +1460,25 @@ class Interpreter:
         except ResultPropagateSignal as r:
             return FujiErr(r.err)
         except RecursionError:
-            nome = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else _t("uma função anônima")
-            raise _erro_fuji(_t("Recursão"),
-                             _t("{0} chamou a si mesma vezes demais (mais de alguns milhares de "
-                                "níveis).", nome),
-                             _t("Dica: confira a condição de parada, o if que faz ela parar de se chamar."),
-                             _t("Se a conta é grande de verdade, troque a recursão por um for ou while.")) from None
+            name = fn.decl.name if fn.decl.name and not fn.decl.name.startswith("<") else "an anonymous function"
+            raise _fuji_error("Recursion",
+                             "{0} called itself too many times (more than a few thousand levels).".format(name),
+                             "Tip: check the stop condition, the if that makes it stop calling itself.",
+                             "If the job is really that big, replace the recursion with a for or while.") from None
         except RuntimeError:
             raise
         except Exception as e:
             raise self._internal_error(e)
 
-    # ── Construtor de type: confere quantidade, nomes e tipos ────────────────
+    # ── Building a type: checks how many, which names and which types ────────
 
     @staticmethod
-    def _type_error(*linhas: str) -> RuntimeError:
-        corpo = "".join(f"║  {l}\n" for l in linhas)
+    def _type_error(*lines: str) -> RuntimeError:
+        body = "".join(f"║  {l}\n" for l in lines)
         return RuntimeError(
-            _t("\n"
-               "╔══ ERRO FUJI — Runtime ════════════════════\n"
-               "{0}╚═══════════════════════════════════════════", corpo)
+            ("\n"
+             "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+             "{0}╚═══════════════════════════════════════════").format(body)
         )
 
     def _describe_ann(self, ann) -> str:
@@ -1521,15 +1499,15 @@ class Interpreter:
         if isinstance(v, int):                    return "int"
         if isinstance(v, float):                  return "float"
         if isinstance(v, str):                    return "str"
-        if isinstance(v, list):                   return _t("lista")
+        if isinstance(v, list):                   return "list"
         if isinstance(v, dict):                   return "dict"
         if isinstance(v, FujiInstance):           return v.type_name
         if isinstance(v, (FujiOk, FujiErr)):      return "Result"
-        return _t(type(v).__name__)
+        return type(v).__name__
 
     def _show_value(self, v) -> str:
-        texto = repr(v) if isinstance(v, str) else self._to_str(v)
-        return texto if len(texto) <= 40 else texto[:37] + "..."
+        text = repr(v) if isinstance(v, str) else self._to_str(v)
+        return text if len(text) <= 40 else text[:37] + "..."
 
     def _value_matches(self, v, ann) -> bool:
         if ann is None or ann.name == "any":
@@ -1558,62 +1536,61 @@ class Interpreter:
             return isinstance(v, (FujiOk, FujiErr))
         if name in self._fuji_type_names:
             return isinstance(v, FujiInstance) and v.type_name == name
-        # Tipo que a Fuji ainda não confere (Tuple, classes Python, etc.): aceita.
+        # A type Fuji does not check yet (Tuple, Python classes, etc.): accepted.
         return True
 
-    def _check_field(self, t: FujiType, fname: str, value, dica: str | None = None) -> None:
+    def _check_field(self, t: FujiType, fname: str, value, tip: str | None = None) -> None:
         ann = t.fields.get(fname)
         if self._value_matches(value, ann):
             return
-        if dica is None:
-            dica = _t("Dica: confira a ordem dos valores: {0}.", ', '.join(t.fields))
+        if tip is None:
+            tip = "Tip: check the order of the values: {0}.".format(', '.join(t.fields))
         raise self._type_error(
-            _t("O campo '{0}' de '{1}' espera {2}, mas recebeu {3} ({4}).",
-               fname, t.name, self._describe_ann(ann), self._describe_value(value), self._show_value(value)),
-            dica,
+            "The field '{0}' of '{1}' expects {2}, but got {3} ({4}).".format(fname, t.name, self._describe_ann(ann), self._describe_value(value), self._show_value(value)),
+            tip,
         )
 
     def _call_constructor(self, t: FujiType, args: list, kwargs: dict | None = None) -> FujiInstance:
         kwargs = kwargs or {}
-        nomes  = list(t.fields)
-        lista  = ", ".join(nomes)
-        exemplo = ", ".join(f"{n}=..." for n in nomes)
+        names  = list(t.fields)
+        items_  = ", ".join(names)
+        example = ", ".join(f"{n}=..." for n in names)
 
-        if len(args) > len(nomes):
+        if len(args) > len(names):
             raise self._type_error(
-                _t("'{0}' espera {1} valores ({2}), mas recebeu {3}.", t.name, len(nomes), lista, len(args)),
-                _t("Dica: confira se não separou um número com vírgula (127,90 vira dois valores)."),
+                "'{0}' expects {1} values ({2}), but got {3}.".format(t.name, len(names), items_, len(args)),
+                "Tip: check if you wrote a number with a comma (127,90 becomes two values).",
             )
 
-        attrs = dict(zip(nomes, args))
+        attrs = dict(zip(names, args))
         for kname, kvalue in kwargs.items():
             if kname not in t.fields:
                 raise self._type_error(
-                    _t("'{0}' não tem o campo '{1}'.", t.name, kname),
-                    _t("Dica: os campos de '{0}' são: {1}.", t.name, lista),
+                    "'{0}' does not have the field '{1}'.".format(t.name, kname),
+                    "Tip: the fields of '{0}' are: {1}.".format(t.name, items_),
                 )
             if kname in attrs:
                 raise self._type_error(
-                    _t("O campo '{0}' de '{1}' recebeu valor duas vezes.", kname, t.name),
-                    _t("Dica: passe cada campo uma vez só, pela posição ou pelo nome."),
+                    "The field '{0}' of '{1}' got a value twice.".format(kname, t.name),
+                    "Tip: pass each field only once, by position or by name.",
                 )
             attrs[kname] = kvalue
 
-        faltando = [n for n in nomes
+        missing = [n for n in names
                     if n not in attrs and not (t.fields[n] is not None and t.fields[n].nullable)]
-        if faltando:
-            recebidos = len(args) + len(kwargs)
+        if missing:
+            received = len(args) + len(kwargs)
             raise self._type_error(
-                _t("'{0}' espera {1} valores ({2}), mas recebeu {3}.", t.name, len(nomes), lista, recebidos),
-                _t("Faltou: {0}.", ', '.join(faltando)),
-                _t("Dica: passe os valores na ordem dos campos, ou com nomes: {0}({1}).", t.name, exemplo),
+                "'{0}' expects {1} values ({2}), but got {3}.".format(t.name, len(names), items_, received),
+                "Missing: {0}.".format(', '.join(missing)),
+                "Tip: pass the values in the order of the fields, or by name: {0}({1}).".format(t.name, example),
             )
 
         final = {}
-        for n in nomes:
-            valor = attrs.get(n, NULL)
-            self._check_field(t, n, valor)
-            final[n] = valor
+        for n in names:
+            value = attrs.get(n, NULL)
+            self._check_field(t, n, value)
+            final[n] = value
         return FujiInstance(t.name, final, t)
 
     def _eval_MemberAccess(self, n: MemberAccess, env: Environment):
@@ -1621,19 +1598,19 @@ class Interpreter:
         if isinstance(obj, FujiNull):
             if n.safe: return NULL
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Tentativa de acessar '.{0}' em null.\n"
-                   "║  Dica: use '?.' em vez de '.' para acesso seguro em valores nullable.\n"
-                   "╚═══════════════════════════════════════════", n.member)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  Tried to read '.{0}' from null.\n"
+                 "║  Tip: use '?.' instead of '.' for safe access when a value may be null.\n"
+                 "╚═══════════════════════════════════════════").format(n.member)
             )
         if isinstance(obj, FujiInstance):
             if n.member in obj.attrs:
                 return obj.attrs[n.member]
-        if isinstance(obj, (FujiOk, FujiErr)) and n.member in ("valor", "value"):
-            return obj.value          # o próprio valor: r.valor["b"] = 2 muda r
-        if isinstance(obj, _TextoDoErro) and n.member == "completo":
-            return obj.completo
+        if isinstance(obj, (FujiOk, FujiErr)) and _legacy.ATTRIBUTES.get(n.member, n.member) == "value":
+            return obj.value          # the value itself: r.value["b"] = 2 changes r
+        if isinstance(obj, _ErrorText) and _legacy.ATTRIBUTES.get(n.member, n.member) == "full":
+            return obj.full
         if isinstance(obj, str):
             methods = {
                 "len": lambda: len(obj),
@@ -1646,7 +1623,7 @@ class Interpreter:
                 "ends_with": lambda s: obj.endswith(s),
             }
             if n.member in methods:
-                return _batizar(methods[n.member], n.member)
+                return _give_name(methods[n.member], n.member)
         if isinstance(obj, list):
             methods = {
                 "len": lambda: len(obj),
@@ -1655,108 +1632,105 @@ class Interpreter:
                 "first": lambda: obj[0] if obj else NULL,
                 "last": lambda: obj[-1] if obj else NULL,
                 "contains": lambda v: v in obj,
-                "map": lambda f: [self._chamar_na_lista(f, x, "map") for x in obj],
+                "map": lambda f: [self._call_on_list(f, x, "map") for x in obj],
                 "filter": lambda f: [x for x in obj
-                                     if self._truthy(self._chamar_na_lista(f, x, "filter"))],
+                                     if self._truthy(self._call_on_list(f, x, "filter"))],
             }
             if n.member in methods:
-                return _batizar(methods[n.member], n.member)
+                return _give_name(methods[n.member], n.member)
         if isinstance(obj, FujiModule):
             if n.member in obj.members:
                 return obj.members[n.member]
             if obj.py_module is not None and hasattr(obj.py_module, n.member):
                 return py_getattr(obj.py_module, n.member)
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Membro '{0}' não existe no módulo '{1}'.\n", n.member, obj.name)
-                + "".join(f"║  {l}\n" for l in _dicas.do_membro(n.member, obj.name, obj.members)) +
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  '{0}' does not exist in the module '{1}'.\n").format(n.member, obj.name)
+                + "".join(f"║  {l}\n" for l in _tips.for_member(n.member, obj.name, obj.members)) +
                 f"╚═══════════════════════════════════════════"
             )
         if isinstance(obj, _Expectation):
             if hasattr(obj, n.member):
                 return getattr(obj, n.member)
         if type(obj) in (list, dict, tuple):
-            metodo = getattr(obj, n.member, None)
-            if inspect.isbuiltin(metodo):
-                return self._metodo_sem_copia(obj, metodo, n.member)
-            if type(obj) is dict and metodo is None and n.member in obj:
-                return obj[n.member]             # d.nome: o próprio valor
-        # Fallback genérico para objetos Python nativos (com py_getattr)
+            method = getattr(obj, n.member, None)
+            if inspect.isbuiltin(method):
+                return self._method_without_copy(obj, method, n.member)
+            if type(obj) is dict and method is None and n.member in obj:
+                return obj[n.member]             # d.name: the value itself
+        # Generic fallback for native Python objects (with py_getattr)
         try:
             return py_getattr(obj, n.member)
         except AttributeError:
-            # Falha também chave de dict para dicts exatos
+            # Exact dicts: a missing key is an error here too
             if isinstance(obj, dict) and n.member in obj:
                 return py_to_fuji(obj[n.member])
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  '{0}' não existe em {1}.\n", n.member, nome_do_tipo(obj))
-                + (_t("║  Dica: o que existe é .ser(valor): esperar(x).ser(10)\n")
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  '{0}' does not exist in {1}.\n").format(n.member, kind_name(obj))
+                + ("║  Tip: what exists is .to_be(value): expect(x).to_be(10)\n"
                    if isinstance(obj, _Expectation) else
-                   _t("║  Dica: pra lista, use fuji.math.{0}(lista), com import fuji.math no "
-                      "começo.\n", n.member)
+                   ("║  Tip: for a list, use fuji.math.{0}(list), with import fuji.math at the "
+                    "top.\n").format(n.member)
                    if isinstance(obj, list) and n.member in ("sum", "max", "min") else
-                   _t("║  Dica: confira a ortografia. print(x) mostra o valor e type(x) mostra o tipo.\n"))
+                   "║  Tip: check the spelling. print(x) shows the value and type(x) shows the type.\n")
                 + "╚═══════════════════════════════════════════"
             )
 
-    def _metodo_sem_copia(self, obj, metodo, nome):
-        """Método do Python em lista, dicionário ou tupla da Fuji (get, values, append...).
+    def _method_without_copy(self, obj, method, name):
+        """A Python method on a Fuji list, dictionary or tuple (get, values, append...).
 
-        Não passa pelo conversor de bibliotecas: ele copia listas e dicionários, e
-        d.get("a").push(2) mudava só a cópia. Também não troca null por None.
+        It does not go through the library converter, which copies lists and
+        dictionaries: d.get("a").push(2) would change only the copy. It does not
+        turn null into None either.
         """
-        def chamar(*args, **kwargs):
-            if nome == "copy" and not args and not kwargs:
-                return _copiar(obj)
-            if nome in ("setdefault", "fromkeys") and len(args) == 1 and not kwargs:
+        def call_it(*args, **kwargs):
+            if name == "copy" and not args and not kwargs:
+                return _copy(obj)
+            if name in ("setdefault", "fromkeys") and len(args) == 1 and not kwargs:
                 args += (NULL,)
-            if nome == "sort":
+            if name == "sort":
                 kwargs = {k: None if isinstance(v, FujiNull) else v for k, v in kwargs.items()}
             try:
-                r = metodo(*args, **kwargs)
+                r = method(*args, **kwargs)
             except KeyError:
-                if nome == "popitem":
-                    raise _erro_fuji("Runtime", _t("popitem() tira um par, mas o dicionário está vazio."),
-                                     _t("Dica: confira antes com len(dicionario) > 0."))
-                raise _erro_fuji("Runtime", _t("A chave {0} não existe nesse dicionário.",
-                                               mostrar_dentro(args[0])),
-                                 _t("Dica: dic.{0}({1}, null) devolve null em vez de parar o "
-                                    "programa.", nome, mostrar_dentro(args[0])))
+                if name == "popitem":
+                    raise _fuji_error("Runtime", "popitem() takes out one pair, but the dictionary is empty.",
+                                     "Tip: check first with len(dictionary) > 0.")
+                raise _fuji_error("Runtime", "The key {0} does not exist in this dictionary.".format(show_inside(args[0])),
+                                 ("Tip: dict.{0}({1}, null) returns null instead of stopping the "
+                                  "program.").format(name, show_inside(args[0])))
             except TypeError as e:
-                if nome == "sort" and "not supported between" in str(e):
-                    raise _erro_fuji(_t("Tipos"), _t("sort() só ordena itens que dá pra comparar entre "
-                                                 "si, e essa lista tem: {0}.",
-                                                 ', '.join(dict.fromkeys(nome_do_tipo(x) for x in obj))),
-                                     _t("Dica: deixe só um tipo na lista, ou diga o que comparar: "
-                                        "lista.sort(key = |x| x.nome)"))
+                if name == "sort" and "not supported between" in str(e):
+                    raise _fuji_error("Types", ("sort() only orders items that can be compared "
+                                               "with each other, and this list has: {0}.").format(', '.join(dict.fromkeys(kind_name(x) for x in obj))),
+                                     ("Tip: keep only one type in the list, or say what to "
+                                      "compare: list.sort(key = |x| x.name)"))
                 raise
             if r is None:
                 return NULL
-            return list(r) if isinstance(r, _VISOES_DE_DICT) else r
-        chamar.__wrapped__ = metodo              # pra dica "Jeito certo: get(key, default)"
-        return _batizar(chamar, nome)
+            return list(r) if isinstance(r, _DICT_VIEWS) else r
+        call_it.__wrapped__ = method              # for the tip "Right way: get(key, default)"
+        return _give_name(call_it, name)
 
-    def _chamar_na_lista(self, f, item, metodo):
+    def _call_on_list(self, f, item, method):
         if not callable(f):
-            raise _erro_fuji(
-                _t("Tipos"),
-                _t(".{0}() recebe uma função, mas veio {1} ({2}).",
-                   metodo, nome_do_tipo(f), mostrar_dentro(f)),
-                _t("Dica: lista.{0}(|x| x * 2)  — o |x| é o item da vez.", metodo))
+            raise _fuji_error(
+                "Types",
+                ".{0}() takes a function, but got {1} ({2}).".format(method, kind_name(f), show_inside(f)),
+                "Tip: list.{0}(|x| x * 2)  — |x| is the current item.".format(method))
         if isinstance(f, FujiFunction):
-            return self._call_fuji_fn(f, [item])     # direto: f(item) passaria pelo conversor
+            return self._call_fuji_fn(f, [item])     # direct: f(item) would go through the converter
         return f(item)
 
     def _eval_IndexExpression(self, n: IndexExpression, env: Environment):
         obj = self._eval(n.obj, env)
         idx = self._eval(n.index, env)
         if isinstance(idx, bool) and isinstance(obj, (list, str, tuple)):
-            raise _erro_fuji(_t("Tipos"), _t("A posição em {0} precisa ser int, mas veio bool ({1}).",
-                                         nome_do_tipo(obj), mostrar(idx)),
-                             _t("Dica: lista[0] é o primeiro item, lista[1] o segundo."))
+            raise _fuji_error("Types", "The position in {0} must be int, but got bool ({1}).".format(kind_name(obj), show(idx)),
+                             "Tip: list[0] is the first item, list[1] the second.")
         try:
             if type(obj) in (list, dict, str, tuple):
                 return obj[idx]
@@ -1767,30 +1741,26 @@ class Interpreter:
             except Exception:
                 size = "?"
             raise RuntimeError(
-                _t("\n"
-                   "╔══ ERRO FUJI — Runtime ════════════════════\n"
-                   "║  Índice {0} fora dos limites (tamanho: {1}).\n"
-                   "║  Dica: verifique o tamanho com len(lista) antes de acessar.\n"
-                   "╚═══════════════════════════════════════════", idx, size)
+                ("\n"
+                 "╔══ FUJI ERROR — Runtime ═══════════════════\n"
+                 "║  Index {0} is out of range (size: {1}).\n"
+                 "║  Tip: check the size with len(list) before reading it.\n"
+                 "╚═══════════════════════════════════════════").format(idx, size)
             )
         except KeyError:
-            chaves = ", ".join(mostrar_dentro(k) for k in list(obj)[:10]) or _t("(nenhuma)")
-            raise _erro_fuji("Runtime", _t("A chave {0} não existe nesse dicionário.", mostrar_dentro(idx)),
-                             _t("Chaves que existem: {0}", chaves),
-                             _t("Dica: dic.get({0}) devolve null em vez de parar o programa.",
-                                mostrar_dentro(idx)))
+            keys = ", ".join(show_inside(k) for k in list(obj)[:10]) or "(none)"
+            raise _fuji_error("Runtime", "The key {0} does not exist in this dictionary.".format(show_inside(idx)),
+                             "Keys that exist: {0}".format(keys),
+                             "Tip: dict.get({0}) returns null instead of stopping the program.".format(show_inside(idx)))
         except TypeError:
             if isinstance(obj, dict):
-                raise _erro_fuji(_t("Tipos"), _t("{0} não serve de chave de dicionário ({1}).",
-                                             nome_do_tipo(idx), mostrar_dentro(idx)),
-                                 _t("Dica: chave de dicionário é texto, número, bool ou tupla."))
+                raise _fuji_error("Types", "{0} can't be a dictionary key ({1}).".format(kind_name(idx), show_inside(idx)),
+                                 "Tip: a dictionary key is a text, number, bool or tuple.")
             if isinstance(obj, (list, str, tuple)):
-                raise _erro_fuji(_t("Tipos"), _t("A posição em {0} precisa ser int, mas veio {1} ({2}).",
-                                             nome_do_tipo(obj), nome_do_tipo(idx), mostrar_dentro(idx)),
-                                 _t("Dica: lista[0] é o primeiro item, lista[1] o segundo."))
-            raise _erro_fuji(_t("Tipos"), _t("Não dá pra usar [ ] em {0} ({1}).",
-                                         nome_do_tipo(obj), mostrar_dentro(obj)),
-                             _t("Dica: [ ] funciona em lista, texto e dicionário."))
+                raise _fuji_error("Types", "The position in {0} must be int, but got {1} ({2}).".format(kind_name(obj), kind_name(idx), show_inside(idx)),
+                                 "Tip: list[0] is the first item, list[1] the second.")
+            raise _fuji_error("Types", "Can't use [ ] on {0} ({1}).".format(kind_name(obj), show_inside(obj)),
+                             "Tip: [ ] works on lists, texts and dictionaries.")
         except Exception as e:
             raise self._internal_error(e)
 
@@ -1802,42 +1772,39 @@ class Interpreter:
         elif isinstance(n.target, MemberAccess):
             obj = self._eval(n.target.obj, env)
             if isinstance(obj, FujiInstance):
-                campo = n.target.member
-                if campo not in obj.attrs:
+                field = n.target.member
+                if field not in obj.attrs:
                     raise self._type_error(
-                        _t("'{0}' não tem o campo '{1}'.", obj.type_name, campo),
-                        _t("Dica: os campos de '{0}' são: {1}.", obj.type_name, ', '.join(obj.attrs)),
+                        "'{0}' does not have the field '{1}'.".format(obj.type_name, field),
+                        "Tip: the fields of '{0}' are: {1}.".format(obj.type_name, ', '.join(obj.attrs)),
                     )
                 if obj.fuji_type is not None:
-                    tipo = self._describe_ann(obj.fuji_type.fields.get(campo))
-                    self._check_field(obj.fuji_type, campo, value,
-                                      _t("Dica: o campo '{0}' só guarda {1}.", campo, tipo))
-                obj.attrs[campo] = value
+                    kind = self._describe_ann(obj.fuji_type.fields.get(field))
+                    self._check_field(obj.fuji_type, field, value,
+                                      "Tip: the field '{0}' only holds {1}.".format(field, kind))
+                obj.attrs[field] = value
             elif obj is not None:
                 if isinstance(obj, (int, float, str, bool, list, dict, tuple, FujiNull, FujiOk, FujiErr)):
-                    raise _erro_fuji("Runtime", _t("Não dá pra criar o campo '{0}' em {1}.",
-                                                   n.target.member, nome_do_tipo(obj)),
-                                     _t("Dica: campo só existe em type que você declarou: type "
-                                        "Ponto { x: int }"))
+                    raise _fuji_error("Runtime", "Can't create the field '{0}' in {1}.".format(n.target.member, kind_name(obj)),
+                                     "Tip: fields only exist in a type you declared: type Point { x: int }")
                 py_setattr(obj, n.target.member, value)
         elif isinstance(n.target, IndexExpression):
             obj   = self._eval(n.target.obj, env)
             index = self._eval(n.target.index, env)
             if isinstance(obj, list) and (isinstance(index, bool) or not isinstance(index, int)):
-                raise _erro_fuji(_t("Tipos"), _t("A posição em lista precisa ser int, mas veio {0} "
-                                             "({1}).", nome_do_tipo(index), mostrar_dentro(index)),
-                                 _t("Dica: lista[0] é o primeiro item, lista[1] o segundo."))
+                raise _fuji_error("Types", "The position in a list must be int, but got {0} ({1}).".format(kind_name(index), show_inside(index)),
+                                 "Tip: list[0] is the first item, list[1] the second.")
             if isinstance(obj, (str, tuple)):
-                oque = _t("um texto") if isinstance(obj, str) else _t("uma tupla")
-                raise _erro_fuji(
-                    "Runtime", _t("Não dá pra trocar um pedaço de {0}: ele não muda depois de "
-                                  "criado.", oque),
-                    _t('Dica: monte outro com replace, ou junte os pedaços: "x" + s[1:]')
-                    if isinstance(obj, str) else _t("Dica: se precisa mudar, use uma lista: [1, 2]"))
+                what = "a text" if isinstance(obj, str) else "a tuple"
+                raise _fuji_error(
+                    "Runtime", ("Can't change a piece of {0}: it does not change after it is "
+                                "created.").format(what),
+                    'Tip: build another one with replace, or join the pieces: "x" + s[1:]'
+                    if isinstance(obj, str) else "Tip: if you need to change it, use a list: [1, 2]")
             if obj is not None:
                 try:
                     if type(obj) in (list, dict):
-                        obj[index] = value          # valor da própria Fuji: guarda como está
+                        obj[index] = value          # a value of Fuji itself: kept as it is
                     else:
                         obj.__setitem__(index, fuji_to_py(value))
                 except AttributeError:
@@ -1845,20 +1812,17 @@ class Interpreter:
                 except IndexError:
                     if not isinstance(obj, list):
                         raise
-                    raise _erro_fuji("Runtime", _t("Índice {0} fora dos limites (tamanho: {1}).",
-                                                   index, len(obj)),
-                                     _t("Dica: pra pôr um item novo no fim da lista, use "
-                                        "lista.push(valor)."))
+                    raise _fuji_error("Runtime", "Index {0} is out of range (size: {1}).".format(index, len(obj)),
+                                     "Tip: to put a new item at the end of the list, use list.push(value).")
                 except TypeError:
                     if not isinstance(obj, dict):
                         raise
-                    raise _erro_fuji(_t("Tipos"), _t("{0} não serve de chave de dicionário ({1}).",
-                                                 nome_do_tipo(index), mostrar_dentro(index)),
-                                     _t("Dica: chave de dicionário é texto, número, bool ou tupla."))
+                    raise _fuji_error("Types", "{0} can't be a dictionary key ({1}).".format(kind_name(index), show_inside(index)),
+                                     "Tip: a dictionary key is a text, number, bool or tuple.")
         return value
 
     def _eval_LambdaExpression(self, n: LambdaExpression, env: Environment):
-        # Cria uma FujiFunction anônima para a lambda
+        # Creates an anonymous FujiFunction for the lambda
         decl = FnDeclaration(
             name=f"<lambda>", params=n.params, body=n.body,
             line=n.line, col=n.col
@@ -1868,7 +1832,7 @@ class Interpreter:
     def _eval_AwaitExpression(self, n: AwaitExpression, env: Environment):
         val = self._eval(n.expr, env)
         if inspect.isawaitable(val):
-            return _esperar(val)
+            return _expect_fn(val)
         return val
 
     def _eval_ResultPropagate(self, n: ResultPropagate, env: Environment):
@@ -1880,7 +1844,7 @@ class Interpreter:
         return val
 
     def _eval_ReturnStatement(self, n: ReturnStatement, env: Environment):
-        # Permite "x ?? return valor" — dispara o retorno da função atual
+        # Allows "x ?? return value": triggers the return of the current function
         value = self._eval(n.value, env) if n.value else NULL
         raise ReturnSignal(value)
 
@@ -1888,13 +1852,13 @@ class Interpreter:
 
     def _match_pattern(self, pattern, subject, env: Environment,
                         bindings: Environment) -> bool:
-        """Tenta casar *pattern* contra *subject*.
+        """Tries to match *pattern* against *subject*.
 
-        As variáveis capturadas são escritas em *bindings* (Environment
-        compartilhado).  *env* é o ambiente de onde avaliar expressões
-        literais no padrão.  Retorna True se houve casamento.
+        Captured variables are written to *bindings* (a shared Environment).
+        *env* is where literal expressions of the pattern are evaluated.
+        Returns True if it matched.
         """
-        # Or-pattern: lista de sub-padrões
+        # Or-pattern: list of sub-patterns
         if isinstance(pattern, list):
             for p in pattern:
                 trial = Environment(env)
@@ -1906,12 +1870,12 @@ class Interpreter:
 
         # Ok(v) / Err(e)
         if isinstance(pattern, ResultPattern):
-            classe = FujiOk if pattern.kind == "Ok" else FujiErr
-            if not isinstance(subject, classe):
+            klass = FujiOk if pattern.kind == "Ok" else FujiErr
+            if not isinstance(subject, klass):
                 return False
             return self._match_pattern(pattern.inner, subject.value, env, bindings)
 
-        # Capture pattern: liga a variável
+        # Capture pattern: binds the variable
         if isinstance(pattern, CapturePattern):
             bindings.set(pattern.name, subject)
             return True
@@ -1950,11 +1914,11 @@ class Interpreter:
                     return False
             return True
 
-        # Padrão por expressão (literal, Ok(..), etc.)
+        # Pattern by expression (literal, Ok(..), etc.)
         pat_val = self._eval(pattern, env)
         return self._fuji_eq(subject, pat_val)
 
-    # ── Utilitários ───────────────────────────────────────────────────────────
+    # ── Utilities ─────────────────────────────────────────────────────────────
 
     def _truthy(self, v) -> bool:
         if isinstance(v, bool):
@@ -1965,164 +1929,161 @@ class Interpreter:
             return v != 0
         if isinstance(v, (str, list)):
             return len(v) > 0
-        # NumPy bool_ (np.bool_) — não herda de Python bool
+        # NumPy bool_ (np.bool_): does not inherit from Python's bool
         if hasattr(v, "dtype") and str(v.dtype) in ("bool", "bool8"):
             return bool(v)
-        # NumPy numeric scalar — não herda de Python int/float
+        # NumPy numeric scalar: does not inherit from Python's int/float
         if hasattr(v, "dtype") and "int" in str(v.dtype):
             return int(v) != 0
         if hasattr(v, "dtype") and "float" in str(v.dtype):
             return float(v) != 0.0
         return True
 
-    def _igual_ou_diferente(self, op, a, b):
-        """O == e o != do programa. Entre valores da Fuji dá true ou false; coluna do
-        pandas, array do numpy e campo de banco respondem do jeito deles (item por item)."""
+    def _equal_or_not(self, op, a, b):
+        """The == and != of the program. Between Fuji values it gives true or false; a pandas
+        column, a numpy array and a database field answer in their own way (item by item)."""
         if not isinstance(a, FujiNull) and not isinstance(b, FujiNull):
             r = a == b
             if isinstance(r, bool):
                 if isinstance(a, bool) != isinstance(b, bool):
-                    r = False                                    # 1 == true é false
+                    r = False                                    # 1 == true is false
                 return r if op == "==" else not r
-            if getattr(r, "shape", None) != ():                  # () = um valor só, do numpy
+            if getattr(r, "shape", None) != ():                  # () = a single value, from numpy
                 return r if op == "==" else a != b
         return self._fuji_eq(a, b) == (op == "==")
 
     def _fuji_eq(self, a, b) -> bool:
-        if isinstance(a, bool) != isinstance(b, bool): return False   # 1 == true é false
+        if isinstance(a, bool) != isinstance(b, bool): return False   # 1 == true is false
         if isinstance(a, FujiNull) and isinstance(b, FujiNull): return True
         if isinstance(a, FujiNull) or isinstance(b, FujiNull):  return False
         return bool(a == b)
 
     def _internal_error(self, e: Exception) -> RuntimeError:
         return RuntimeError(
-            _t("\n"
-               "╔══ ERRO INTERNO FUJI ════════════════════\n"
-               "║  Aconteceu um erro dentro da própria Fuji. Não é culpa do seu código.\n"
-               "║  Detalhe técnico, pra quem for consertar: {0}: {1}\n"
-               "║  Dica: reporte este caso em https://github.com/NovaDev27/fuji/issues\n"
-               "╚═══════════════════════════════════════════", type(e).__name__, e)
+            ("\n"
+             "╔══ FUJI INTERNAL ERROR ══════════════════\n"
+             "║  Something broke inside Fuji itself. It is not your code's fault.\n"
+             "║  Technical detail, for whoever fixes it: {0}: {1}\n"
+             "║  Tip: please report this at https://github.com/NovaDev27/fuji/issues\n"
+             "╚═══════════════════════════════════════════").format(type(e).__name__, e)
         )
 
 
-def _esperar(tarefa):
-    """O await: espera a tarefa acabar. Cada await abre o próprio laço do asyncio, e o
-    asyncio não deixa abrir um dentro do outro (await dentro de async fn): o de fora
-    fica guardado enquanto o de dentro roda."""
+def _expect_fn(task):
+    """await: waits for the task to finish. Each await opens its own asyncio loop, and
+    asyncio does not allow one inside another (await inside an async fn): the outer one
+    is put aside while the inner one runs."""
     import asyncio
-    if asyncio.isfuture(tarefa):                     # asyncio.gather, create_task
-        tarefa.cancel()
-        raise _erro_fuji("Runtime", _t("O await da Fuji espera uma tarefa de cada vez: gather e "
-                                       "create_task não funcionam."),
-                         _t("Dica: espere uma por uma (await a() e depois await b()) ou use py.threading."))
-    if sys.platform == "emscripten":                 # no navegador o Python não pode parar pra esperar
+    if asyncio.isfuture(task):                     # asyncio.gather, create_task
+        task.cancel()
+        raise _fuji_error("Runtime", ("Fuji's await waits for one task at a time: gather and "
+                                     "create_task do not work."),
+                         "Tip: wait one by one (await a() and then await b()) or use py.threading.")
+    if sys.platform == "emscripten":                 # in the browser Python can't stop and wait
         try:
-            tarefa.send(None)                        # async fn da Fuji acaba no primeiro passo
-        except StopIteration as fim:
-            return fim.value
-        tarefa.close()
-        raise _erro_fuji(_t("Navegador"), _t("Esperar uma biblioteca com await ainda não funciona no "
-                                         "navegador."),
-                         _t("Dica: rode na Fuji instalada no seu computador."))
-    de_fora = asyncio._get_running_loop()
+            task.send(None)                        # an async fn of Fuji finishes in the first step
+        except StopIteration as end:
+            return end.value
+        task.close()
+        raise _fuji_error("Browser", "Waiting for a library with await does not work in the browser yet.",
+                         "Tip: run it in Fuji installed on your computer.")
+    from_outside = asyncio._get_running_loop()
     asyncio._set_running_loop(None)
     try:
-        return asyncio.run(tarefa)
+        return asyncio.run(task)
     finally:
-        asyncio._set_running_loop(de_fora)
+        asyncio._set_running_loop(from_outside)
 
 
-def _copiar(v, feitas=None):
-    """O .copy() da Fuji: lista e dicionário novos em todos os níveis."""
-    feitas = {} if feitas is None else feitas        # id -> cópia: g.push(g) não vira laço sem fim
-    if id(v) in feitas:
-        return feitas[id(v)]
+def _copy(v, done=None):
+    """Fuji's .copy(): new lists and dictionaries at every level."""
+    done = {} if done is None else done        # id -> copy: g.push(g) does not become an endless loop
+    if id(v) in done:
+        return done[id(v)]
     if isinstance(v, list):
-        nova = feitas[id(v)] = []
-        nova.extend(_copiar(x, feitas) for x in v)
-        return nova
+        new = done[id(v)] = []
+        new.extend(_copy(x, done) for x in v)
+        return new
     if type(v) is dict:
-        nova = feitas[id(v)] = {}
-        nova.update((k, _copiar(x, feitas)) for k, x in v.items())
-        return nova
+        new = done[id(v)] = {}
+        new.update((k, _copy(x, done)) for k, x in v.items())
+        return new
     return v
 
 
-def _batizar(f, nome):
-    f.__name__ = nome
+def _give_name(f, name):
+    f.__name__ = name
     f._fuji = True
     return f
 
 
-# ── Embutidas que convertem (erro em português, nada de ValueError) ───────────
+# ── Built-ins that convert (a clear message, never a ValueError) ──────────────
 
-def _len_fuji(x):
-    if isinstance(x, (str, list, dict, tuple) + _VISOES_DE_DICT):
+def _fuji_len(x):
+    if isinstance(x, (str, list, dict, tuple) + _DICT_VIEWS):
         return len(x)
-    raise _erro_fuji(_t("Tipos"), _t("len() conta itens de texto, lista ou dicionário, mas veio {0} "
-                                 "({1}).", nome_do_tipo(x), mostrar_dentro(x)))
+    raise _fuji_error("Types", ("len() counts the items of a text, list or dictionary, but got {0} "
+                               "({1}).").format(kind_name(x), show_inside(x)))
 
 
-def _int_fuji(x):
+def _fuji_int(x):
     if x is None or isinstance(x, FujiNull):
         return 0
     try:
         return int(x)
     except OverflowError:
-        raise _erro_fuji(_t("Conversão"), _t("Não dá pra transformar {0} em int: não é um número.", mostrar(x))) from None
+        raise _fuji_error("Conversion", "Can't turn {0} into int: it is not a number.".format(show(x))) from None
     except (ValueError, TypeError):
         if isinstance(x, float):
-            raise _erro_fuji(_t("Conversão"), _t("'não é número' (NaN) não vira int.")) from None
+            raise _fuji_error("Conversion", "'not a number' (NaN) can't become int.") from None
         if isinstance(x, str):
             if "," in x:
-                dica = _t('Dica: a Fuji usa ponto como separador decimal: "3.5", não "3,5".')
+                tip = 'Tip: Fuji uses a dot for decimals: "3.5", not "3,5".'
             elif x.strip().replace(".", "", 1).lstrip("-").isdigit():
-                dica = _t("Dica: pra número com ponto use float(texto) e depois int().")
+                tip = "Tip: for a number with decimals use float(text) and then int()."
             else:
-                dica = _t('Dica: só texto que é número inteiro vira int, tipo "42".')
-            raise _erro_fuji(_t("Conversão"), _t("Não dá pra transformar {0} em int.", mostrar_dentro(x)), dica)
-        raise _erro_fuji(_t("Conversão"), _t("Não dá pra transformar {0} em int.", nome_do_tipo(x)))
+                tip = 'Tip: only text that is a whole number becomes int, like "42".'
+            raise _fuji_error("Conversion", "Can't turn {0} into int.".format(show_inside(x)), tip)
+        raise _fuji_error("Conversion", "Can't turn {0} into int.".format(kind_name(x)))
 
 
-def _float_conv_fuji(x):
+def _fuji_to_float(x):
     if x is None or isinstance(x, FujiNull):
         return 0.0
     try:
         return float(x)
     except (ValueError, TypeError):
         if isinstance(x, str):
-            dica = (_t('Dica: a Fuji usa ponto como separador decimal: "3.5", não "3,5".')
-                    if "," in x else _t('Dica: só texto que é número vira float, tipo "3.5".'))
-            raise _erro_fuji(_t("Conversão"), _t("Não dá pra transformar {0} em float.", mostrar_dentro(x)), dica)
-        raise _erro_fuji(_t("Conversão"), _t("Não dá pra transformar {0} em float.", nome_do_tipo(x)))
+            tip = ('Tip: Fuji uses a dot for decimals: "3.5", not "3,5".'
+                    if "," in x else 'Tip: only text that is a number becomes float, like "3.5".')
+            raise _fuji_error("Conversion", "Can't turn {0} into float.".format(show_inside(x)), tip)
+        raise _fuji_error("Conversion", "Can't turn {0} into float.".format(kind_name(x)))
 
 
-def _range_fuji(*a):
+def _fuji_range(*a):
     if not a or len(a) > 3:
-        raise _erro_fuji("Runtime", _t("range() recebe de 1 a 3 números, mas veio {0}.", len(a)),
-                         _t("Exemplo: range(10), range(1, 11), range(0, 10, 2)"))
+        raise _fuji_error("Runtime", "range() takes 1 to 3 numbers, but got {0}.".format(len(a)),
+                         "Example: range(10), range(1, 11), range(0, 10, 2)")
     a = tuple(int(x) if isinstance(x, float) and x.is_integer() else x for x in a)
     for x in a:
         if not (isinstance(x, int) and not isinstance(x, bool)):
-            raise _erro_fuji(_t("Tipos"), _t("range() recebe números inteiros, mas veio {0} ({1}).",
-                                         nome_do_tipo(x), mostrar_dentro(x)), _t("Exemplo: range(10), range(1, 11)"))
+            raise _fuji_error("Types", "range() takes whole numbers, but got {0} ({1}).".format(kind_name(x), show_inside(x)), "Example: range(10), range(1, 11)")
     if len(a) == 3 and a[2] == 0:
-        raise _erro_fuji("Runtime", _t("O passo do range() não pode ser 0: ele nunca chegaria no fim."),
-                         _t("Exemplo: range(0, 10, 2) conta de 2 em 2."))
+        raise _fuji_error("Runtime", "The step of range() can't be 0: it would never reach the end.",
+                         "Example: range(0, 10, 2) counts by twos.")
     return list(range(*a))
 
 
-def _fatia_fuji(*a):
+def _fuji_slice(*a):
     if len(a) > 3:
-        raise _erro_fuji("Runtime", _t("Uma fatia tem até 3 partes (início, fim, passo), mas veio "
-                                       "{0}.", len(a)))
+        raise _fuji_error("Runtime", "A slice has up to 3 parts (start, end, step), but got {0}.".format(len(a)))
     a = tuple(None if isinstance(x, FujiNull) else x for x in a)
     for x in a:
         if x is not None and not (isinstance(x, int) and not isinstance(x, bool)):
-            raise _erro_fuji(_t("Tipos"), _t("Os limites da fatia precisam ser int, mas veio {0} ({1}).",
-                                         nome_do_tipo(x), mostrar_dentro(x)), _t("Exemplo: lista[1:3], texto[:5]"))
+            raise _fuji_error("Types", "The limits of a slice must be int, but got {0} ({1}).".format(kind_name(x), show_inside(x)), "Example: list[1:3], text[:5]")
     if len(a) == 3 and a[2] == 0:
-        raise _erro_fuji("Runtime", _t("O passo da fatia não pode ser 0."), _t("Exemplo: lista[::2] pega um sim, um não."))
+        raise _fuji_error("Runtime", "The step of a slice can't be 0.", ("Example: list[::2] takes every other "
+                                                                        "item."))
     return slice(*a)
 
 
@@ -2132,14 +2093,14 @@ class _Expectation:
     def __init__(self, value):
         self.value = value
 
-    def ser(self, expected):
-        veio, esperado = self.value, expected
-        if veio is None: veio = NULL                 # None de biblioteca Python = null
-        if esperado is None: esperado = NULL
-        if veio != esperado and not (isinstance(veio, FujiNull) and isinstance(esperado, FujiNull)):
-            raise _erro_fuji(_t("Teste"),
-                             _t("Esperava: {0}", mostrar_dentro(expected)),
-                             _t("Veio:     {0}", mostrar_dentro(self.value)))
+    def to_be(self, expected):
+        got, wanted = self.value, expected
+        if got is None: got = NULL                   # None from a Python library = null
+        if wanted is None: wanted = NULL
+        if got != wanted and not (isinstance(got, FujiNull) and isinstance(wanted, FujiNull)):
+            raise _fuji_error("Test",
+                             "Expected: {0}".format(show_inside(expected)),
+                             "Got:      {0}".format(show_inside(self.value)))
         return self
-    to_be = ser
-    ser._fuji = True          # chamado direto, sem o conversor de bibliotecas Python
+    to_be._fuji = True        # called directly, without the Python library converter
+    ser = to_be               # name used before 2.0

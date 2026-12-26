@@ -1,0 +1,14 @@
+// arduino_check.fj — talks to the simulated Arduino (simavr) and prints
+// each answer. arduino.sh compares the output with arduino_expected.txt.
+// __PORT__ is replaced by the simulator's port before running.
+
+import fuji.serial as serial
+
+let ard = serial.open("__PORT__", 9600)
+print(ard.read_line(5 s))
+print(ard.ask("LED 1", 2 s))
+print(ard.ask("LED 0", 2 s))
+print(ard.ask("READ", 2 s))
+print(ard.ask("DANCE", 2 s))
+print(ard.ask("LED 1", 2 s))
+ard.close()

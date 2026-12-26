@@ -1,12 +1,12 @@
 """
-fuji/bridges/python_bridge.py — Bridge genérica Python ↔ Fuji.
+fuji/bridges/python_bridge.py: the bridge between Python and Fuji
 
-Responsabilidades:
-  1. Importar qualquer módulo Python pelo nome.
-  2. Converter tipos bidirecionalmente (None ↔ NULL, tuple ↔ list, etc.).
-  3. Acessar/chamar membros de objetos Python com conversão automática.
+What it does:
+  1. Imports any Python module by name.
+  2. Converts values both ways (None and NULL, dictionaries, lists...).
+  3. Reads and calls members of Python objects, converting automatically.
 
-Uso no interpretador:
+How the interpreter uses it:
     from fuji.bridges.python_bridge import (
         import_py_module, build_py_module_tree,
         py_getattr, py_setattr, py_call,
@@ -16,12 +16,11 @@ Uso no interpretador:
 
 import importlib
 import sys
-from ..idiomas import t as _t
 
 
-# ── Lazy imports (evita circular: interpreter → bridge → interpreter) ───────
+# ── Lazy imports (avoid a circle: interpreter → bridge → interpreter) ───────
 
-_MOD = None                 # fuji.interpreter, guardado no primeiro uso
+_MOD = None                 # fuji.interpreter, kept after the first use
 
 def _interp(attr: str):
     global _MOD
@@ -31,61 +30,62 @@ def _interp(attr: str):
     return getattr(_MOD, attr)
 
 
-# ── Importação genérica de módulos ──────────────────────────────────────────
+# ── Importing modules ───────────────────────────────────────────────────────
 
 def import_py_module(name: str):
-    """Importa qualquer módulo Python pelo nome totalmente qualificado.
+    """Imports any Python module by its fully qualified name.
 
     Args:
         name: "os.path", "numpy", "sklearn.linear_model", etc.
 
     Returns:
-        O módulo Python importado (objeto module real).
+        The Python module (the real module object).
 
     Raises:
-        RuntimeError: módulo não encontrado ou erro de import.
+        RuntimeError: module not found, or an error while importing it.
     """
     try:
         return importlib.import_module(name)
     except ImportError as e:
-        raise RuntimeError(_erro_import(name, e)) from e
+        raise RuntimeError(_import_error(name, e)) from e
 
 
-def _erro_import(name: str, e: ImportError) -> str:
-    """Mensagem em português para `import py.x` que não deu certo."""
-    falta = getattr(e, "name", None) or name
-    linhas = [_t("Módulo Python '{0}' não encontrado.", name)]
+def _import_error(name: str, e: ImportError) -> str:
+    """The message for an `import py.x` that did not work."""
+    missing = getattr(e, "name", None) or name
+    lines = ["Python module '{0}' was not found.".format(name)]
     if not isinstance(e, ModuleNotFoundError):
-        linhas = [_t("Módulo Python '{0}' existe, mas não carregou: {1}", name, e)]
-    elif falta.split(".")[0] != name.split(".")[0]:
-        linhas.append(_t("Ele precisa do módulo '{0}', que não está instalado.", falta))
+        lines = ["Python module '{0}' exists, but it did not load: {1}".format(name, e)]
+    elif missing.split(".")[0] != name.split(".")[0]:
+        lines.append("It needs the module '{0}', which is not installed.".format(missing))
     if getattr(sys, "frozen", False):
-        # Executável (PyInstaller): só vem a biblioteca padrão do Python e não há pip.
-        linhas.append(_t("A Fuji instalada sem Python traz só a biblioteca padrão do Python."))
-        linhas.append(_t("Dica: para usar bibliotecas como numpy ou pandas, instale a Fuji"))
-        linhas.append(_t("com Python (README, seção Instalação) e rode de lá."))
+        # Executable (PyInstaller): only Python's standard library comes with it and there is no
+        # pip.
+        lines.append("Fuji installed without Python only includes Python's standard library.")
+        lines.append("Tip: to use libraries like numpy or pandas, install Fuji")
+        lines.append("with Python (see Installation in the README) and run it from there.")
     else:
-        linhas.append(_t("Dica: instale com 'pip install {0}'.", falta.split('.')[0]))
-    corpo = "".join(f"║  {l}\n" for l in linhas)
-    return (_t("\n"
-               "╔══ ERRO FUJI — Bridge Python ════════════════\n"
-               "{0}╚═══════════════════════════════════════════════", corpo))
+        lines.append("Tip: install it with 'pip install {0}'.".format(missing.split('.')[0]))
+    body = "".join(f"║  {l}\n" for l in lines)
+    return (("\n"
+             "╔══ FUJI ERROR — Python Bridge ═══════════════\n"
+             "{0}╚═══════════════════════════════════════════════").format(body))
 
 
 def build_py_module_tree(path: list[str]):
-    """Importa módulo Python e constrói árvore de FujiModule.
+    """Imports a Python module and builds a tree of FujiModule.
 
-    Para path = ["py", "os", "path"]:
-        importa "os.path"
-        retorna FujiModule("py", {"os": FujiModule("os", {"path": FujiModule("path", py_module=<module os.path>)})})
+    For path = ["py", "os", "path"]:
+        imports "os.path"
+        returns FujiModule("py", {"os": FujiModule("os", {"path": FujiModule("path", py_module=<module os.path>)})})
 
-    Para path = ["os"] (import direto):
-        importa "os"
-        retorna FujiModule("os", py_module=<module os>)
+    For path = ["os"] (direct import):
+        imports "os"
+        returns FujiModule("os", py_module=<module os>)
 
-    Para path = ["py", "numpy"]:
-        importa "numpy"
-        retorna FujiModule("py", {"numpy": FujiModule("numpy", py_module=<module numpy>)})
+    For path = ["py", "numpy"]:
+        imports "numpy"
+        returns FujiModule("py", {"numpy": FujiModule("numpy", py_module=<module numpy>)})
     """
     mod_name = ".".join(path[1:] if path[0] == "py" else path)
     py_mod = import_py_module(mod_name)
@@ -97,29 +97,28 @@ def build_py_module_tree(path: list[str]):
     return current
 
 
-# ── Acesso a membros de objetos Python ───────────────────────────────────────
+# ── Members of Python objects ────────────────────────────────────────────────
 
 def py_getattr(obj, name: str):
-    """Acessa atributo de objeto Python com conversão de tipos.
+    """Reads an attribute of a Python object, converting the value.
 
-    O resultado passa por py_to_fuji() para conversão automática:
-    None → NULL, tuple → list, etc.
+    The result goes through py_to_fuji(): None becomes NULL, and so on.
     """
     val = getattr(obj, name)
     return py_to_fuji(val)
 
 
 def py_setattr(obj, name: str, value):
-    """Define atributo em objeto Python com conversão de tipos."""
+    """Sets an attribute of a Python object, converting the value."""
     setattr(obj, name, fuji_to_py(value))
 
 
 def py_call(obj, *args, **kwargs):
-    """Chama callable Python com conversão bidirecional de tipos.
+    """Calls a Python callable, converting values both ways.
 
-    1. Converte argumentos Fuji → Python (fuji_to_py)
-    2. Chama o callable
-    3. Converte resultado Python → Fuji (py_to_fuji)
+    1. Converts the arguments from Fuji to Python (fuji_to_py)
+    2. Calls it
+    3. Converts the result from Python to Fuji (py_to_fuji)
     """
     py_args = tuple(fuji_to_py(a) for a in args)
     py_kwargs = {k: fuji_to_py(v) for k, v in kwargs.items()}
@@ -128,31 +127,31 @@ def py_call(obj, *args, **kwargs):
 
 
 def py_call_method(obj, method_name: str, *args):
-    """Acessa método e chama em um passo."""
+    """Reads a method and calls it in one step."""
     method = getattr(obj, method_name)
     return py_call(method, *args)
 
 
-# ── Conversão bidirecional de tipos ─────────────────────────────────────────
+# ── Converting values both ways ─────────────────────────────────────────────
 
 def py_to_fuji(value):
-    """Converte valor Python para representação Fuji.
+    """Converts a Python value to the way Fuji represents it.
 
-    Regras de conversão:
-        None                        → NULL (FujiNull)
-        list                        → list (recursivo)
-        dict (exato, não subclasse) → dict (recursivo)
-        int | float | str | bool    → mantém (mesmo tipo)
-        tuple                       → mantém (tupla é útil para
-                                      indexação numpy/pandas via tup())
-        qualquer outro              → mantém como referência opaca
+    Rules:
+        None                         → NULL (FujiNull)
+        list                         → list (recursive)
+        dict (exact, not a subclass) → dict (recursive)
+        int | float | str | bool     → kept (same type)
+        tuple                        → kept (useful for numpy/pandas
+                                       indexing through tup())
+        anything else                → kept as an opaque reference
 
-    Referências opacas preservam a identidade do objeto Python e
-    permitem chamar métodos e acessar atributos através da bridge.
-    Tuplas NÃO são convertidas para list para que ``tup(a,b)`` continue
-    funcionando como índice para numpy/pandas (ex: mat[0,1]).
-    Subclasses de dict (ex: sklearn Bunch) não são convertidas
-    porque elas suportam acesso por atributo (bunch.data).
+    Opaque references keep the identity of the Python object, so its methods
+    and attributes stay available through the bridge.
+    Tuples are NOT converted to lists, so that ``tup(a,b)`` keeps working as an
+    index for numpy/pandas (e.g. mat[0,1]).
+    Subclasses of dict (e.g. sklearn's Bunch) are not converted because they
+    support access by attribute (bunch.data).
     """
     if value is None:
         return _interp("NULL")
@@ -161,27 +160,27 @@ def py_to_fuji(value):
     if isinstance(value, list):
         return [py_to_fuji(v) for v in value]
     if isinstance(value, (type({}.keys()), type({}.values()), type({}.items()))):
-        return [py_to_fuji(v) for v in value]      # d.keys() é lista na Fuji
+        return [py_to_fuji(v) for v in value]      # d.keys() is a list in Fuji
     if type(value) is dict:
         return {py_to_fuji(k): py_to_fuji(v) for k, v in value.items()}
-    # Mantém referências opacas (arrays, DataFrames, módulos, tuplas,
-    # subclasses de dict como sklearn Bunch, …)
+    # Opaque references stay as they are (arrays, DataFrames, modules, tuples, subclasses of
+    # dict such as sklearn's Bunch...)
     return value
 
 
-_SIMPLES = frozenset((int, float, str, bool))   # passam direto, sem conversão
+_SIMPLE = frozenset((int, float, str, bool))   # go straight through, with no conversion
 
 def fuji_to_py(value):
-    """Converte valor Fuji para representação Python.
+    """Converts a Fuji value to the way Python represents it.
 
-    Regras de conversão:
-        FujiNull    → None
-        list        → list (recursivo)
-        dict        → dict (recursivo)
-        int|float|str|bool → mantém
-        qualquer outro     → mantém (referência opaca)
+    Rules:
+        FujiNull           → None
+        list               → list (recursive)
+        dict               → dict (recursive)
+        int|float|str|bool → kept
+        anything else      → kept (opaque reference)
     """
-    if type(value) in _SIMPLES:
+    if type(value) in _SIMPLE:
         return value
     FN = _interp("FujiNull")
     if isinstance(value, FN):
@@ -192,5 +191,5 @@ def fuji_to_py(value):
         return [fuji_to_py(v) for v in value]
     if isinstance(value, dict):
         return {fuji_to_py(k): fuji_to_py(v) for k, v in value.items()}
-    # Referência opaca — passa direto
+    # Opaque reference: goes straight through
     return value

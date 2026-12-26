@@ -1,0 +1,51 @@
+// water-heater.fj — How long does a heater take to heat the water?
+//
+// Physics: the heat the water needs is Q = m · c · ΔT
+//   m  = mass of the water
+//   c  = specific heat of water (4186 J per kg and per kelvin)
+//   ΔT = how much the temperature rises (final - initial, comes out in K)
+// With heater power P, the time is t = Q / P (if no heat is lost).
+//
+// Run:  fuji water-heater.fj
+// Test: fuji --test .   (from inside this folder)
+
+import fuji.units
+import fuji.math
+
+let c_water = 4186 J / (1 kg * 1 K)
+
+fn time_to_heat(mass, start, end, power) {
+    let rise = end - start                 // temperature - temperature = difference in K
+    let heat = mass * c_water * rise
+    return heat / power
+}
+
+let kettle = time_to_heat(1.5 kg, 22 °C, 100 °C, 2 kW)
+let shower = time_to_heat(1 kg, 18 C, 38 C, 5.5 kW)
+
+print("1.5 L kettle, from 22 °C to 100 °C with 2 kW: {kettle.to("min")}")
+print("Each liter of the shower (18 → 38 °C, 5.5 kW): {shower}")
+print("In Fahrenheit, water boils at {100 °C .to("°F")}")
+
+// How many full kettles fit in a 20 L jug?
+print("A 20 L jug fills {20 L div 1.5 L} kettles")
+
+test "the kettle takes about 4 minutes" {
+    expect(fuji.math.round(kettle.value_in("min"), 1)).to_be(4.1)
+}
+
+test "a temperature difference comes out in kelvin" {
+    expect(str(100 C - 22 C)).to_be("78 K")
+}
+
+test "100 degrees Celsius is 212 Fahrenheit" {
+    expect(str(100 °C .to("°F"))).to_be("212 °F")
+}
+
+test "mean of two temperatures" {
+    expect(str(fuji.units.mean([18 C, 38 C]))).to_be("28 C")
+}
+
+test "div counts how many kettles fit" {
+    expect(20 L div 1.5 L).to_be(13)
+}

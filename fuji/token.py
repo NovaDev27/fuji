@@ -6,17 +6,17 @@ class TokenType(Enum):
     # ── Literais ──────────────────────────────────────────────────────────────
     INT        = auto()   # 42, 0, 999
     FLOAT      = auto()   # 3.14, 0.5
-    STRING     = auto()   # "Olá, Fuji"
-    INTERP     = auto()   # "Olá, {nome}" — texto com valor dentro (value = lista de partes)
+    STRING     = auto()   # "Hello, Fuji"
+    INTERP     = auto()   # "Hello, {name}": text with a value inside (value = list of parts)
     BOOL       = auto()   # true, false
     NULL       = auto()   # null
-    UNIT       = auto()   # unidade colada num número: 2 m/s, 500 ms, 90 grau
+    UNIT       = auto()   # unit after a number: 2 m/s, 500 ms, 90 deg
 
-    # ── Identificadores e palavras-chave ─────────────────────────────────────
-    IDENT      = auto()   # nome, x, minhaFuncao
+    # ── Identifiers and keywords ─────────────────────────────────────────────
+    IDENT      = auto()   # name, x, my_function
     KEYWORD    = auto()   # fn, let, if, for, ...
 
-    # ── Operadores aritméticos e lógicos ─────────────────────────────────────
+    # ── Arithmetic and logical operators ─────────────────────────────────────
     PLUS       = auto()   # +
     MINUS      = auto()   # -
     STAR       = auto()   # *
@@ -34,14 +34,14 @@ class TokenType(Enum):
     ASSIGN     = auto()   # =
 
     # ── Operadores especiais Fuji ─────────────────────────────────────────────
-    ARROW      = auto()   # ->   (retorno de função)
+    ARROW      = auto()   # ->   (what a function returns)
     SAFE_DOT   = auto()   # ?.   (acesso seguro nullable)
     COALESCE   = auto()   # ??   (fallback nullable)
-    QUESTION   = auto()   # ?    (tipo nullable T?)
-    SCOPE      = auto()   # ::   (resolução de escopo)
-    PROPAGATE  = auto()   # ?    depois de expressão (propaga Result)
+    QUESTION   = auto()   # ?    (nullable type T?)
+    SCOPE      = auto()   # ::   (scope resolution)
+    PROPAGATE  = auto()   # ?    after an expression (passes a Result on)
 
-    # ── Pontuação ────────────────────────────────────────────────────────────
+    # ── Punctuation ──────────────────────────────────────────────────────────
     LBRACE     = auto()   # {
     RBRACE     = auto()   # }
     LPAREN     = auto()   # (
@@ -65,29 +65,29 @@ class TokenType(Enum):
     EOF        = auto()
 
 
-# Palavras-chave reservadas de Fuji
+# Reserved words of Fuji
 KEYWORDS: set[str] = {
-    # Estrutura
-    "as", "fn", "let", "type", "modulo", "import", "pub", "impl",
-    # Controle
+    # Structure
+    "as", "fn", "let", "type", "import", "pub", "impl",
+    # Control
     "if", "else", "for", "while", "loop", "match", "return", "break", "continue",
     # Async
     "async", "await",
-    # Tipos especiais
+    # Special types
     "true", "false", "null",
-    # Lógica
+    # Logic
     "and", "or", "not", "in",
-    # Divisão inteira (// é comentário)
+    # Whole division (// is a comment)
     "div",
-    # Erros
+    # Errors
     "Result", "Ok", "Err",
-    # Testes
-    "test", "esperar",
-    # Modificadores
-    "imut", "immut", "extends",
+    # Tests
+    "test",
+    # Modifiers
+    "immut", "extends",
     # Interfaces
-    "interface", "para",
-    # Contexto e erros
+    "interface",
+    # Context and errors
     "with", "try", "catch",
 }
 

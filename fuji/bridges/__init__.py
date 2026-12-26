@@ -1,1 +1,1 @@
-# fuji/bridges — Pontes de interoperabilidade com outras linguagens
+# fuji/bridges: bridges to other languages

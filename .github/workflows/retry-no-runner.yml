@@ -1,0 +1,90 @@
+name: Retry jobs with no runner
+
+# Since November 2026 GitHub sometimes can't find a macOS machine
+# (https://github.com/actions/runner-images/issues/15291): the job stays 15 minutes
+# in the queue and is cancelled without running any step, with the note "The job was
+# not acquired by Runner". That is not a Fuji failure. Only those jobs run again
+# here, up to the 4th attempt of the run.
+#
+# It never repeats:
+#   - a real test failure (the job ran steps);
+#   - a job somebody cancelled ("The run was canceled by ...");
+#   - a run that also has a real failure: somebody needs to look at it;
+#   - an old run: if there is a newer run of the same workflow on the same
+#     branch, that is the one that counts.
+# If gh fails, the job fails with an error, instead of saying "nothing to retry".
+
+on:
+  workflow_run:
+    workflows: [CI, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: ${{ github.event.workflow_run.id }}
+      REPO: ${{ github.repository }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+    steps:
+      - name: Run again the jobs GitHub could not start
+        run: |
+          # Writes "no-runner N", "real-failure", "nothing", "old-run" or "gh-error".
+          diagnose() {
+            newest=$(gh run list -R "$REPO" --workflow "$WORKFLOW" --branch "$BRANCH" \
+                --event "$EVENT" --limit 1 --json databaseId -q '.[0].databaseId') \
+              || { echo "gh-error"; return; }
+            if [ -n "$newest" ] && [ "$newest" -gt "$RUN" ]; then
+              echo "old-run $newest"; return
+            fi
+            jobs=$(gh run view "$RUN" -R "$REPO" --json jobs \
+                -q '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .databaseId') \
+              || { echo "gh-error"; return; }
+            waiting=0
+            for job in $jobs; do
+              steps=$(gh api "repos/$REPO/actions/jobs/$job" -q '[.steps[]? | select(.conclusion != null and .conclusion != "skipped")] | length') \
+                || { echo "gh-error"; return; }
+              notes=$(gh api "repos/$REPO/check-runs/$job/annotations" -q '.[].message') \
+                || { echo "gh-error"; return; }
+              if [ "$steps" = 0 ] && echo "$notes" | grep -q "not acquired by Runner"; then
+                waiting=$((waiting + 1))
+              elif echo "$notes" | grep -q "canceled by"; then
+                :   # cancelled by somebody: leave it as it is
+              else
+                echo "real-failure"; return
+              fi
+            done
+            if [ "$waiting" -gt 0 ]; then echo "no-runner $waiting"; else echo "nothing"; fi
+          }
+
+          while :; do
+            state=$(diagnose)
+            attempt=$(gh run view "$RUN" -R "$REPO" --json attempt -q .attempt) || state="gh-error"
+            echo "Attempt $attempt: $state"
+            case "$state" in
+              nothing) echo "Nothing to retry."; exit 0 ;;
+              real-failure) echo "This run has a real test failure; not repeating anything."; exit 0 ;;
+              old-run*) echo "There is a newer run (${state#old-run }) on this branch; not repeating the old one."; exit 0 ;;
+              gh-error) echo "::error::Could not ask GitHub (gh failed). Check the run $RUN by hand."; exit 1 ;;
+            esac
+            if [ "$attempt" -ge 4 ]; then
+              echo "::error::GitHub had no machine in $attempt attempts in a row. Run it again later (Re-run failed jobs)."
+              exit 1
+            fi
+            gh run rerun "$RUN" -R "$REPO" --failed
+            sleep 30
+            gh run watch "$RUN" -R "$REPO" > /dev/null 2>&1 || true
+          done

@@ -1,3 +1,3 @@
-"""fuji/__main__.py — Suporte a `python -m fuji`"""
+"""fuji/__main__.py — makes `python -m fuji` work"""
 from fuji.cli import main
 main()

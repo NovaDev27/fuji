@@ -1,10 +1,10 @@
-// database.fj — Bridge Python para SQLite (Direta via py.sqlite3 e via fuji.db)
-// Uso: python main.py tests/examples/database.fj
+// database.fj — SQLite from Python (directly through py.sqlite3 and through fuji.db)
+// Usage: python main.py tests/examples/database.fj
 
-// ─── 1. Acesso direto via bridge py.sqlite3 ───────────────────────────────
+// ─── 1. Direct access through py.sqlite3 ──────────────────────────────────
 import py.sqlite3
 
-println("=== Bridge py.sqlite3 ===")
+println("=== py.sqlite3 ===")
 let conn1 = py.sqlite3.connect(":memory:")
 let cur1 = conn1.cursor()
 cur1.execute("CREATE TABLE users (id int, name text)")
@@ -16,7 +16,7 @@ for row in rows1 {
 }
 conn1.close()
 
-// ─── 2. Via fuji.db (Result<T,E>) ──────────────────────────────────────────
+// ─── 2. Through fuji.db (Result<T,E>) ──────────────────────────────────────
 import fuji.db
 
 println("=== fuji.db (Ok/Err) ===")
@@ -33,8 +33,8 @@ for row in rows2 {
 }
 fuji.db.sqlite_close(conn2)
 
-// ─── 3. Erro tratado como Err, sem traceback ──────────────────────────────
-let r_err = fuji.db.sqlite_execute(conn2, "SELECT * FROM tabela_x")
-println("erro esperado: " + str(r_err))
+// ─── 3. Error handled as Err, without a traceback ─────────────────────────
+let r_err = fuji.db.sqlite_execute(conn2, "SELECT * FROM table_x")
+println("expected error: " + str(r_err))
 
 println("OK - database.fj")

@@ -1,72 +1,69 @@
 """
-fuji/stdlib/serial.py — Conversa com Arduino (e outras placas) pela porta serial
+fuji/stdlib/serial.py: talks to an Arduino (and other boards) through the serial port
 
-O Arduino fica ligado no USB. A Fuji manda uma linha de texto ("LED 1") e
-lê a resposta ("OK"). Quem obedece é o programa que roda DENTRO do Arduino
-(o sketch .ino, em C++); a Fuji não roda no microcontrolador.
+The Arduino is plugged into USB. Fuji sends a line of text ("LED 1") and reads the
+answer ("OK"). What obeys is the program that runs INSIDE the Arduino (the .ino
+sketch, in C++); Fuji does not run on the microcontroller.
 
     import fuji.serial as serial
-
-    print(serial.portas())                   // ["COM3"] no Windows
-    let ard = serial.abrir("COM3", 9600)     // Linux/Raspberry: "/dev/ttyACM0"
-    print(ard.ler_linha(3 s))                // Ok("PRONTO")
-    ard.enviar("LED 1")
-    match ard.ler_linha(1 s) {
-        Ok(resposta) -> print("o Arduino disse", resposta)
-        Err(motivo) -> print("nada:", motivo)
+    print(serial.ports())                    // ["COM3"] on Windows
+    let ard = serial.open("COM3", 9600)      // Linux/Raspberry: "/dev/ttyACM0"
+    print(ard.read_line(3 s))                // Ok("READY")
+    ard.send("LED 1")
+    match ard.read_line(1 s) {
+        Ok(answer) -> print("the Arduino said", answer)
+        Err(reason) -> print("nothing:", reason)
     }
-    ard.fechar()
+    ard.close()
 
-ler_linha devolve Ok(texto) ou Err(motivo) — nunca trava pra sempre: se
-nada chegar no tempo limite, vem Err("Nada chegou em 1 s ...").
+read_line returns Ok(text) or Err(reason) and never hangs: if nothing arrives in
+time, you get Err("Nothing arrived in 1 s ...").
 
-Para treinar sem placa:
-  - serial.simulado() é um Arduino de mentira que roda o mesmo protocolo do
-    sketch trilhas/robotica/arduino/fuji_serial/fuji_serial.ino;
-  - serial.abrir("loop://") é uma porta em que tudo que você manda volta.
+To practice without a board:
+  - serial.simulated() is a make-believe Arduino that speaks the same protocol as the
+    sketch tracks/robotics/arduino/fuji_serial/fuji_serial.ino;
+  - serial.open("loop://") is a port where everything you send comes back.
 
-Usa o pyserial (só é carregado quando você abre uma porta de verdade).
+Uses pyserial (only loaded when you open a real port).
 """
 
 import time as _time
 
-from ..idiomas import t as _t
-from ..idiomas.nomes import apelidar as _apelidar
-from fuji.interpreter import FujiOk, FujiErr, mostrar_dentro as _mostrar
-from fuji.stdlib.unidades import Medida, _TEMPO
+from ..legacy import SERIAL_COMMANDS as _OLD_COMMANDS, add_old_names as _add_old_names
+from fuji.interpreter import FujiOk, FujiErr, show_inside as _show
+from fuji.stdlib.units import Measure, _TIME
 
-BAUD_PADRAO = 9600
+DEFAULT_BAUD = 9600
 _BAUDS = (300, 600, 1200, 2400, 4800, 9600, 14400, 19200, 28800, 31250, 38400,
           57600, 74880, 115200, 230400, 250000, 460800, 500000, 921600, 1000000, 2000000)
 
 
-def _erro(*linhas):
-    corpo = "\n".join(f"║  {l}" for l in linhas)
+def _error(*lines):
+    body = "\n".join(f"║  {l}" for l in lines)
     return RuntimeError(
-        _t("\n"
-           "╔══ ERRO FUJI — Serial ═════════════════════\n"
-           "{0}\n"
-           "╚═══════════════════════════════════════════", corpo)
+        ("\n"
+         "╔══ FUJI ERROR — Serial ════════════════════\n"
+         "{0}\n"
+         "╚═══════════════════════════════════════════").format(body)
     )
 
 
-def _tempo(valor, nome, exemplo, maximo):
-    if isinstance(valor, Medida) and valor._dim == _TEMPO:
-        s = float(valor._si)
+def _clock(value, name, example, maximum):
+    if isinstance(value, Measure) and value._dim == _TIME:
+        s = float(value._si)
         if s < 0:
-            raise _erro(_t("'{0}' não pode ser negativo ({1}).", nome, valor))
-        if s > maximo:
-            raise _erro(_t("'{0}' de {1} é longo demais: o máximo é {2} s.",
-                           nome, valor, format(maximo, "g")))
+            raise _error("'{0}' can't be negative ({1}).".format(name, value))
+        if s > maximum:
+            raise _error("'{0}' of {1} is too long: the maximum is {2} s.".format(name, value, format(maximum, "g")))
         return s
-    if isinstance(valor, Medida):
-        raise _erro(_t("'{0}' precisa ser um tempo, mas veio {1} ({2}).", nome, valor, valor.tipo),
-                    _t("Exemplo: {0}", exemplo))
-    if isinstance(valor, (int, float)) and not isinstance(valor, bool):
-        raise _erro(_t("'{0}' veio como número sem unidade ({1}).", nome, _mostrar(valor)),
-                    _t("Escreva a unidade junto. Exemplo: {0}", exemplo))
-    raise _erro(_t("'{0}' precisa ser um tempo, mas veio {1}.", nome, _mostrar(valor)),
-                _t("Exemplo: {0}", exemplo))
+    if isinstance(value, Measure):
+        raise _error("'{0}' must be a time, but got {1} ({2}).".format(name, value, value.kind),
+                    "Example: {0}".format(example))
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        raise _error("'{0}' came as a number without a unit ({1}).".format(name, _show(value)),
+                    "Write the unit with it. Example: {0}".format(example))
+    raise _error("'{0}' must be a time, but got {1}.".format(name, _show(value)),
+                "Example: {0}".format(example))
 
 
 def _pyserial():
@@ -74,169 +71,168 @@ def _pyserial():
         import serial as ps
         import serial.tools.list_ports  # noqa: F401
     except ImportError:
-        raise _erro(_t("Falta o pyserial, a biblioteca que a Fuji usa pra conversar pela porta USB."),
-                    _t("Se você instalou a Fuji pelo pip: pip install pyserial"),
-                    _t("Para treinar sem placa: serial.simulado()"))
+        raise _error("pyserial is missing, the library Fuji uses to talk over USB.",
+                    "If you installed Fuji with pip: pip install pyserial",
+                    "To practice without a board: serial.simulated()")
     return ps
 
 
-def _listar(ps):
+def _list(ps):
     return sorted(ps.tools.list_ports.comports(), key=lambda p: p.device)
 
 
-def portas():
-    """Nomes das portas seriais que existem agora (ex.: ["COM3"])."""
+def ports():
+    """Names of the serial ports that exist right now (e.g. ["COM3"])."""
     ps = _pyserial()
     try:
-        return [p.device for p in _listar(ps)]
+        return [p.device for p in _list(ps)]
     except Exception as e:
-        raise _erro(_t("Não consegui listar as portas seriais deste computador."),
-                    _t("Detalhe técnico: {0}", e))
+        raise _error("Could not list the serial ports of this computer.",
+                    "Technical detail: {0}".format(e))
 
 
-def _portas_agora(ps):
+def _ports_now(ps):
     try:
-        achadas = _listar(ps)
+        found = _list(ps)
     except Exception:
-        return _t("Não consegui listar as portas deste computador.")
-    if not achadas:
-        return (_t("Nenhuma porta serial apareceu: o Arduino está no USB? O cabo é de dados? (tem "
-                   "cabo que só carrega)"))
-    nomes = ", ".join(p.device + (f" ({p.description})"
+        return "Could not list the ports of this computer."
+    if not found:
+        return ("No serial port showed up: is the Arduino on USB? Is it a data cable? (some cables only charge)")
+    names = ", ".join(p.device + (f" ({p.description})"
                                   if p.description and p.description not in ("n/a", p.device)
                                   else "")
-                      for p in achadas)
-    return _t("Portas que existem agora: {0}", nomes)
+                      for p in found)
+    return "Ports that exist now: {0}".format(names)
 
 
-def _erro_ao_abrir(nome, e, ps):
-    texto = str(e)
-    if any(x in texto for x in ("FileNotFoundError", "No such file", "could not find")) \
+def _open_error(name, e, ps):
+    text = str(e)
+    if any(x in text for x in ("FileNotFoundError", "No such file", "could not find")) \
             or getattr(e, "errno", None) == 2:
-        return _erro(_t('Não achei a porta "{0}".', nome),
-                     _portas_agora(ps),
-                     _t("No Windows a porta é COMn; no Linux e no Raspberry, /dev/ttyACM0 ou /dev/ttyUSB0."))
-    if any(x in texto for x in ("PermissionError", "Permission denied", "Access is denied",
+        return _error('The port "{0}" was not found.'.format(name),
+                     _ports_now(ps),
+                     "On Windows the port is COMn; on Linux and Raspberry, /dev/ttyACM0 or /dev/ttyUSB0.")
+    if any(x in text for x in ("PermissionError", "Permission denied", "Access is denied",
                                 "Acesso negado", "busy", "Errno 13", "Errno 16")) \
             or getattr(e, "errno", None) in (13, 16):
-        return _erro(_t('A porta "{0}" está ocupada ou sem permissão.', nome),
-                     _t("Feche o Monitor Serial da IDE do Arduino (ou outro programa usando a porta)."),
-                     _t("No Linux/Raspberry: sudo usermod -a -G dialout $USER e saia e entre de novo."))
-    return _erro(_t('Não consegui abrir a porta "{0}".', nome),
-                 _portas_agora(ps),
-                 _t("Detalhe técnico: {0}", texto))
+        return _error('The port "{0}" is busy or has no permission.'.format(name),
+                     "Close the Serial Monitor of the Arduino IDE (or another program using the port).",
+                     "On Linux/Raspberry: sudo usermod -a -G dialout $USER then log out and log in again.")
+    return _error('Could not open the port "{0}".'.format(name),
+                 _ports_now(ps),
+                 "Technical detail: {0}".format(text))
 
 
-def abrir(porta, baud=BAUD_PADRAO, espera=None):
-    """Abre a porta (ex.: "COM3", "/dev/ttyACM0" ou "loop://") e devolve uma Porta.
+def open_(port, baud=DEFAULT_BAUD, wait=None):
+    """Opens the port (e.g. "COM3", "/dev/ttyACM0" or "loop://") and returns a Port.
 
-    espera: quanto esperar depois de abrir. O Arduino reinicia quando a porta
-    abre e leva uns 2 s pra ficar pronto, então o padrão é 2 s ("loop://": 0).
+    wait: how long to wait after opening. The Arduino restarts when the port opens and
+    takes about 2 s to be ready, so the default is 2 s ("loop://": 0).
     """
-    if not isinstance(porta, str) or not porta.strip():
-        raise _erro(_t("A porta é um texto com o nome dela, mas veio {0}.", _mostrar(porta)),
-                    _t('Exemplo: serial.abrir("COM3", 9600)  // Linux: "/dev/ttyACM0"'),
-                    _t("Para ver as que existem: print(serial.portas())"))
-    porta = porta.strip()
+    if not isinstance(port, str) or not port.strip():
+        raise _error("The port is a text with its name, but got {0}.".format(_show(port)),
+                    'Example: serial.open("COM3", 9600)  // Linux: "/dev/ttyACM0"',
+                    "To see the ones that exist: print(serial.ports())")
+    port = port.strip()
     if isinstance(baud, bool) or not isinstance(baud, int) or baud not in _BAUDS:
-        raise _erro(_t("Velocidade (baud) {0} não é uma das comuns.", _mostrar(baud)),
-                    _t("Use a mesma do Serial.begin(...) do Arduino: 9600 ou 115200 são as mais usadas."))
-    loop = porta.startswith("loop://")
-    if espera is None:
-        esp = 0.0 if loop else 2.0
+        raise _error("The speed (baud) {0} is not a common one.".format(_show(baud)),
+                    "Use the same as Serial.begin(...) on the Arduino: 9600 or 115200 are the most used.")
+    loop = port.startswith("loop://")
+    if wait is None:
+        special = 0.0 if loop else 2.0
     else:
-        esp = _tempo(espera, _t("espera"), _t('serial.abrir("COM3", 9600, espera = 2 s)'), 10)
+        special = _clock(wait, "wait", 'serial.open("COM3", 9600, wait = 2 s)', 10)
     ps = _pyserial()
     try:
-        con = ps.serial_for_url(porta, baudrate=baud, timeout=1, write_timeout=2)
+        con = ps.serial_for_url(port, baudrate=baud, timeout=1, write_timeout=2)
     except Exception as e:
-        raise _erro_ao_abrir(porta, e, ps)
-    if esp:
-        _time.sleep(esp)
-    return Porta(con, porta, baud)
+        raise _open_error(port, e, ps)
+    if special:
+        _time.sleep(special)
+    return Port(con, port, baud)
 
 
-def simulado(sensor=512):
-    """Uma Porta ligada num Arduino de mentira (mesmo protocolo do fuji_serial.ino)."""
-    placa = ArduinoSimulado(sensor)
-    return Porta(placa, _t("simulado"), BAUD_PADRAO, placa)
+def simulated(sensor=512):
+    """A Port connected to a make-believe Arduino (same protocol as fuji_serial.ino)."""
+    board = SimulatedArduino(sensor)
+    return Port(board, "simulated", DEFAULT_BAUD, board)
 
 
-# ── A porta aberta ──────────────────────────────────────────────────────────
+# ── An open port ────────────────────────────────────────────────────────────
 
-class Porta:
-    def __init__(self, con, nome, baud, arduino=None):
+class Port:
+    def __init__(self, con, name, baud, arduino=None):
         self._con = con
-        self.nome = nome
+        self.name = name
         self.baud = baud
-        self.arduino = arduino       # só no simulado: o Arduino de mentira
-        self._aberta = True
+        self.arduino = arduino       # simulated only: the make-believe Arduino
+        self._is_open = True
 
     @property
-    def aberta(self):
-        return self._aberta
+    def is_open(self):
+        return self._is_open
 
-    def _conferir(self):
-        if not self._aberta:
-            raise _erro(_t('A porta "{0}" já foi fechada.', self.nome),
-                        _t('Abra de novo: serial.abrir("{0}", {1})', self.nome, self.baud))
+    def _check(self):
+        if not self._is_open:
+            raise _error('The port "{0}" was already closed.'.format(self.name),
+                        'Open it again: serial.open("{0}", {1})'.format(self.name, self.baud))
 
-    def _io(self, acao, verbo):
+    def _io(self, action, verb):
         try:
-            return acao()
+            return action()
         except RuntimeError:
             raise
         except Exception as e:
             if type(e).__name__ == "SerialTimeoutException":
-                raise _erro(_t('A placa em "{0}" não está recebendo (o envio travou).', self.nome),
-                            _t("Ela travou ou o programa dela não lê a serial. Aperte o reset dela."))
-            raise _erro(_t('A conexão com "{0}" caiu ao {1}.', self.nome, verbo),
-                        _t("O cabo saiu ou a placa reiniciou? Feche e abra a porta de novo."),
-                        _t("Detalhe técnico: {0}", e))
+                raise _error('The board on "{0}" is not receiving (sending got stuck).'.format(self.name),
+                            "It froze or its program does not read the serial. Press its reset button.")
+            raise _error('The connection with "{0}" dropped while trying to {1}.'.format(self.name, verb),
+                        "Did the cable come out or the board restart? Close the port and open it again.",
+                        "Technical detail: {0}".format(e))
 
-    def enviar(self, texto):
-        """Manda uma linha de texto (a Fuji põe o fim de linha "\\n")."""
-        if not isinstance(texto, str):
-            raise _erro(_t("enviar() manda texto, mas veio {0}.", _mostrar(texto)),
-                        _t('Exemplo: ard.enviar("LED 1")  ou  ard.enviar("V " + str(120))'))
-        self._conferir()
-        dados = (texto + "\n").encode("utf-8")
-        self._io(lambda: (self._con.write(dados), self._con.flush()), _t("enviar"))
+    def send(self, text):
+        """Sends a line of text (Fuji adds the line ending "\\n")."""
+        if not isinstance(text, str):
+            raise _error("send() sends text, but got {0}.".format(_show(text)),
+                        'Example: ard.send("LED 1")  or  ard.send("V " + str(120))')
+        self._check()
+        data = (text + "\n").encode("utf-8")
+        self._io(lambda: (self._con.write(data), self._con.flush()), "send")
 
-    def ler_linha(self, tempo_limite=None):
-        """Espera uma linha. Devolve Ok(texto) ou Err(motivo) se o tempo acabar."""
-        if tempo_limite is None:
-            t, rotulo = 1.0, "1 s"
+    def read_line(self, timeout=None):
+        """Waits for a line. Returns Ok(text), or Err(reason) if time runs out."""
+        if timeout is None:
+            t, label = 1.0, "1 s"
         else:
-            t = _tempo(tempo_limite, _t("tempo_limite"), _t("ard.ler_linha(2 s)"), 60)
-            rotulo = str(tempo_limite)
-        self._conferir()
+            t = _clock(timeout, "timeout", "ard.read_line(2 s)", 60)
+            label = str(timeout)
+        self._check()
 
-        def ler():
+        def read():
             self._con.timeout = t
             return self._con.readline()
 
-        bruto = self._io(ler, _t("ler"))
-        if not bruto:
-            return FujiErr(_t("Nada chegou em {0}.", rotulo))
-        texto = bytes(bruto).decode("utf-8", errors="replace")
-        if not texto.endswith("\n"):
-            return FujiErr(_t("Chegou só um pedaço, sem fim de linha: {0}", _mostrar(texto)))
-        return FujiOk(texto.rstrip("\r\n"))
+        raw = self._io(read, "read")
+        if not raw:
+            return FujiErr("Nothing arrived in {0}.".format(label))
+        text = bytes(raw).decode("utf-8", errors="replace")
+        if not text.endswith("\n"):
+            return FujiErr("Only a piece arrived, without an end of line: {0}".format(_show(text)))
+        return FujiOk(text.rstrip("\r\n"))
 
-    def perguntar(self, texto, tempo_limite=None):
-        """enviar(texto) e já ler_linha(tempo_limite): Ok(resposta) ou Err(motivo)."""
-        self.enviar(texto)
-        return self.ler_linha(tempo_limite)
+    def ask(self, text, timeout=None):
+        """send(text) and then read_line(timeout): Ok(answer) or Err(reason)."""
+        self.send(text)
+        return self.read_line(timeout)
 
-    def limpar(self):
-        """Joga fora o que chegou e ainda não foi lido."""
-        self._conferir()
-        self._io(lambda: self._con.reset_input_buffer(), _t("limpar"))
+    def clear(self):
+        """Throws away what arrived and was not read yet."""
+        self._check()
+        self._io(lambda: self._con.reset_input_buffer(), "clear")
 
-    def fechar(self):
-        if self._aberta:
-            self._aberta = False
+    def close(self):
+        if self._is_open:
+            self._is_open = False
             try:
                 self._con.close()
             except Exception:
@@ -246,97 +242,95 @@ class Porta:
         return self
 
     def __exit__(self, *_):
-        self.fechar()
+        self.close()
         return False
 
     def __str__(self):
-        return _t('Porta("{0}", {1}, {2})',
-                  self.nome, self.baud, _t("aberta") if self._aberta else _t("fechada"))
+        return 'Port("{0}", {1}, {2})'.format(self.name, self.baud, "open" if self._is_open else "closed")
 
     __repr__ = __str__
 
 
-# ── Arduino de mentira ──────────────────────────────────────────────────────
+# ── A make-believe Arduino ──────────────────────────────────────────────────
 
-class ArduinoSimulado:
-    """Finge ser o Arduino rodando o fuji_serial.ino:
+class SimulatedArduino:
+    """Pretends to be an Arduino running fuji_serial.ino:
 
-      ao ligar  -> "PRONTO"
-      "LED 1"   -> acende o LED, responde "OK"
-      "LED 0"   -> apaga o LED, responde "OK"
-      "LER"     -> responde "SENSOR 512" (leitura do A0, de 0 a 1023)
-      outra     -> "ERRO comando desconhecido"
+      power on  -> "READY"
+      "LED 1"   -> turns the LED on, answers "OK"
+      "LED 0"   -> turns the LED off, answers "OK"
+      "READ"    -> answers "SENSOR 512" (reading of A0, from 0 to 1023)
+      other     -> "ERROR unknown command"
     """
 
     def __init__(self, sensor=512):
         self.led = 0
         self.sensor = sensor
-        self.recebidos = []          # comandos que chegaram, na ordem
+        self.received = []          # commands that arrived, in order
         self.timeout = 1
-        self._entrada = bytearray()
-        self._saida = bytearray(_t("PRONTO").encode() + b"\r\n")
+        self._entry = bytearray()
+        self._output_text = bytearray("READY".encode() + b"\r\n")
 
     @property
     def sensor(self):
         return self._sensor
 
     @sensor.setter
-    def sensor(self, valor):
-        if isinstance(valor, bool) or not isinstance(valor, int) or not 0 <= valor <= 1023:
-            raise _erro(_t("O sensor do Arduino lê de 0 a 1023 (número inteiro), mas veio {0}.",
-                           _mostrar(valor)),
-                        _t("Exemplo: ard.arduino.sensor = 700"))
-        self._sensor = valor
+    def sensor(self, value):
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 1023:
+            raise _error("The Arduino sensor reads 0 to 1023 (whole number), but got {0}.".format(_show(value)),
+                        "Example: ard.arduino.sensor = 700")
+        self._sensor = value
 
-    def _responder(self, cmd):
-        self.recebidos.append(cmd)
+    def _reply(self, cmd):
+        self.received.append(cmd)
         if cmd in ("LED 1", "LED 0"):
             self.led = int(cmd[-1])
-            resposta = "OK"
-        elif cmd in ("LER", "READ"):
-            resposta = f"SENSOR {self._sensor}"
+            response = "OK"
+        elif _OLD_COMMANDS.get(cmd, cmd) == "READ":
+            response = f"SENSOR {self._sensor}"
         else:
-            resposta = _t("ERRO comando desconhecido")
-        self._saida += resposta.encode() + b"\r\n"
+            response = "ERROR unknown command"
+        self._output_text += response.encode() + b"\r\n"
 
-    # a mesma cara de uma porta do pyserial (o que a Porta usa)
-    def write(self, dados):
-        self._entrada += dados
-        while b"\n" in self._entrada:
-            linha, _, resto = bytes(self._entrada).partition(b"\n")
-            self._entrada = bytearray(resto)
-            self._responder(linha.decode("utf-8", errors="replace").strip())
-        return len(dados)
+    # looks the same as a pyserial port (what Port uses)
+    def write(self, data):
+        self._entry += data
+        while b"\n" in self._entry:
+            line, _, rest = bytes(self._entry).partition(b"\n")
+            self._entry = bytearray(rest)
+            self._reply(line.decode("utf-8", errors="replace").strip())
+        return len(data)
 
     def flush(self):
         pass
 
     def readline(self):
-        fim = self._saida.find(b"\n")
-        if fim < 0:                  # sem linha completa: o tempo limite "acabou" na hora
-            dados, self._saida = bytes(self._saida), bytearray()
-            return dados
-        dados = bytes(self._saida[:fim + 1])
-        del self._saida[:fim + 1]
-        return dados
+        end = self._output_text.find(b"\n")
+        if end < 0:                  # no complete line: the time limit "ran out" right away
+            data, self._output_text = bytes(self._output_text), bytearray()
+            return data
+        data = bytes(self._output_text[:end + 1])
+        del self._output_text[:end + 1]
+        return data
 
     def reset_input_buffer(self):
-        self._saida.clear()
+        self._output_text.clear()
 
     def close(self):
         pass
 
     def __str__(self):
-        return _t("ArduinoSimulado(led={0}, sensor={1})", self.led, self._sensor)
+        return "SimulatedArduino(led={0}, sensor={1})".format(self.led, self._sensor)
 
     __repr__ = __str__
 
 
 MODULE = {
-    "portas": portas,
-    "abrir": abrir,
-    "simulado": simulado,
-    "BAUD_PADRAO": BAUD_PADRAO,
+    "ports": ports,
+    "open": open_,
+    "simulated": simulated,
+    "DEFAULT_BAUD": DEFAULT_BAUD,
 }
 
-_apelidar(globals())          # os nomes em inglês (fuji/idiomas/nomes.py)
+_add_old_names(globals())          # names from before 2.0 (fuji/legacy.py)

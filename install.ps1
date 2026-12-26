@@ -1,142 +1,150 @@
 <#
 .SYNOPSIS
-    Instala a Fuji sem precisar de Python (Windows).
+    Installs Fuji without needing Python (Windows).
 .DESCRIPTION
-    Baixa o pacote da Fuji da pagina de releases do GitHub, confere o SHA-256,
-    extrai em %LOCALAPPDATA%\Programs\Fuji e coloca essa pasta no PATH do
-    usuario (sem pedir administrador). Rodar de novo atualiza.
+    Downloads the Fuji package from the GitHub releases page, checks the SHA-256,
+    extracts it into %LOCALAPPDATA%\Programs\Fuji and puts that folder in the
+    user's PATH (no administrator needed). Run it again to update.
 
-    Uso (uma linha, colada direto no PowerShell):
+    Use (one line, pasted straight into PowerShell):
         irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex
 
-    Colado direto (sem "powershell -c" em volta) o script roda na propria
-    janela: o "fuji" ja funciona nela, e a politica de execucao padrao
-    (Restricted) nao atrapalha, porque nada e rodado como arquivo .ps1.
-    A forma "powershell -ExecutionPolicy Bypass -c ..." falhou com erro de
-    parse num Windows 11 real (14/12/2026) e saiu do README.
+    Pasted directly (without "powershell -c" around it) the script runs in the
+    window itself: "fuji" already works in it, and the default execution policy
+    (Restricted) does not get in the way, because nothing runs as a .ps1 file.
+    The form "powershell -ExecutionPolicy Bypass -c ..." failed with a parse
+    error on a real Windows 11 (2026-12-14) and was removed from the README.
 
-    Opcoes, por variavel de ambiente (antes do comando acima):
-        $env:FUJI_VERSAO = "v0.3.0"   instala essa versao (padrao: a ultima estavel;
-                                      se ainda nao houver estavel, a pre-release mais nova)
-        $env:FUJI_DESTINO = "C:\..."  instala em outra pasta
-        $env:FUJI_SEM_PATH = "1"      nao mexe no PATH
-        $env:FUJI_DESINSTALAR = "1"   remove a Fuji e tira a pasta do PATH
+    Options, as environment variables (set before the command above):
+        $env:FUJI_VERSION = "v0.3.0"   installs that version (default: the latest stable;
+                                       if there is no stable one yet, the newest pre-release)
+        $env:FUJI_DEST = "C:\..."      installs into another folder
+        $env:FUJI_NO_PATH = "1"        leaves the PATH alone
+        $env:FUJI_UNINSTALL = "1"      removes Fuji and takes the folder out of the PATH
 
-    Quem mexe no codigo da Fuji (com Python): use o install-dev.ps1.
+    Working on Fuji's own code (with Python): use install-dev.ps1.
 
-    O arquivo fica sem acento de proposito: o PowerShell 5 do Windows le
-    script sem BOM como ANSI e estragaria as letras acentuadas.
+    The file has no accented letters on purpose: Windows PowerShell 5 reads a
+    script without a BOM as ANSI and would garble them.
 #>
 
-# Tudo fica dentro de uma funcao: com "irm | iex", um "exit" fecharia a janela
-# do PowerShell da pessoa. So saimos com codigo de erro quando rodamos como
-# arquivo (.\install.ps1), que e o que o CI faz.
+# Everything is inside a function: with "irm | iex", an "exit" would close the
+# person's PowerShell window. We only leave with an error code when running as a
+# file (.\install.ps1), which is what CI does.
 function Install-Fuji {
     $ErrorActionPreference = "Stop"
-    $ProgressPreference = "SilentlyContinue"   # a barra de progresso deixa o download do PowerShell 5 muito lento
+    $ProgressPreference = "SilentlyContinue"   # the progress bar makes downloads very slow on PowerShell 5
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $Repo = "NovaDev27/fuji"
 
-    $Destino = $env:FUJI_DESTINO
-    if (-not $Destino) { $Destino = Join-Path $env:LOCALAPPDATA "Programs\Fuji" }
-    $Pasta = Join-Path $Destino "fuji"            # o pacote traz a pasta fuji\ com fuji.exe dentro
-    $Exe = Join-Path $Pasta "fuji.exe"
+    $WantVersion = $env:FUJI_VERSION
+    $Dest = $env:FUJI_DEST
+    $NoPath = $env:FUJI_NO_PATH -eq "1"
+    $Uninstall = $env:FUJI_UNINSTALL -eq "1"
 
-    function Write-Erro([string[]]$Linhas) {
+    if (-not $Dest) { $Dest = Join-Path $env:LOCALAPPDATA "Programs\Fuji" }
+    $Folder = Join-Path $Dest "fuji"              # the package brings the folder fuji\ with fuji.exe inside
+    $Exe = Join-Path $Folder "fuji.exe"
+
+    function Write-FujiError([string[]]$Lines) {
         Write-Host ""
-        Write-Host "== ERRO FUJI ================================="
-        foreach ($l in $Linhas) { Write-Host "  $l" }
+        Write-Host "== FUJI ERROR ================================"
+        foreach ($l in $Lines) { Write-Host "  $l" }
         Write-Host "=============================================="
     }
 
-    function Get-PathUsuario {
-        # Le do registro sem expandir %VARIAVEIS%, para nao estragar o PATH ao gravar de volta.
-        $chave = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment")
-        $valor = $chave.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
-        $chave.Close()
-        return [string]$valor
+    function Get-UserPath {
+        # Reads from the registry without expanding %VARIABLES%, so the PATH is not damaged when written back.
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment")
+        $value = $key.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+        $key.Close()
+        return [string]$value
     }
 
-    function Set-PathUsuario([string]$Valor) {
-        $chave = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
-        $chave.SetValue("Path", $Valor, [Microsoft.Win32.RegistryValueKind]::ExpandString)
-        $chave.Close()
-        # Avisa as janelas abertas (Explorer, terminais novos) que o PATH mudou.
-        [Environment]::SetEnvironmentVariable("FUJI_AVISO_PATH", "1", "User")
-        [Environment]::SetEnvironmentVariable("FUJI_AVISO_PATH", $null, "User")
+    function Set-UserPath([string]$Value) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("Environment", $true)
+        $key.SetValue("Path", $Value, [Microsoft.Win32.RegistryValueKind]::ExpandString)
+        $key.Close()
+        # Tells the open windows (Explorer, new terminals) that the PATH changed.
+        [Environment]::SetEnvironmentVariable("FUJI_PATH_NOTICE", "1", "User")
+        [Environment]::SetEnvironmentVariable("FUJI_PATH_NOTICE", $null, "User")
     }
 
-    function Test-MesmaPasta([string]$A, [string]$B) {
+    function Test-SameFolder([string]$A, [string]$B) {
         $x = [Environment]::ExpandEnvironmentVariables($A).TrimEnd("\")
         $y = [Environment]::ExpandEnvironmentVariables($B).TrimEnd("\")
         return $x -ieq $y
     }
 
-    # -- Desinstalar -----------------------------------------------------------
+    # -- Uninstall -------------------------------------------------------------
 
-    if ($env:FUJI_DESINSTALAR -eq "1") {
-        # So apaga o que a Fuji criou: $Destino pode ser uma pasta da pessoa
-        # (FUJI_DESTINO), com outros arquivos dentro.
+    if ($Uninstall) {
+        # Only deletes what Fuji created: $Dest may be a folder of the person's
+        # (FUJI_DEST), with other files inside.
         if (Test-Path -LiteralPath $Exe) {
             try {
-                Remove-Item -Recurse -Force -LiteralPath $Pasta
+                Remove-Item -Recurse -Force -LiteralPath $Folder
             } catch {
-                Write-Erro @("Nao deu para apagar $Pasta.",
-                             "Feche os terminais que estao rodando a Fuji e rode de novo.")
+                Write-FujiError @("Could not delete $Folder.",
+                                  "Close the terminals that are running Fuji and run this again.")
                 return $false
             }
         }
-        # O que o instalador de dois cliques registrou, se foi ele que instalou aqui.
+        # What the two-click installer registered, if it was the one that installed here.
         $apps = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Fuji"
-        $local = (Get-ItemProperty -LiteralPath $apps -ErrorAction SilentlyContinue).InstallLocation
-        if ($local -and (Test-MesmaPasta $local $Destino)) {
+        $location = (Get-ItemProperty -LiteralPath $apps -ErrorAction SilentlyContinue).InstallLocation
+        if ($location -and (Test-SameFolder $location $Dest)) {
             Remove-Item -Recurse -Force -LiteralPath $apps
-            $tipo = "HKCU:\Software\Classes\Fuji.Programa"
-            if (Test-Path -LiteralPath $tipo) { Remove-Item -Recurse -Force -LiteralPath $tipo }
+            $types = "Fuji.Program", "Fuji.Programa"          # the second one: before 2.1
+            foreach ($type in $types) {
+                $key = "HKCU:\Software\Classes\$type"
+                if (Test-Path -LiteralPath $key) { Remove-Item -Recurse -Force -LiteralPath $key }
+            }
             $fj = "HKCU:\Software\Classes\.fj"
-            if ((Get-ItemProperty -LiteralPath $fj -ErrorAction SilentlyContinue).'(default)' -eq "Fuji.Programa") {
+            if ((Get-ItemProperty -LiteralPath $fj -ErrorAction SilentlyContinue).'(default)' -in $types) {
                 Remove-ItemProperty -LiteralPath $fj -Name "(default)"
             }
-            foreach ($arquivo in (Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"),
-                                 (Join-Path $Destino "desinstalar.exe")) {
-                if (Test-Path -LiteralPath $arquivo) { Remove-Item -Force -LiteralPath $arquivo }
+            foreach ($file in (Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"),
+                              (Join-Path $Dest "uninstall.exe"),
+                              (Join-Path $Dest "desinstalar.exe")) {
+                if (Test-Path -LiteralPath $file) { Remove-Item -Force -LiteralPath $file }
             }
         }
-        if ((Test-Path -LiteralPath $Destino) -and -not (Get-ChildItem -Force -LiteralPath $Destino)) {
-            Remove-Item -Force -LiteralPath $Destino
+        if ((Test-Path -LiteralPath $Dest) -and -not (Get-ChildItem -Force -LiteralPath $Dest)) {
+            Remove-Item -Force -LiteralPath $Dest
         }
-        if ($env:FUJI_SEM_PATH -ne "1") {
-            $partes = @((Get-PathUsuario) -split ";" | Where-Object { $_ -and -not (Test-MesmaPasta $_ $Pasta) })
-            Set-PathUsuario ($partes -join ";")
-            $env:Path = (@($env:Path -split ";" | Where-Object { $_ -and -not (Test-MesmaPasta $_ $Pasta) })) -join ";"
+        if (-not $NoPath) {
+            $parts = @((Get-UserPath) -split ";" | Where-Object { $_ -and -not (Test-SameFolder $_ $Folder) })
+            Set-UserPath ($parts -join ";")
+            $env:Path = (@($env:Path -split ";" | Where-Object { $_ -and -not (Test-SameFolder $_ $Folder) })) -join ";"
         }
-        Write-Host "Fuji removida de $Destino."
+        Write-Host "Fuji removed from $Dest."
         return $true
     }
 
-    # -- 1. Qual pacote ---------------------------------------------------------
+    # -- 1. Which package -------------------------------------------------------
 
-    $arq = $env:PROCESSOR_ARCHITEW6432
-    if (-not $arq) { $arq = $env:PROCESSOR_ARCHITECTURE }
-    if ($arq -eq "ARM64") {
-        Write-Host "  Windows ARM: usando o pacote x64 (o Windows roda ele por emulacao)."
-    } elseif ($arq -ne "AMD64") {
-        Write-Erro @("Este Windows e de 32 bits ($arq).",
-                     "A Fuji pronta so existe para 64 bits. Use a instalacao com Python:",
-                     "  https://github.com/$Repo#instala%C3%A7%C3%A3o-com-python-para-desenvolver")
+    $arch = $env:PROCESSOR_ARCHITEW6432
+    if (-not $arch) { $arch = $env:PROCESSOR_ARCHITECTURE }
+    if ($arch -eq "ARM64") {
+        Write-Host "  Windows ARM: using the x64 package (Windows runs it through emulation)."
+    } elseif ($arch -ne "AMD64") {
+        Write-FujiError @("This Windows is 32-bit ($arch).",
+                          "The ready-made Fuji only exists for 64 bits. Install it with Python:",
+                          "  https://github.com/$Repo#install")
         return $false
     }
-    $Sufixo = "-windows-x64.zip"
+    $Suffix = "-windows-x64.zip"
 
-    # -- 2. Qual versao ---------------------------------------------------------
+    # -- 2. Which version -------------------------------------------------------
 
-    $Tag = $env:FUJI_VERSAO
+    $Tag = $WantVersion
     try {
         if (-not $Tag) {
-            # 1o: o endereco /releases/latest do site redireciona para a tag da ultima
-            # versao estavel (nao gasta o limite de 60 consultas por hora da API,
-            # que uma sala de aula inteira atras do mesmo IP esgotaria).
+            # 1st: the site address /releases/latest redirects to the tag of the latest
+            # stable version (it does not spend the API limit of 60 requests per hour,
+            # which a whole classroom behind the same IP would use up).
             try {
                 $r = Invoke-WebRequest -UseBasicParsing -Method Head "https://github.com/$Repo/releases/latest"
                 if ($r.BaseResponse.ResponseUri) { $final = $r.BaseResponse.ResponseUri.AbsoluteUri }   # PowerShell 5
@@ -144,24 +152,24 @@ function Install-Fuji {
                 if ($final -match "/releases/tag/([^/?#]+)") { $Tag = [Uri]::UnescapeDataString($Matches[1]) }
             } catch { }
             if (-not $Tag) {
-                # Sem versao estavel ainda: pega a release mais nova (pode ser pre-release).
-                # 2o: a API, que so lista release ja publicada.
+                # No stable version yet: take the newest release (it may be a pre-release).
+                # 2nd: the API, which only lists releases already published.
                 try {
-                    $lista = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases?per_page=10"
-                    $Tag = @($lista | Where-Object { -not $_.draft })[0].tag_name
+                    $list = Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$Repo/releases?per_page=10"
+                    $Tag = @($list | Where-Object { -not $_.draft })[0].tag_name
                 } catch { }
                 if (-not $Tag) {
-                    # 3o: a API recusa (403) quem passou de 60 consultas por hora no
-                    # mesmo IP, e no Brasil muita gente divide IP com a operadora. O
-                    # feed releases.atom do site nao tem esse limite e vem da mais
-                    # nova para a mais velha. Ele lista tambem tag que ainda nao virou
-                    # release (os minutos em que os pacotes estao sendo montados),
-                    # entao so vale a primeira que ja tem o SHA256SUMS.txt publicado.
+                    # 3rd: the API refuses (403) whoever passed 60 requests per hour from
+                    # the same IP, and many people share an IP through their provider. The
+                    # site's releases.atom feed has no such limit and goes from the newest
+                    # to the oldest. It also lists tags that are not a release yet (the
+                    # minutes while the packages are being built), so only the first one
+                    # that already has SHA256SUMS.txt published counts.
                     $feed = (Invoke-WebRequest -UseBasicParsing "https://github.com/$Repo/releases.atom").Content
-                    $candidatas = [regex]::Matches($feed, '/releases/tag/([^"/?#]+)"') |
+                    $candidates = [regex]::Matches($feed, '/releases/tag/([^"/?#]+)"') |
                         ForEach-Object { [Uri]::UnescapeDataString($_.Groups[1].Value) } |
                         Select-Object -Unique -First 5
-                    foreach ($c in $candidatas) {
+                    foreach ($c in $candidates) {
                         try {
                             Invoke-WebRequest -UseBasicParsing -Method Head "https://github.com/$Repo/releases/download/$c/SHA256SUMS.txt" | Out-Null
                             $Tag = $c
@@ -169,103 +177,103 @@ function Install-Fuji {
                         } catch { }
                     }
                 }
-                if ($Tag) { Write-Host "  Ainda nao ha versao estavel; instalando a pre-release $Tag." }
+                if ($Tag) { Write-Host "  There is no stable version yet; installing the pre-release $Tag." }
             }
         }
     } catch {
-        Write-Erro @("Nao deu para falar com o GitHub.", "Confira a internet e rode de novo.",
-                     "Detalhe: $($_.Exception.Message)")
+        Write-FujiError @("Could not talk to GitHub.", "Check your internet and run this again.",
+                          "Detail: $($_.Exception.Message)")
         return $false
     }
     if (-not $Tag) {
-        Write-Erro @("Nao achei nenhuma versao publicada em https://github.com/$Repo/releases")
+        Write-FujiError @("Found no published version at https://github.com/$Repo/releases")
         return $false
     }
 
     $Base = "https://github.com/$Repo/releases/download/$Tag"
-    $Temp = Join-Path ([IO.Path]::GetTempPath()) ("fuji-instalar-" + [Guid]::NewGuid().ToString("N"))
+    $Temp = Join-Path ([IO.Path]::GetTempPath()) ("fuji-install-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $Temp | Out-Null
 
     try {
-        # -- 3. Baixar e conferir o SHA-256 --------------------------------------
+        # -- 3. Download and check the SHA-256 ------------------------------------
 
-        Write-Host "  -> Baixando a Fuji $Tag..."
+        Write-Host "  -> Downloading Fuji $Tag..."
         try {
-            $somas = (Invoke-WebRequest -UseBasicParsing "$Base/SHA256SUMS.txt").Content
-            if ($somas -is [byte[]]) { $somas = [Text.Encoding]::UTF8.GetString($somas) }
+            $sums = (Invoke-WebRequest -UseBasicParsing "$Base/SHA256SUMS.txt").Content
+            if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
         } catch {
-            Write-Erro @("Nao achei a versao $Tag (ou ela nao tem SHA256SUMS.txt).",
-                         "Versoes publicadas: https://github.com/$Repo/releases")
+            Write-FujiError @("Could not find version $Tag (or it has no SHA256SUMS.txt).",
+                              "Published versions: https://github.com/$Repo/releases")
             return $false
         }
-        $linha = @($somas -split "`n" | Where-Object { $_.Trim().EndsWith($Sufixo) })[0]
-        if (-not $linha) {
-            Write-Erro @("A versao $Tag nao tem pacote para Windows x64.")
+        $line = @($sums -split "`n" | Where-Object { $_.Trim().EndsWith($Suffix) })[0]
+        if (-not $line) {
+            Write-FujiError @("Version $Tag has no package for Windows x64.")
             return $false
         }
-        $Esperado, $Nome = $linha.Trim() -split "\s+\*?", 2
-        $Pacote = Join-Path $Temp $Nome
+        $Expected, $Name = $line.Trim() -split "\s+\*?", 2
+        $Package = Join-Path $Temp $Name
         try {
-            Invoke-WebRequest -UseBasicParsing "$Base/$Nome" -OutFile $Pacote
+            Invoke-WebRequest -UseBasicParsing "$Base/$Name" -OutFile $Package
         } catch {
-            Write-Erro @("O download de $Nome falhou.", "Confira a internet e rode de novo.",
-                         "Detalhe: $($_.Exception.Message)")
+            Write-FujiError @("The download of $Name failed.", "Check your internet and run this again.",
+                              "Detail: $($_.Exception.Message)")
             return $false
         }
 
-        $Obtido = (Get-FileHash -Algorithm SHA256 -LiteralPath $Pacote).Hash
-        if ($Obtido -ine $Esperado) {
-            Write-Erro @("O arquivo baixado nao bate com o SHA-256 publicado.",
-                         "Esperado: $Esperado",
-                         "Obtido:   $Obtido",
-                         "Nada foi instalado. Tente de novo; se repetir, avise em",
-                         "  https://github.com/$Repo/issues")
+        $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath $Package).Hash
+        if ($Actual -ine $Expected) {
+            Write-FujiError @("The downloaded file does not match the published SHA-256.",
+                              "Expected: $Expected",
+                              "Got:      $Actual",
+                              "Nothing was installed. Try again; if it happens again, report it at",
+                              "  https://github.com/$Repo/issues")
             return $false
         }
-        Write-Host "  OK SHA-256 confere"
+        Write-Host "  OK SHA-256 matches"
 
-        # -- 4. Extrair e trocar a pasta -----------------------------------------
+        # -- 4. Extract and swap the folder ----------------------------------------
 
-        $Novo = Join-Path $Temp "extraido"
-        Expand-Archive -LiteralPath $Pacote -DestinationPath $Novo
-        if (-not (Test-Path -LiteralPath (Join-Path $Novo "fuji\fuji.exe"))) {
-            Write-Erro @("O pacote $Nome veio sem fuji\fuji.exe.", "Avise em https://github.com/$Repo/issues")
+        $New = Join-Path $Temp "extracted"
+        Expand-Archive -LiteralPath $Package -DestinationPath $New
+        if (-not (Test-Path -LiteralPath (Join-Path $New "fuji\fuji.exe"))) {
+            Write-FujiError @("The package $Name came without fuji\fuji.exe.", "Report it at https://github.com/$Repo/issues")
             return $false
         }
-        New-Item -ItemType Directory -Force -Path $Destino | Out-Null
-        if (Test-Path -LiteralPath $Pasta) {
+        New-Item -ItemType Directory -Force -Path $Dest | Out-Null
+        if (Test-Path -LiteralPath $Folder) {
             try {
-                Remove-Item -Recurse -Force -LiteralPath $Pasta
+                Remove-Item -Recurse -Force -LiteralPath $Folder
             } catch {
-                Write-Erro @("Nao deu para trocar a versao antiga em $Pasta.",
-                             "Feche os terminais que estao rodando a Fuji e rode de novo.")
+                Write-FujiError @("Could not replace the old version in $Folder.",
+                                  "Close the terminals that are running Fuji and run this again.")
                 return $false
             }
         }
-        Move-Item -LiteralPath (Join-Path $Novo "fuji") -Destination $Pasta
+        Move-Item -LiteralPath (Join-Path $New "fuji") -Destination $Folder
 
         # -- 5. PATH ---------------------------------------------------------------
 
-        if ($env:FUJI_SEM_PATH -ne "1") {
-            $atual = Get-PathUsuario
-            $ja = @($atual -split ";" | Where-Object { $_ -and (Test-MesmaPasta $_ $Pasta) })
-            if ($ja.Count -eq 0) {
-                if ($atual -and -not $atual.EndsWith(";")) { $atual += ";" }
-                Set-PathUsuario ($atual + $Pasta)
-                Write-Host "  OK $Pasta colocada no PATH do usuario"
+        if (-not $NoPath) {
+            $current = Get-UserPath
+            $already = @($current -split ";" | Where-Object { $_ -and (Test-SameFolder $_ $Folder) })
+            if ($already.Count -eq 0) {
+                if ($current -and -not $current.EndsWith(";")) { $current += ";" }
+                Set-UserPath ($current + $Folder)
+                Write-Host "  OK $Folder added to the user's PATH"
             }
-            if (-not (@($env:Path -split ";") | Where-Object { $_ -and (Test-MesmaPasta $_ $Pasta) })) {
-                $env:Path = "$env:Path;$Pasta"
+            if (-not (@($env:Path -split ";") | Where-Object { $_ -and (Test-SameFolder $_ $Folder) })) {
+                $env:Path = "$env:Path;$Folder"
             }
         }
 
-        # -- 6. Conferir -------------------------------------------------------------
+        # -- 6. Check ---------------------------------------------------------------
 
-        $Versao = & $Exe --version
+        $Version = & $Exe --version
         if ($LASTEXITCODE -ne 0) {
-            Write-Erro @("A Fuji foi instalada mas nao respondeu.",
-                         "Se o antivirus bloqueou, veja o README (secao Instalacao).",
-                         "Reporte em https://github.com/$Repo/issues")
+            Write-FujiError @("Fuji was installed but did not answer.",
+                              "If the antivirus blocked it, see the Install section of the README.",
+                              "Report it at https://github.com/$Repo/issues")
             return $false
         }
     } finally {
@@ -274,16 +282,16 @@ function Install-Fuji {
 
     Write-Host ""
     Write-Host "+----------------------------------------------+"
-    Write-Host "|   Fuji instalada!                            |"
+    Write-Host "|   Fuji installed!                            |"
     Write-Host "+----------------------------------------------+"
     Write-Host ""
-    Write-Host "  $Versao  (em $Pasta)"
+    Write-Host "  $Version  (in $Folder)"
     Write-Host ""
-    Write-Host "  Confira nesta mesma janela:"
+    Write-Host "  Check in this same window:"
     Write-Host "    fuji --version"
-    Write-Host "  Se o PowerShell disser que nao conhece 'fuji', feche e abra de novo."
+    Write-Host "  If PowerShell says it does not know 'fuji', close it and open it again."
     Write-Host ""
-    Write-Host "  Para atualizar, rode este instalador de novo."
+    Write-Host "  To update, run this installer again."
     Write-Host ""
     return $true
 }

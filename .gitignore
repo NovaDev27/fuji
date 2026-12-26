@@ -5,19 +5,19 @@ __pycache__/
 .venv/
 .pytest_cache/
 
-# Gerados ao rodar exemplos e benchmark
+# Made when running the examples and the benchmark
 *.db
 profile.stats
-livro-do-clube.jsonl
+club-ledger.jsonl
 
-# Animações geradas pelo fuji.robo (r.animar)
+# Animations made by fuji.robot (r.animate)
 /*.html
-trilhas/**/*.html
+tracks/**/*.html
 
-# Executável gerado por empacotar/construir.py
+# Executable made by packaging/build.py
 /build-release/
 /build/
 /dist-release/
 
-# Site montado por site/construir.py
+# Site built by site/build.py
 /site/_site/

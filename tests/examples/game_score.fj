@@ -1,47 +1,47 @@
-// game_score.fj — Simulação de jogo: contador de pontos com níveis e match
-// Uso: python main.py tests/examples/game_score.fj
+// game_score.fj — Game simulation: score counter with levels and match
+// Usage: python main.py tests/examples/game_score.fj
 
-fn calcular_nivel(pontos: int) -> str {
-    if pontos >= 100 {
-        return "ouro"
+fn level_of(points: int) -> str {
+    if points >= 100 {
+        return "gold"
     }
-    if pontos >= 50 {
-        return "prata"
+    if points >= 50 {
+        return "silver"
     }
-    if pontos >= 10 {
+    if points >= 10 {
         return "bronze"
     }
-    return "iniciante"
+    return "beginner"
 }
 
 fn main() {
-    let pontos = 0
-    let rodada = 1
+    let points = 0
+    let round_ = 1
 
-    while rodada <= 5 {
-        print("--- Rodada " + str(rodada) + " ---")
+    while round_ <= 5 {
+        print("--- Round " + str(round_) + " ---")
 
-        let ganho = rodada * 10
-        pontos = pontos + ganho
-        print("Ganhou " + str(ganho) + " pontos | Total: " + str(pontos))
+        let gain = round_ * 10
+        points = points + gain
+        print("Won " + str(gain) + " points | Total: " + str(points))
 
-        let nivel = calcular_nivel(pontos)
-        print("Nível: " + nivel)
+        let level = level_of(points)
+        print("Level: " + level)
 
-        match pontos {
-            30 -> print("  ! Desbloqueou atalho secreto!")
-            100 -> print("  ! Meta principal atingida — 100 pontos!")
-            150 -> print("  ! Pontuação máxima — vitória!")
-            _ -> print("  Continuando...")
+        match points {
+            30 -> print("  ! Secret shortcut unlocked!")
+            100 -> print("  ! Main goal reached — 100 points!")
+            150 -> print("  ! Top score — victory!")
+            _ -> print("  Going on...")
         }
 
-        rodada = rodada + 1
+        round_ = round_ + 1
     }
 
     print("")
-    print("=== FIM DE JOGO ===")
-    print("Pontuação final: " + str(pontos))
-    print("Nível final: " + calcular_nivel(pontos))
+    print("=== GAME OVER ===")
+    print("Final score: " + str(points))
+    print("Final level: " + level_of(points))
 }
 
 main()

@@ -1,0 +1,30 @@
+// loan.fj — installments, due dates on business days and the real cost of a loan
+// Run: fuji tracks/finance/examples/loan.fj
+// The business days follow the Brazilian bank calendar.
+
+import fuji.finance as fin
+
+let amount = fin.money("5,000.00", "USD")
+let fee = fin.money("150.00", "USD")
+let rate = fin.rate(2.5, "month")
+let due_dates = ["2027-02-15", "2027-03-15", "2027-04-15", "2027-05-15", "2027-06-15", "2027-07-15"]
+
+let table = fin.price(amount, rate, len(due_dates))
+let payments = []
+print("Loan of {amount} at {rate}")
+for row in table {
+    let day = fin.next_business_day(due_dates[row["number"] - 1])
+    payments.push({"date": day, "value": row["installment"]})
+    print("  {row["number"]}  {day}  installment {row["installment"]}  interest {row["interest"]}  left {row["balance"]}")
+}
+
+let total = fin.total(table.map(|l| l["installment"]))
+print("Total paid: {total}  (interest: {total - amount})")
+
+// The fee comes out of what the person receives, so the real cost is higher than the rate.
+print("Advertised rate: {rate.to("year")}")
+print("Real cost:       {fin.total_cost(amount - fee, "2027-01-15", payments)}")
+
+// The first installment is 10 days late: 2% fine and 1% per month.
+let late = fin.late_fee(table[0]["installment"], 2, 1, 10)
+print("First installment, 10 days late: {late["total"]}")

@@ -1,4 +1,4 @@
-"""tests/test_interpreter.py — Testes do Interpretador Fuji"""
+"""tests/test_interpreter.py — Tests of the Fuji interpreter"""
 import pytest, sys, os, io
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from fuji.lexer       import Lexer
@@ -25,26 +25,26 @@ def run(src):
 
 
 def test_hello_world():
-    assert run('print("Olá, Fuji!")') == "Olá, Fuji!"
+    assert run('print("Hello, Fuji!")') == "Hello, Fuji!"
 
-def test_aritmetica():
+def test_arithmetic():
     assert run("print(2 + 3)")   == "5"
     assert run("print(10 - 4)")  == "6"
     assert run("print(3 * 4)")   == "12"
     assert run("print(10 / 4)")  == "2.5"
     assert run("print(10 % 3)")  == "1"
 
-def test_variaveis():
+def test_variables():
     assert run("let x = 42\nprint(x)") == "42"
 
 def test_string_concatenation():
     assert run('let s = "Fuji" + "!"\nprint(s)') == "Fuji!"
 
-def test_if_verdadeiro():
+def test_if_true():
     assert run('if true { print("sim") }') == "sim"
 
-def test_if_falso():
-    assert run('if false { print("nao") } else { print("sim") }') == "sim"
+def test_if_false():
+    assert run('if false { print("no") } else { print("sim") }') == "sim"
 
 def test_for_loop():
     out = run("for i in [1, 2, 3] { print(i) }")
@@ -55,15 +55,15 @@ def test_while_loop():
     out = run(src)
     assert out == "0\n1\n2"
 
-def test_funcao():
-    src = "fn dobrar(x: int) -> int { return x * 2 }\nprint(dobrar(5))"
+def test_function():
+    src = "fn double(x: int) -> int { return x * 2 }\nprint(double(5))"
     assert run(src) == "10"
 
-def test_funcao_com_default():
-    src = 'fn saudar(nome: str, pre: str = "Oi") -> str { return pre + " " + nome }\nprint(saudar("Fuji"))'
-    assert run(src) == "Oi Fuji"
+def test_function_with_default():
+    src = 'fn greet(name: str, pre: str = "Hi") -> str { return pre + " " + name }\nprint(greet("Fuji"))'
+    assert run(src) == "Hi Fuji"
 
-def test_recursao():
+def test_recursion():
     src = """
 fn fat(n: int) -> int {
     if n <= 1 { return 1 }
@@ -76,20 +76,20 @@ print(fat(5))
 def test_null_coalesce():
     assert run('let x = null ?? "fallback"\nprint(x)') == "fallback"
 
-def test_null_coalesce_com_valor():
+def test_null_coalesce_with_a_value():
     assert run('let x = "real" ?? "fallback"\nprint(x)') == "real"
 
 def test_match_simples():
-    src = 'let s = 200\nmatch s { 200 -> print("ok") 404 -> print("nao") _ -> print("outro") }'
+    src = 'let s = 200\nmatch s { 200 -> print("ok") 404 -> print("no") _ -> print("other") }'
     assert run(src) == "ok"
 
 def test_match_wildcard():
-    src = 'let s = 999\nmatch s { 200 -> print("ok") _ -> print("outro") }'
-    assert run(src) == "outro"
+    src = 'let s = 999\nmatch s { 200 -> print("ok") _ -> print("other") }'
+    assert run(src) == "other"
 
-def test_match_ultimo_braco_com_bloco():
-    # o bloco { } no último braço deixava uma quebra de linha antes do }
-    # do match, e o parser tentava ler ela como outro braço
+def test_match_last_arm_with_a_block():
+    # the { } block in the last arm left a line break before the match's }
+    # and the parser tried to read it as another arm
     src = (
         'fn f(x) {\n'
         '    match x {\n'
@@ -97,7 +97,7 @@ def test_match_ultimo_braco_com_bloco():
         '            return v\n'
         '        }\n'
         '        Err(m) -> {\n'
-        '            print("erro", m)\n'
+        '            print("error", m)\n'
         '            return 0\n'
         '        }\n'
         '    }\n'
@@ -105,13 +105,13 @@ def test_match_ultimo_braco_com_bloco():
         'print(f(Ok(7)), f(Err("x")))\n'
         'match 1 {\n'
         '    x -> {\n'
-        '        print("so um braco")\n'
+        '        print("only one arm")\n'
         '    }\n'
         '}\n'
     )
-    assert run(src) == "erro x\n7 0\nso um braco"
+    assert run(src) == "error x\n7 0\nonly one arm"
 
-def test_lista():
+def test_list():
     src = "let l = [10, 20, 30]\nprint(l[0])"
     assert run(src) == "10"
 
@@ -119,15 +119,15 @@ def test_string_len():
     src = 'let s = "Fuji"\nprint(s.len())'
     assert run(src) == "4"
 
-def test_divisao_por_zero():
+def test_division_by_zero():
     with pytest.raises(RuntimeError) as exc:
         run("let x = 10 / 0")
     assert "zero" in str(exc.value).lower()
 
-def test_variavel_nao_definida():
+def test_undefined_variable():
     with pytest.raises(RuntimeError) as exc:
-        run("print(naoExiste)")
-    assert "não existe aqui" in str(exc.value)
+        run("print(doesNotExist)")
+    assert "does not exist here" in str(exc.value)
 
 def test_fibonacci():
     src = """
@@ -151,11 +151,11 @@ print(ok_fn())
 def test_err_result():
     src = """
 fn err_fn() -> Result<int, str> {
-    return Err("falhou")
+    return Err("failed")
 }
 print(err_fn())
 """
-    assert run(src) == 'Err("falhou")'
+    assert run(src) == 'Err("failed")'
 
 def test_propagate_ok():
     src = """
@@ -173,7 +173,7 @@ print(outer())
 def test_propagate_err():
     src = """
 fn inner() -> Result<int, str> {
-    return Err("erro interno")
+    return Err("inner error")
 }
 fn outer() -> Result<int, str> {
     let v = inner()?
@@ -181,7 +181,7 @@ fn outer() -> Result<int, str> {
 }
 print(outer())
 """
-    assert run(src) == 'Err("erro interno")'
+    assert run(src) == 'Err("inner error")'
 
 def test_closure_capture():
     src = """
@@ -215,7 +215,7 @@ print(c())
 """
     assert run(src) == "1\n2\n3"
 
-# ── Módulo fuji.math ─────────────────────────────────────────────────────────
+# ── fuji.math module ─────────────────────────────────────────────────────────
 
 def test_math_import():
     assert run("import fuji.math\nprint(fuji.math.PI)") != ""
@@ -261,90 +261,89 @@ def test_math_import_alias():
     assert run(src) == "3.0\n5"
 
 
-# ── Módulo fuji.validar ──────────────────────────────────────────────────────────
+# ── fuji.validate module ─────────────────────────────────────────────────────────
 
-def test_validar_email():
+def test_validate_email():
     src = """
-import fuji.validar
-println(fuji.validar.email("user@example.com"))
-println(fuji.validar.email("invalido"))
-"""
+import fuji.validate
+println(fuji.validate.email("user@example.com"))
+println(fuji.validate.email("invalid"))"""
     out = run(src)
     assert 'Ok("user@example.com")' in out
-    assert "Err(" in out and "nao e um email valido" in out
+    assert "Err(" in out and "is not a valid email" in out
 
 
-def test_validar_numero_positivo():
+def test_validate_positive_number():
     src = """
-import fuji.validar
-println(fuji.validar.numero_positivo(42))
-println(fuji.validar.numero_positivo(-1))
-println(fuji.validar.numero_positivo(0))
+import fuji.validate
+println(fuji.validate.positive_number(42))
+println(fuji.validate.positive_number(-1))
+println(fuji.validate.positive_number(0))
 """
     out = run(src)
     assert "Ok(42.0)" in out
-    assert "Err(" in out and "nao e um numero positivo" in out
+    assert "Err(" in out and "is not a positive number" in out
 
 
-def test_validar_tamanho_minimo():
+def test_validate_min_length():
     src = """
-import fuji.validar
-println(fuji.validar.tamanho_minimo("hello", 3))
-println(fuji.validar.tamanho_minimo("ab", 5))
-println(fuji.validar.tamanho_minimo("", 1))
+import fuji.validate
+println(fuji.validate.min_length("hello", 3))
+println(fuji.validate.min_length("ab", 5))
+println(fuji.validate.min_length("", 1))
 """
     out = run(src)
     assert 'Ok("hello")' in out
-    assert "Err(" in out and "no minimo" in out
-    assert "Texto nao pode ser vazio" in out
+    assert "Err(" in out and "at least" in out
+    assert "The text can't be empty" in out
 
 
-def test_validar_propagate_ok():
+def test_validate_propagate_ok():
     src = """
-import fuji.validar
-fn testar() -> Result<str, str> {
-    let v = fuji.validar.tamanho_minimo("valido", 2)?
+import fuji.validate
+fn check() -> Result<str, str> {
+    let v = fuji.validate.min_length("valid", 2)?
     return Ok("OK: " + v)
 }
-println(testar())
+println(check())
 """
     out = run(src)
-    assert 'Ok("OK: valido")' in out
+    assert 'Ok("OK: valid")' in out
 
 
-def test_validar_propagate_err():
+def test_validate_propagate_err():
     src = """
-import fuji.validar
-fn testar() -> Result<str, str> {
-    let v = fuji.validar.tamanho_minimo("x", 5)?
+import fuji.validate
+fn check() -> Result<str, str> {
+    let v = fuji.validate.min_length("x", 5)?
     return Ok("OK: " + v)
 }
-println(testar())
+println(check())
 """
     out = run(src)
-    assert "Err(" in out and "no minimo" in out
+    assert "Err(" in out and "at least" in out
 
 
-def test_validar_import_alias():
+def test_validate_import_alias():
     src = """
-import fuji.validar as v
+import fuji.validate as v
 println(v.email("a@b.com"))
-println(v.numero_positivo(3))
+println(v.positive_number(3))
 """
     out = run(src)
     assert 'Ok("a@b.com")' in out
     assert "Ok(3.0)" in out
 
 
-# ── Testes de estresse e robustez ──────────────────────────────────────────────
+# ── Stress and robustness tests ────────────────────────────────────────────────
 
 def test_stress_500_vars():
     import time
     lines = [f"let v{i} = {i}" for i in range(500)]
     lines.append("let nums = [" + ", ".join(f"v{i}" for i in range(500)) + "]")
-    lines.append("let soma = 0")
-    lines.append("for i in nums { soma = soma + i }")
-    lines.append("print(soma)")
+    lines.append("let total = 0")
+    lines.append("for i in nums { total = total + i }")
+    lines.append("print(total)")
     src = "\n".join(lines)
 
     start = time.perf_counter()
@@ -352,7 +351,7 @@ def test_stress_500_vars():
     elapsed = time.perf_counter() - start
 
     assert out == "124750"
-    assert elapsed < 5, f"Teste de estresse muito lento: {elapsed:.2f}s"
+    assert elapsed < 5, f"Stress test too slow: {elapsed:.2f}s"
 
 
 def test_multiple_imports():
@@ -403,36 +402,36 @@ def test_lambda_no_type_ann():
 def test_try_catch_success():
     src = """
 try {
-    print("dentro")
+    print("inside")
 } catch e {
-    print("erro: " + e)
+    print("error: " + e)
 }
 """
-    assert run(src) == "dentro"
+    assert run(src) == "inside"
 
-def test_try_catch_erro():
+def test_try_catch_error():
     src = """
 try {
     let x = 10 / 0
 } catch e {
-    print("capturado")
+    print("caught")
 }
 """
-    assert run(src) == "capturado"
+    assert run(src) == "caught"
 
-def test_try_catch_variavel_indefinida():
+def test_try_catch_undefined_variable():
     src = """
 try {
-    print(naoExiste)
+    print(doesNotExist)
 } catch e {
     let ok = e.len() > 0
-    print("capturado")
+    print("caught")
 }
 """
-    assert run(src) == "capturado"
+    assert run(src) == "caught"
 
-def test_try_catch_propagate_passa():
-    """try/catch nao interfere com ResultPropagate fora do try"""
+def test_try_catch_propagate_passes():
+    """try/catch doesn't interfere with ResultPropagate outside the try"""
     src = """
 fn ok_fn() -> Result<int, str> {
     return Ok(42)
@@ -441,7 +440,7 @@ try {
     let v = ok_fn()?
     print(v)
 } catch e {
-    print("erro")
+    print("error")
 }
 """
     assert run(src) == "42"
@@ -450,7 +449,7 @@ try {
 # ── With (context manager) ──────────────────────────────────────────────────────
 
 def test_with_sqlite():
-    """sqlite3.Connection suporta __enter__/__exit__"""
+    """sqlite3.Connection supports __enter__/__exit__"""
     src = """
 import py.sqlite3
 let conn = py.sqlite3.connect(":memory:", false)
@@ -474,15 +473,15 @@ with conn as c {
 """
     assert run(src) == "42"
 
-def test_with_fecha_conexao():
-    """Apos with, conexao deve estar fechada"""
+def test_with_closes_the_connection():
+    """After with, the connection must be closed"""
     src = """
 import py.sqlite3
 let conn = py.sqlite3.connect(":memory:", false)
 with conn { }
 print(conn)
 """
-    # acessar conn depois do with funciona (objeto ainda existe)
+    # using conn after the with works (the object still exists)
     out = run(src)
     assert "sqlite3" in out or "Connection" in out
 
@@ -502,7 +501,7 @@ fuji.db.sqlite_pool_close(pool)?
 """
     assert run(src) == "1"
 
-def test_sqlite_pool_multas_conexoes():
+def test_sqlite_pool_many_connections():
     import os, tempfile
     db_path = os.path.join(tempfile.gettempdir(), "_fuji_test_pool.db").replace("\\", "/")
     try:
@@ -538,7 +537,7 @@ fuji.db.sqlite_pool_close(pool)?
         pass
     assert out == "3"
 
-def test_sqlite_pool_acquire_sem_pool():
+def test_sqlite_pool_acquire_without_a_pool():
     src = """
 import fuji.db
 let r = fuji.db.sqlite_pool_acquire(999)
@@ -553,16 +552,15 @@ print(ok)
 def test_log_info():
     src = """
 import fuji.log
-let r = fuji.log.info("teste de log")
+let r = fuji.log.info("log test")
 let ok = type(r) == "Ok"
-print(ok)
-"""
+print(ok)"""
     assert run(src) == "true"
 
-def test_log_set_level_invalido():
+def test_log_set_level_invalid():
     src = """
 import fuji.log
-let r = fuji.log.set_level("invalido")
+let r = fuji.log.set_level("invalid")
 let ok = type(r) == "Err"
 print(ok)
 """
@@ -573,35 +571,35 @@ def test_log_disable_enable():
 import fuji.log
 fuji.log.disable()
 fuji.log.enable()
-let r = fuji.log.info("apos reativar")
+let r = fuji.log.info("after turning it on again")
 let ok = type(r) == "Ok"
 print(ok)
 """
     assert run(src) == "true"
 
 
-def test_float_do_numpy_2_mostra_so_o_numero():
-    # o float64 do numpy 2 é um float, mas o repr dele é "np.float64(1.5)"
-    from fuji.interpreter import mostrar
+def test_numpy_2_float_shows_only_the_number():
+    # numpy 2's float64 is a float, but its repr is "np.float64(1.5)"
+    from fuji.interpreter import show
 
     class Float64(float):
         def __repr__(self):
             return f"np.float64({float.__repr__(self)})"
 
-    assert mostrar(Float64(1.5)) == "1.5"
-    assert mostrar(Float64(-1.2e-17)) == "-1.2e-17"
-    assert mostrar([Float64(1e20), Float64("inf")]) == "[1e20, infinito]"
+    assert show(Float64(1.5)) == "1.5"
+    assert show(Float64(-1.2e-17)) == "-1.2e-17"
+    assert show([Float64(1e20), Float64("inf")]) == "[1e20, infinity]"
 
 
-def test_check_no_nan_sem_pandas(monkeypatch):
-    # sem o pandas, o erro dizia que faltava o numpy
+def test_check_no_nan_without_pandas(monkeypatch):
+    # without pandas, the error said numpy was missing
     np = pytest.importorskip("numpy")
     from fuji.interpreter import FujiOk, FujiErr
     from fuji.stdlib import ml
     monkeypatch.setitem(sys.modules, "pandas", None)
     assert isinstance(ml.check_no_nan(np.array([1.0, 2.0])), FujiOk)
-    com_nan = ml.check_no_nan(np.array([1.0, float("nan")]))
-    assert isinstance(com_nan, FujiErr) and "NaN" in str(com_nan)
+    with_nan = ml.check_no_nan(np.array([1.0, float("nan")]))
+    assert isinstance(with_nan, FujiErr) and "NaN" in str(with_nan)
 
 
 try:
@@ -610,7 +608,7 @@ try:
 except ImportError:
     SKLEARN_AVAILABLE = False
 
-SKLEARN_REASON = "scikit-learn nao instalado (pip install scikit-learn)"
+SKLEARN_REASON = "scikit-learn is not installed (pip install scikit-learn)"
 
 try:
     import torch  # noqa
@@ -618,52 +616,52 @@ try:
 except ImportError:
     TORCH_AVAILABLE = False
 
-TORCH_REASON = "PyTorch nao instalado (pip install torch)"
+TORCH_REASON = "PyTorch is not installed (pip install torch)"
 
 
 @pytest.mark.skipif(not SKLEARN_AVAILABLE, reason=SKLEARN_REASON)
-def test_ia_classificacao():
-    out = run_file("ia_classificacao.fj")
-    assert "OK - ia_classificacao.fj concluido!" in out
-    assert "Acuracia" in out or "Acurácia" in out
+def test_ai_classification():
+    out = run_file("ai_classification.fj")
+    assert "OK - ai_classification.fj done!" in out
+    assert "Accuracy" in out or "Accuracy" in out
 
 
 @pytest.mark.skipif(not SKLEARN_AVAILABLE, reason=SKLEARN_REASON)
-def test_ia_regressao():
-    out = run_file("ia_regressao.fj")
-    assert "OK - ia_regressao.fj concluido!" in out
+def test_ai_regression():
+    out = run_file("ai_regression.fj")
+    assert "OK - ai_regression.fj done!" in out
     assert "MSE" in out
     assert "R2" in out
 
 
 @pytest.mark.skipif(not SKLEARN_AVAILABLE, reason=SKLEARN_REASON)
-def test_ia_clustering():
-    out = run_file("ia_clustering.fj")
-    assert "OK - ia_clustering.fj concluido!" in out
-    assert "Inercia" in out
+def test_ai_clustering():
+    out = run_file("ai_clustering.fj")
+    assert "OK - ai_clustering.fj done!" in out
+    assert "Inertia" in out
     assert "Cluster" in out
 
 
 @pytest.mark.skipif(not TORCH_AVAILABLE, reason=TORCH_REASON)
 def test_pytorch_tensor():
     out = run_file("pytorch_tensor.fj")
-    assert "OK - pytorch_tensor.fj concluido!" in out
+    assert "OK - pytorch_tensor.fj done!" in out
     assert "shape" in out
 
 
 @pytest.mark.skipif(not TORCH_AVAILABLE, reason=TORCH_REASON)
 def test_pytorch_nn():
     out = run_file("pytorch_nn.fj")
-    assert "OK - pytorch_nn.fj concluido!" in out
-    assert "Loss inicial" in out
+    assert "OK - pytorch_nn.fj done!" in out
+    assert "Initial loss" in out
     assert "Loss final" in out
-    assert "Gradiente" in out
+    assert "Gradient" in out
 
 
 @pytest.mark.skipif(not TORCH_AVAILABLE, reason=TORCH_REASON)
 def test_pytorch_forward():
     out = run_file("pytorch_forward.fj")
-    assert "OK - pytorch_forward.fj concluido!" in out
+    assert "OK - pytorch_forward.fj done!" in out
     assert "model(x)" in out
     assert "state_dict" in out
 
@@ -671,7 +669,7 @@ def test_pytorch_forward():
 @pytest.mark.skipif(not TORCH_AVAILABLE, reason=TORCH_REASON)
 def test_pytorch_model_extend():
     out = run_file("pytorch_model_extend.fj")
-    assert "OK - pytorch_model_extend.fj concluido!" in out
+    assert "OK - pytorch_model_extend.fj done!" in out
     assert "state_dict" in out
     assert "training" in out
     assert "FC1" in out or "fc1" in out
@@ -702,7 +700,7 @@ for i in [1, 2, 3, 4] {
 """
     assert run(src) == "1\n3\n4"
 
-def test_loop_infinito():
+def test_loop_infinity():
     src = """
 let i = 0
 loop {
@@ -713,7 +711,7 @@ loop {
 """
     assert run(src) == "0\n1\n2"
 
-def test_break_em_for():
+def test_break_in_for():
     src = """
 for i in [10, 20, 30, 40] {
     if i == 30 { break }
@@ -736,15 +734,15 @@ for i in [1, 2] {
 
 # ── Tuples ────────────────────────────────────────────────────────────────────
 
-def test_tuple_criacao():
+def test_tuple_creation():
     src = "let t = (1, 2, 3)\nprint(t)"
     assert run(src) == "(1, 2, 3)"
 
-def test_tuple_unitaria():
+def test_tuple_single():
     src = "let t = (42,)\nprint(t)"
     assert run(src) == "(42,)"
 
-def test_tuple_vazia():
+def test_tuple_empty():
     src = "let t = ()\nprint(t)"
     assert run(src) == "()"
 
@@ -755,13 +753,13 @@ def test_tuple_acesso():
 
 # ── Dicts ─────────────────────────────────────────────────────────────────────
 
-def test_dict_criacao():
+def test_dict_creation():
     src = 'let d = {"a": 1, "b": 2}\nprint(d)'
     out = run(src)
     assert "a" in out and "b" in out and "1" in out and "2" in out
 
 
-def test_dict_vazio():
+def test_empty_dict():
     src = "let d = {}\nprint(type(d))"
     assert run(src) == "Dict"
 
@@ -769,7 +767,7 @@ def test_dict_acesso():
     src = 'let d = {"x": 42}\nprint(d["x"])'
     assert run(src) == "42"
 
-def test_dict_atribuicao():
+def test_dict_assignment():
     src = """
 let d = {"a": 1}
 d["b"] = 2
@@ -780,30 +778,30 @@ print(d["b"])
 
 # ── Slices ────────────────────────────────────────────────────────────────────
 
-def test_slice_basico():
+def test_slice_basic():
     src = "let arr = [1, 2, 3, 4, 5]\nprint(arr[1:4])"
     assert run(src) == "[2, 3, 4]"
 
-def test_slice_inicio():
+def test_slice_start():
     src = "let arr = [10, 20, 30, 40]\nprint(arr[:2])"
     assert run(src) == "[10, 20]"
 
-def test_slice_fim():
+def test_slice_end():
     src = "let arr = [10, 20, 30, 40]\nprint(arr[2:])"
     assert run(src) == "[30, 40]"
 
-def test_slice_passo():
+def test_slice_step():
     src = "let arr = [1, 2, 3, 4, 5, 6]\nprint(arr[::2])"
     assert run(src) == "[1, 3, 5]"
 
-def test_slice_reverso():
+def test_slice_reverse():
     src = "let arr = [1, 2, 3, 4, 5]\nprint(arr[::-1])"
     assert run(src) == "[5, 4, 3, 2, 1]"
 
 
 # ── Async/Await ────────────────────────────────────────────────────────────────
 
-def test_async_funcao():
+def test_async_function():
     src = """
 async fn get_value() -> int {
     return 42
@@ -813,7 +811,7 @@ print(result)
 """
     assert run(src) == "42"
 
-def test_async_multiplos_awaits():
+def test_async_many_awaits():
     src = """
 async fn add(a: int, b: int) -> int {
     return a + b
@@ -825,13 +823,13 @@ print(r1 + r2)
     assert run(src) == "10"
 
 
-# ── Pattern Matching Avançado ──────────────────────────────────────────────────
+# ── Advanced Pattern Matching ──────────────────────────────────────────────────
 
 def test_pattern_list_destructuring():
     src = """
 match [1, 2, 3] {
     [a, b, c] -> print(a + b + c)
-    _ -> print("nao")
+    _ -> print("no")
 }
 """
     assert run(src) == "6"
@@ -840,7 +838,7 @@ def test_pattern_tuple_destructuring():
     src = """
 match (10, 20) {
     (x, y) -> print(x * y)
-    _ -> print("erro")
+    _ -> print("error")
 }
 """
     assert run(src) == "200"
@@ -848,11 +846,10 @@ match (10, 20) {
 def test_pattern_or():
     src = """
 match 2 {
-    1 | 2 | 3 -> print("um a tres")
-    _ -> print("outro")
-}
-"""
-    assert run(src) == "um a tres"
+    1 | 2 | 3 -> print("one to three")
+    _ -> print("other")
+}"""
+    assert run(src) == "one to three"
 
 
 # ── Type Checker ───────────────────────────────────────────────────────────────
@@ -879,18 +876,18 @@ def test_type_checker_dict_annotation():
     assert run(src) == "1"
 
 
-# ── Immutability (imut) ────────────────────────────────────────────────────────
+# ── Immutability (immut) ────────────────────────────────────────────────────────
 
-def test_imut_let_imutavel():
+def test_immut_let_cannot_change():
     src = """
-let imut x = 42
+let immut x = 42
 x = 100
 """
     with pytest.raises(RuntimeError) as exc:
         run(src)
-    assert "imut" in str(exc.value).lower() or "não pode" in str(exc.value).lower()
+    assert "immut" in str(exc.value).lower() or "can't" in str(exc.value).lower()
 
-def test_imut_let_mutavel():
+def test_let_can_change():
     src = """
 let x = 10
 x = 20
@@ -898,10 +895,10 @@ print(x)
 """
     assert run(src) == "20"
 
-def test_imut_multiplos():
+def test_immut_many():
     src = """
-let imut a = 1
-let imut b = 2
+let immut a = 1
+let immut b = 2
 let c = a + b
 print(c)
 """
@@ -944,7 +941,7 @@ print(is_ok)
 # ── pub keyword (parser support) ───────────────────────────────────────────────
 
 def test_pub_fn_parses():
-    """pub fn deve fazer parse sem erros"""
+    """pub fn must parse without errors"""
     src = """
 pub fn hello() {
     print("hi")

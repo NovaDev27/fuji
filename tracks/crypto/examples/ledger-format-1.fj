@@ -1,0 +1,389 @@
+// ledger-format-1.fj — Crypto track
+// The club's contribution ledger, now in format 1 (see
+// tracks/crypto/ledger-format.md). What changes from contribution-ledger.fj:
+//   - each entry is one line of canonical JSON, saved in a .jsonl file that
+//     anyone can check without Fuji, using the Python verifier;
+//   - ENROLLMENT: the coordinator links each member's name to their key, and a
+//     contribution only counts if the author's key was enrolled before.
+//     Generating a pair and signing is no longer enough;
+//   - REVOCATION: whoever lost their key has the old one revoked and is enrolled
+//     again; what they had already contributed still counts;
+//   - ROTATION: the coordinator changes their own key, and the old one stops working;
+//   - the CLOSING is inside the ledger, and its root is published outside.
+//
+// Run: fuji tracks/crypto/examples/ledger-format-1.fj
+// It writes club-ledger.jsonl in the folder you are in. Then check it:
+//   python tracks/crypto/verifier/verify_ledger.py club-ledger.jsonl
+
+import fuji.crypto as crypto
+import fuji.json as json
+import fuji.io as io
+
+let ZEROS = "0" * 64
+let HEX = "0123456789abcdef"
+let MAX_INTEGER = 9007199254740991     // 2^53 - 1
+
+// The fields of each type, besides format, n, type, previous and signature.
+let FIELDS = {
+    "opening": [["ledger", "text"], ["coordinator", "hex"]],
+    "enrollment": [["name", "text"], ["key", "hex"]],
+    "revocation": [["key", "hex"], ["reason", "text"]],
+    "rotation": [["new", "hex"]],
+    "contribution": [["author", "hex"], ["work", "hex"]],
+    "closing": [["entries", "integer"], ["root", "hex"]]
+}
+
+fn canonical(value) {
+    match json.canonical(value) {
+        Ok(text) -> return text
+        Err(reason) -> return ""
+    }
+}
+
+fn is_hex(t, size: int) {
+    if type(t) != "str" or len(t) != size {
+        return false
+    }
+    for c in t {
+        if not HEX.contains(c) {
+            return false
+        }
+    }
+    return true
+}
+
+// Text in NFC, 1 to 80 characters, no spaces at the ends, no quotes, backslash
+// or control characters. Those three are exactly what the canonical form would
+// escape, so: the text is valid if, inside quotes, it is already canonical.
+fn valid_text(t) {
+    if type(t) != "str" or len(t) < 1 or len(t) > 80 or t != t.strip() {
+        return false
+    }
+    if crypto.normalize(t) != t {
+        return false
+    }
+    return canonical(t) == "\"" + t + "\""
+}
+
+fn valid_value(field_type: str, v) {
+    if field_type == "hex" {
+        return is_hex(v, 64)
+    }
+    if field_type == "text" {
+        return valid_text(v)
+    }
+    return type(v) == "int" and v >= 0 and v <= MAX_INTEGER
+}
+
+// ── Writing ────────────────────────────────────────────────────────────────
+// Builds the entry, signs the canonical form without the signature and adds it.
+fn write(ledger: list, entry_type: str, fields: dict, private: str) {
+    fields["format"] = 1
+    fields["n"] = len(ledger) + 1
+    fields["type"] = entry_type
+    fields["previous"] = ZEROS
+    if len(ledger) > 0 {
+        fields["previous"] = crypto.hash(ledger[-1])
+    }
+    fields["signature"] = crypto.sign_with_private(canonical(fields), private)
+    ledger.push(canonical(fields))
+    return ledger
+}
+
+fn close(ledger: list, private: str) {
+    return write(ledger, "closing", {"entries": len(ledger), "root": crypto.merkle_root(ledger)}, private)
+}
+
+// ── Checking (the same rules, in the same order, as the Python verifier) ────
+fn refuse(n: int, reason: str) {
+    return Err("entry " + str(n) + ": " + reason)
+}
+
+fn check(lines: list, published_root: str) {
+    let coordinator = ""
+    let active = {}         // key -> name
+    let active_name = {}    // name -> key
+    let seen = []           // every key that has appeared
+    let counted = []        // [name, work] already counted
+    let roots = []
+    let previous = ZEROS
+    let pos = 0
+    for line in lines {
+        pos = pos + 1
+        let e = {}
+        match json.parse(line) {
+            Ok(v) -> e = v
+            Err(m) -> return refuse(pos, "not valid JSON")
+        }
+        if type(e) != "Dict" {
+            return refuse(pos, "not a JSON object")
+        }
+        for key, v in e {
+            if type(v) != "str" and type(v) != "int" {
+                return refuse(pos, "only text and whole numbers are allowed")
+            }
+        }
+        if canonical(e) != line {
+            return refuse(pos, "not in canonical form")
+        }
+        if e.get("format") != 1 {
+            return refuse(pos, "unknown format (this verifier reads format 1)")
+        }
+        if e.get("n") != pos {
+            return refuse(pos, "number out of order (got " + str(e.get("n")) + ")")
+        }
+        let entry_type = e.get("type")
+        if type(entry_type) != "str" or FIELDS.get(entry_type) == null {
+            return refuse(pos, "unknown type: " + str(entry_type))
+        }
+        let expected = ["format", "n", "previous", "signature", "type"]
+        for pair in FIELDS[entry_type] {
+            expected.push(pair[0])
+        }
+        expected.sort()
+        let has = e.keys()
+        has.sort()
+        if has != expected {
+            return refuse(pos, "wrong fields for '" + entry_type + "'")
+        }
+        let to_check = [["previous", "hex"]]
+        for pair in FIELDS[entry_type] {
+            to_check.push(pair)
+        }
+        for pair in to_check {
+            if not valid_value(pair[1], e[pair[0]]) {
+                return refuse(pos, "invalid field '" + pair[0] + "'")
+            }
+        }
+        if not is_hex(e["signature"], 128) {
+            return refuse(pos, "invalid field 'signature'")
+        }
+        if e["previous"] != previous {
+            return refuse(pos, "doesn't point to the previous one (one was removed or swapped)")
+        }
+        if (pos == 1) != (entry_type == "opening") {
+            return refuse(pos, "the ledger starts with one opening, and has only one")
+        }
+
+        let signer = coordinator
+        if entry_type == "opening" {
+            signer = e["coordinator"]
+        } else if entry_type == "contribution" {
+            signer = e["author"]
+        }
+        let signature = e["signature"]
+        e.pop("signature")
+        if not crypto.check_with_public(canonical(e), signature, signer) {
+            if entry_type == "contribution" {
+                return refuse(pos, "the signature doesn't match the author's key")
+            }
+            return refuse(pos, "the signature doesn't match the coordinator's key")
+        }
+
+        if entry_type == "opening" {
+            coordinator = e["coordinator"]
+            seen.push(coordinator)
+        } else if entry_type == "enrollment" {
+            if seen.contains(e["key"]) {
+                return refuse(pos, "this key has already appeared in the ledger")
+            }
+            if active_name.get(e["name"]) != null {
+                return refuse(pos, "'" + e["name"] + "' already has an active key (revoke it first)")
+            }
+            active[e["key"]] = e["name"]
+            active_name[e["name"]] = e["key"]
+            seen.push(e["key"])
+        } else if entry_type == "revocation" {
+            if active.get(e["key"]) == null {
+                return refuse(pos, "this key doesn't belong to an active member")
+            }
+            active_name.pop(active[e["key"]])
+            active.pop(e["key"])
+        } else if entry_type == "rotation" {
+            if seen.contains(e["new"]) {
+                return refuse(pos, "the coordinator's new key has already appeared in the ledger")
+            }
+            coordinator = e["new"]
+            seen.push(coordinator)
+        } else if entry_type == "contribution" {
+            if active.get(e["author"]) == null {
+                return refuse(pos, "the author has no active enrollment (key not enrolled or revoked)")
+            }
+            let pair = [active[e["author"]], e["work"]]
+            if counted.contains(pair) {
+                return refuse(pos, "this contribution by this member was already counted")
+            }
+            counted.push(pair)
+        } else if entry_type == "closing" {
+            if e["entries"] != pos - 1 {
+                return refuse(pos, "the closing says " + str(e["entries"]) + " entries, but "
+                              + str(pos - 1) + " come before it")
+            }
+            if not crypto.equal(crypto.merkle_root(lines[0:pos - 1]), e["root"]) {
+                return refuse(pos, "the root of the closing doesn't match the entries before it")
+            }
+            roots.push(e["root"])
+        }
+        previous = crypto.hash(line)
+    }
+    if pos == 0 {
+        return Err("the ledger is empty")
+    }
+    if published_root != "" and not roots.contains(published_root) {
+        return Err("no closing with the published root: the ledger was cut or it is another one")
+    }
+    return Ok(pos)
+}
+
+fn show(name: str, result) {
+    match result {
+        Ok(n) -> print(name + ": OK, " + str(n) + " entries")
+        Err(reason) -> print(name + ": REFUSED, " + reason)
+    }
+}
+
+// Copies the ledger up to entry k (without it) to try what comes next.
+fn before(ledger: list, k: int) {
+    return ledger[0:k - 1]
+}
+
+// ── The club's period ──────────────────────────────────────────────────────
+let coordinator = crypto.generate_pair()
+let new_coordinator = crypto.generate_pair()
+let ana = crypto.generate_pair()
+let ben = crypto.generate_pair()
+let new_ben = crypto.generate_pair()
+let carla = crypto.generate_pair()
+let intruder = crypto.generate_pair()
+
+let ledger = []
+write(ledger, "opening", {"ledger": "Robotics club, period 1", "coordinator": coordinator.public}, coordinator.private)
+write(ledger, "enrollment", {"name": "Ana", "key": ana.public}, coordinator.private)
+write(ledger, "enrollment", {"name": "Ben", "key": ben.public}, coordinator.private)
+write(ledger, "contribution", {"author": ana.public, "work": crypto.hash("calibrated the distance sensor")}, ana.private)
+write(ledger, "contribution", {"author": ben.public, "work": crypto.hash("fixed the left wheel")}, ben.private)
+close(ledger, coordinator.private)                                        // entry 6
+let root_1 = json.parse(ledger[-1]).value["root"]
+
+// Ben lost his key: the coordinator revokes the old one and enrolls the new one.
+write(ledger, "revocation", {"key": ben.public, "reason": "lost the key"}, coordinator.private)
+write(ledger, "enrollment", {"name": "Ben", "key": new_ben.public}, coordinator.private)
+write(ledger, "contribution", {"author": new_ben.public, "work": crypto.hash("wrote the PID lesson")}, new_ben.private)
+
+// The coordinator changes keys. From here on only the new one signs.
+write(ledger, "rotation", {"new": new_coordinator.public}, coordinator.private)
+write(ledger, "enrollment", {"name": "Carla", "key": carla.public}, new_coordinator.private)
+write(ledger, "contribution", {"author": carla.public, "work": crypto.hash("built the sensor mount")}, carla.private)
+close(ledger, new_coordinator.private)                                    // entry 13
+let root_2 = json.parse(ledger[-1]).value["root"]
+
+// Writes the file and checks what was read back, with the published root.
+let text = ""
+for line in ledger {
+    text = text + line + "\n"
+}
+let read_back = []
+match io.write_text("club-ledger.jsonl", text) {
+    Ok(nothing) -> read_back = io.read_lines("club-ledger.jsonl").value
+    Err(reason) -> print("could not write the ledger: " + reason)
+}
+show("club ledger (read from the file)", check(read_back, root_2))
+
+// ── Fraud attempts ─────────────────────────────────────────────────────────
+// 1. Generating a pair and enrolling yourself:
+show("intruder enrolls themselves",
+     check(write(before(ledger, 4), "enrollment", {"name": "Intruder", "key": intruder.public}, intruder.private), ""))
+
+// 2. Generating a pair and signing a contribution, with no enrollment (the gap
+//    in contribution-ledger.fj):
+show("contribution with no enrollment",
+     check(write(before(ledger, 6), "contribution", {"author": intruder.public, "work": crypto.hash("built the whole robot")}, intruder.private), ""))
+
+// 3. Someone found Ben's old key and signs with it after the revocation:
+show("Ben's revoked key",
+     check(write(before(ledger, 8), "contribution", {"author": ben.public, "work": crypto.hash("changed the battery")}, ben.private), ""))
+
+// 4. Ben, with the new key, counts again a work that was already counted:
+show("Ben repeats the repair",
+     check(write(before(ledger, 10), "contribution", {"author": new_ben.public, "work": crypto.hash("fixed the left wheel")}, new_ben.private), ""))
+
+// 5. The coordinator's old key tries to enroll someone after the rotation:
+show("old coordinator after the rotation",
+     check(write(before(ledger, 11), "enrollment", {"name": "Intruder", "key": intruder.public}, coordinator.private), ""))
+
+// 6. Swapping Carla's work by editing the file (the signature is the old one):
+let edited = json.parse(ledger[11]).value
+edited["work"] = crypto.hash("built the whole robot")
+let edited_ledger = ledger[0:11]
+edited_ledger.push(canonical(edited))
+show("Carla's work swapped", check(edited_ledger, ""))
+
+// 7. The same entry with one extra space: the JSON "means" the same, but it
+//    isn't canonical, and the hash would be different.
+let with_space = ledger[0:3]
+with_space.push(ledger[3].replace("\"type\":", "\"type\": "))
+show("entry with an extra space", check(with_space, ""))
+
+// 8. Cutting the last three entries. The chain that is left is perfect; only
+//    the published root of the second closing catches it.
+let cut = ledger[0:10]
+show("last three cut, without the published root", check(cut, ""))
+show("last three cut, with the published root", check(cut, root_2))
+
+// ── Merkle proof: Carla proves her contribution with only the published root ─
+let ledger_body = ledger[0:12]
+let carlas_proof = crypto.merkle_proof(ledger_body, 11)
+print("Carla's proof: " + str(len(carlas_proof)) + " hashes, does it match root 2? "
+      + str(crypto.check_merkle_proof(ledger[11], carlas_proof, root_2)))
+print("does the same proof match root 1? "
+      + str(crypto.check_merkle_proof(ledger[11], carlas_proof, root_1)))
+print("check it without Fuji: python tracks/crypto/verifier/verify_ledger.py club-ledger.jsonl")
+
+// ── Tests (they run with the example and in fuji --test) ───────────────────
+test "the club ledger matches both published roots" {
+    expect(type(check(ledger, root_1))).to_be("Ok")
+    expect(type(check(ledger, root_2))).to_be("Ok")
+}
+
+test "a contribution only counts with an enrolled, active key" {
+    expect(type(check(write(before(ledger, 6), "contribution", {"author": intruder.public, "work": crypto.hash("x")}, intruder.private), ""))).to_be("Err")
+    expect(type(check(write(before(ledger, 8), "contribution", {"author": ben.public, "work": crypto.hash("x")}, ben.private), ""))).to_be("Err")
+}
+
+test "what Ben contributed before the revocation still counts" {
+    expect(type(check(ledger[0:8], ""))).to_be("Ok")
+}
+
+test "a name with an active key isn't enrolled again without revoking" {
+    expect(type(check(write(before(ledger, 4), "enrollment", {"name": "Ana", "key": intruder.public}, coordinator.private), ""))).to_be("Err")
+}
+
+test "after the rotation the old key no longer signs" {
+    expect(type(check(write(before(ledger, 11), "enrollment", {"name": "Dani", "key": intruder.public}, coordinator.private), ""))).to_be("Err")
+    expect(type(check(write(before(ledger, 11), "enrollment", {"name": "Dani", "key": intruder.public}, new_coordinator.private), ""))).to_be("Ok")
+}
+
+test "a closing with the wrong root is refused" {
+    let fake = write(ledger[0:5], "closing", {"entries": 5, "root": crypto.hash("something else")}, coordinator.private)
+    expect(type(check(fake, ""))).to_be("Err")
+}
+
+test "cutting only passes without the published root" {
+    expect(type(check(ledger[0:10], ""))).to_be("Ok")
+    expect(type(check(ledger[0:10], root_2))).to_be("Err")
+}
+
+test "text with quotes or a line break doesn't get in" {
+    expect(valid_text("Ana")).to_be(true)
+    expect(valid_text("A\"na")).to_be(false)
+    expect(valid_text("A\nna")).to_be(false)
+    expect(valid_text(" Ana")).to_be(false)
+}
+
+test "a name outside NFC doesn't get in (the same Zoë with other bytes)" {
+    // Here the "ë" is written as "e" + a separate diaeresis (U+0308): on screen
+    // it looks the same as the normal Zoë, but the bytes are different.
+    let zoe_nfd = "Zoë"
+    expect(valid_text(zoe_nfd)).to_be(false)
+    expect(valid_text(crypto.normalize(zoe_nfd))).to_be(true)
+}

@@ -1,0 +1,37 @@
+// cruise-control.fj — Engineering track
+// A 1200 kg car starts from rest and cruise control (a PID) takes it to
+// 80 km/h. Every physical quantity has a unit: get one wrong (add a force to
+// a speed, for example) and Fuji stops and tells you.
+//
+// Run: fuji tracks/engineering/examples/cruise-control.fj
+
+import fuji.control
+
+// The unit goes right on the number: Fuji checks every calculation.
+let mass      = 1200 kg
+let target    = 80 km/h
+let max_force = 4000.0                           // the engine pushes up to 4000 N
+// Air drag: F = k * v * v, with k in kg/m
+let k_drag    = 0.4 kg / 1 m
+let dt        = 500 ms
+
+let pid = fuji.control.pid(2000.0, 120.0, 0.0)
+pid.limits(-max_force, max_force)
+
+let speed = 0 km/h
+let time  = 0 s
+
+print("time   speed   engine force")
+for i in range(121) {
+    let engine_force = pid.step(target, speed, dt) * 1 N
+    let drag         = k_drag * speed * speed               // becomes N by itself
+    let acceleration = (engine_force - drag) / mass         // N / kg = m/s2
+    if i % 10 == 0 {
+        print(str(time) + "   " + str(speed.to("km/h")) + "   " + str(engine_force))
+    }
+    speed = speed + acceleration * dt                       // m/s2 * s = m/s
+    time = time + dt
+}
+
+// Remove the // from the line below to see Fuji stop a calculation that makes no sense:
+// let wrong = speed + max_force * 1 N

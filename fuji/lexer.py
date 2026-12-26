@@ -1,25 +1,24 @@
 """
-fuji/lexer.py — Tokenizador da linguagem Fuji
-Fase 1 do compilador: converte código-fonte em tokens.
+fuji/lexer.py: the tokenizer of the Fuji language
+Phase 1: turns source code into tokens.
 """
 
-from .idiomas import t as _t
 from .token import Token, TokenType, KEYWORDS
-from .stdlib.unidades import _UNIDADES
+from .stdlib.units import _UNITS
 
-# Unidades que podem vir coladas num número (2 m/s, 500 ms, 90 grau).
-# Mais longas primeiro, para "m/s2" ganhar de "m/s" e de "m".
-_UNIDADES_LITERAIS = sorted(_UNIDADES, key=len, reverse=True)
+# Units that can follow a number (2 m/s, 500 ms, 90 deg). Longest first, so that "m/s2" wins
+# over "m/s" and "m".
+_LITERAL_UNITS = sorted(_UNITS, key=len, reverse=True)
 
 
 class LexerError(Exception):
     def __init__(self, msg: str, line: int, col: int):
         super().__init__(
-            _t("\n"
-               "╔══ ERRO FUJI — Lexer ══════════════════════\n"
-               "║  {0}\n"
-               "║  Linha {1}, Coluna {2}\n"
-               "╚═══════════════════════════════════════════", msg, line, col)
+            ("\n"
+             "╔══ FUJI ERROR — Lexer ═════════════════════\n"
+             "║  {0}\n"
+             "║  Line {1}, Column {2}\n"
+             "╚═══════════════════════════════════════════").format(msg, line, col)
         )
         self.line = line
         self.col  = col
@@ -32,9 +31,9 @@ class Lexer:
         self.line    = 1
         self.col     = 1
         self._tokens: list[Token] = []
-        self._div_suspeita = 0     # linha de um `(7 // 2)`: o // comeu o parêntese
+        self._suspicious_div = 0     # line of a `(7 // 2)`: the // ate the parenthesis
 
-    # ── Utilitários de navegação ──────────────────────────────────────────────
+    # ── Moving around ─────────────────────────────────────────────────────────
 
     def _cur(self) -> str:
         if self.pos >= len(self.source):
@@ -66,7 +65,7 @@ class Lexer:
     def _tok(self, ttype: TokenType, value: str, line: int, col: int) -> Token:
         return Token(ttype, value, line, col)
 
-    # ── Entrada principal ─────────────────────────────────────────────────────
+    # ── Main entry ────────────────────────────────────────────────────────────
 
     def tokenize(self) -> list[Token]:
         while self.pos < len(self.source):
@@ -74,19 +73,19 @@ class Lexer:
             if tok is not None:
                 self._tokens.append(tok)
                 if tok.type in (TokenType.INT, TokenType.FLOAT):
-                    unidade = self._read_unit()
-                    if unidade is not None:
-                        self._tokens.append(unidade)
-        fim = Token(TokenType.EOF, "", self.line, self.col)
-        fim.div_suspeita = self._div_suspeita
-        self._tokens.append(fim)
+                    unit = self._read_unit()
+                    if unit is not None:
+                        self._tokens.append(unit)
+        end = Token(TokenType.EOF, "", self.line, self.col)
+        end.suspicious_div = self._suspicious_div
+        self._tokens.append(end)
         return self._tokens
 
     def _scan(self) -> Token | None:
         line, col = self.line, self.col
         ch = self._cur()
 
-        # Espaços em branco (exceto newline)
+        # White space (except newline)
         if ch in " \t\r":
             self._advance()
             return None
@@ -96,22 +95,22 @@ class Lexer:
             self._advance()
             return self._tok(TokenType.NEWLINE, "\\n", line, col)
 
-        # Comentários // e /* */
+        # Comments: // and /* */
         if ch == "/" and self._peek() == "/":
-            inicio = self.pos
+            start = self.pos
             while self._cur() not in ("\n", "\0"):
                 self._advance()
-            texto = self.source[inicio:self.pos]
-            if (not self._div_suspeita and self._tokens and self._tokens[-1].line == line
-                    and texto.count(")") + texto.count("]") > texto.count("(") + texto.count("[")):
-                self._div_suspeita = line
+            text = self.source[start:self.pos]
+            if (not self._suspicious_div and self._tokens and self._tokens[-1].line == line
+                    and text.count(")") + text.count("]") > text.count("(") + text.count("[")):
+                self._suspicious_div = line
             return None
 
         if ch == "/" and self._peek() == "*":
             self._advance(); self._advance()
             while not (self._cur() == "*" and self._peek() == "/"):
                 if self._cur() == "\0":
-                    raise LexerError(_t("Comentário de bloco não fechado (faltou */)"), line, col)
+                    raise LexerError("Block comment not closed (missing */)", line, col)
                 self._advance()
             self._advance(); self._advance()  # consome */
             return None
@@ -120,34 +119,34 @@ class Lexer:
         if ch == '"':
             return self._read_string(line, col)
 
-        # Números
+        # Numbers
         if ch.isdigit():
             return self._read_number(line, col)
 
-        # Identificadores e palavras-chave
+        # Identifiers and keywords
         if ch.isalpha() or ch == "_":
             return self._read_ident(line, col)
 
-        # Operadores e pontuação
+        # Operators and punctuation
         return self._read_symbol(line, col)
 
     # ── Strings ───────────────────────────────────────────────────────────────
 
     def _read_string(self, line: int, col: int) -> Token:
-        """Lê um texto. `{conta}` dentro dele vira valor (interpolação).
+        """Reads a text. `{sum}` inside it becomes a value (interpolation).
 
-        Sem chaves, sai um STRING comum. Com chaves, sai um INTERP cujo valor
-        é a lista de partes: texto (str) ou expressão ({"codigo", "tokens", ...}).
-        `{{` e `}}` (ou `\\{` e `\\}`) escrevem a chave mesmo.
+        Without braces it gives a plain STRING. With braces it gives an INTERP whose
+        value is the list of parts: text (str) or expression ({"code", "tokens", ...}).
+        `{{` and `}}` (or `\\{` and `\\}`) write the brace itself.
         """
-        self._advance()  # abre "
-        partes: list = []
+        self._advance()  # opening "
+        parts: list = []
         buf = []
         while True:
             ch = self._cur()
             if ch == "\0" or ch == "\n":
                 raise LexerError(
-                    _t('String não fechada — faltou o " no final.'),
+                    'Text not closed: the final " is missing.',
                     line, col
                 )
             if ch == "\\":
@@ -165,37 +164,37 @@ class Lexer:
                     buf.append("{")
                     continue
                 if buf:
-                    partes.append("".join(buf))
+                    parts.append("".join(buf))
                     buf = []
-                partes.append(self._read_interpolacao())
+                parts.append(self._read_interpolation())
                 continue
             if ch == "}" and self._peek() == "}":
                 self._advance(); self._advance()
                 buf.append("}")
                 continue
             buf.append(self._advance())
-        if not any(isinstance(p, dict) for p in partes):
-            return self._tok(TokenType.STRING, "".join(partes) + "".join(buf), line, col)
+        if not any(isinstance(p, dict) for p in parts):
+            return self._tok(TokenType.STRING, "".join(parts) + "".join(buf), line, col)
         if buf:
-            partes.append("".join(buf))
-        return Token(TokenType.INTERP, partes, line, col)
+            parts.append("".join(buf))
+        return Token(TokenType.INTERP, parts, line, col)
 
-    def _read_interpolacao(self) -> dict:
-        """Lê `{conta}` dentro de um texto e já transforma a conta em tokens."""
+    def _read_interpolation(self) -> dict:
+        """Reads `{expression}` inside a text and turns the expression into tokens."""
         line, col = self.line, self.col
         self._advance()  # {
-        inicio_linha, inicio_col = self.line, self.col
-        dica_chave = (_t("║  Dica: dentro do texto, {nome} mostra o valor de nome. Pra escrever a "
-                         "chave mesmo, use {{ e }}."))
+        start_line, start_col = self.line, self.col
+        key_tip = (("║  Tip: inside a text, {name} shows the value of name. To write the brace "
+                       "itself, use {{ and }}."))
         src = []
-        nivel = 0
+        level = 0
         while True:
             ch = self._cur()
             if ch in ("\0", "\n"):
                 raise LexerError(
-                    _t("Faltou fechar a chave '}' do valor dentro do texto.\n") + dica_chave,
+                    "The closing brace '}' of a value inside the text is missing.\n" + key_tip,
                     line, col)
-            if ch == '"':                       # texto dentro da conta: "{d["a"]}"
+            if ch == '"':                       # text inside the expression: "{d["a"]}"
                 src.append(self._advance())
                 while self._cur() not in ('"', "\0", "\n"):
                     if self._cur() == "\\":
@@ -204,13 +203,13 @@ class Lexer:
                 if self._cur() == '"':
                     src.append(self._advance())
                 continue
-            if ch == "\\" and self._peek() == '"':  # "{d[\"a\"]}": o \" abre um texto dentro da conta
+            if ch == "\\" and self._peek() == '"':  # "{d[\"a\"]}": the \" opens a text inside the expression
                 self._advance(); self._advance()
                 src.append('"')
                 while not (self._cur() == "\\" and self._peek() == '"'):
                     if self._cur() in ("\0", "\n", '"'):
                         raise LexerError(
-                            _t('Faltou fechar o texto \\" dentro da chave {...}.\n') + dica_chave,
+                            "The text \\\" inside the braces {...} was not closed.\n" + key_tip,
                             line, col)
                     src.append(self._advance())
                 self._advance(); self._advance()
@@ -218,37 +217,37 @@ class Lexer:
                 continue
             if ch == "/" and self._peek() in ("/", "*"):
                 raise LexerError(
-                    _t("'{0} {1}{2}...' dentro do texto: na Fuji, {3}{4} começa um comentário e "
-                       "apagaria o resto da conta.\n"
-                       '║  Dica: a divisão inteira na Fuji é div: "{x div 2}". Pra escrever a chave '
-                       "mesmo, use {{ e }}.", ''.join(src).strip(), ch, self._peek(), ch, self._peek()),
+                    ("'{0} {1}{2}...' inside the text: in Fuji, {3}{4} starts a comment and would "
+                     "erase the rest of the math.\n"
+                     '║  Tip: whole division in Fuji is div: "{{x div 2}}". To write the brace '
+                     "itself, use {{{{ and }}}}.").format(''.join(src).strip(), ch, self._peek(), ch, self._peek()),
                     line, col)
             if ch == "{":
-                nivel += 1
+                level += 1
             elif ch == "}":
-                if nivel == 0:
+                if level == 0:
                     self._advance()
                     break
-                nivel -= 1
+                level -= 1
             src.append(self._advance())
-        codigo = "".join(src)
-        if not codigo.strip():
+        code = "".join(src)
+        if not code.strip():
             raise LexerError(
-                _t("Chaves vazias {} dentro do texto.\n"
-                   '║  Dica: dentro das chaves vai o valor: "Olá, {nome}". Pra escrever {} mesmo, '
-                   "use {{}}."),
+                ("Empty braces {} inside the text.\n"
+                 '║  Tip: the value goes inside the braces: "Hello, {name}". To write {} itself, '
+                 "use {{}}."),
                 line, col)
-        sub = Lexer(codigo)
-        sub.line, sub.col = inicio_linha, inicio_col
+        sub = Lexer(code)
+        sub.line, sub.col = start_line, start_col
         try:
             tokens = sub.tokenize()
         except LexerError:
             raise LexerError(
-                _t("'{{0}}' dentro do texto não é um valor que a Fuji entenda.\n", codigo) + dica_chave,
+                "'{{{0}}}' inside the text is not a value Fuji understands.\n".format(code) + key_tip,
                 line, col) from None
-        return {"codigo": codigo, "tokens": tokens, "line": line, "col": col}
+        return {"code": code, "tokens": tokens, "line": line, "col": col}
 
-    # ── Números ───────────────────────────────────────────────────────────────
+    # ── Numbers ───────────────────────────────────────────────────────────────
 
     def _read_number(self, line: int, col: int) -> Token:
         buf = []
@@ -291,31 +290,31 @@ class Lexer:
         ttype = TokenType.FLOAT if is_float else TokenType.INT
         return self._tok(ttype, "".join(buf), line, col)
 
-    # ── Unidade depois de número ──────────────────────────────────────────────
+    # ── Unit after a number ───────────────────────────────────────────────────
 
     def _read_unit(self) -> Token | None:
-        """Depois de um número, olha se vem uma unidade na mesma linha.
+        """After a number, checks whether a unit follows on the same line.
 
-        `2 m/s`, `500ms`, `90 grau`. Só espaço e tab podem separar; a unidade
-        não pode continuar em letra, dígito ou _ (assim `5 minutos` não vira
-        `5 min` + `utos`). Se não for unidade, não consome nada.
+        `2 m/s`, `500ms`, `90 deg`. Only spaces and tabs may come between; the unit
+        can't be followed by a letter, digit or _ (so `5 minutes` does not become
+        `5 min` + `utes`). If it is not a unit, nothing is consumed.
         """
         i = self.pos
         while i < len(self.source) and self.source[i] in " \t":
             i += 1
-        for nome in _UNIDADES_LITERAIS:
-            fim = i + len(nome)
-            if self.source.startswith(nome, i):
-                depois = self.source[fim] if fim < len(self.source) else ""
-                if depois.isalnum() or depois == "_":
+        for name in _LITERAL_UNITS:
+            end = i + len(name)
+            if self.source.startswith(name, i):
+                after = self.source[end] if end < len(self.source) else ""
+                if after.isalnum() or after == "_":
                     continue
                 line, col = self.line, self.col + (i - self.pos)
-                while self.pos < fim:
+                while self.pos < end:
                     self._advance()
-                return self._tok(TokenType.UNIT, nome, line, col)
+                return self._tok(TokenType.UNIT, name, line, col)
         return None
 
-    # ── Identificadores / palavras-chave ──────────────────────────────────────
+    # ── Identifiers / keywords ────────────────────────────────────────────────
 
     def _read_ident(self, line: int, col: int) -> Token:
         buf = []
@@ -331,12 +330,12 @@ class Lexer:
             return self._tok(TokenType.KEYWORD, value, line, col)
         return self._tok(TokenType.IDENT, value, line, col)
 
-    # ── Símbolos e operadores ─────────────────────────────────────────────────
+    # ── Symbols and operators ─────────────────────────────────────────────────
 
     def _read_symbol(self, line: int, col: int) -> Token:
         ch = self._advance()
 
-        # Operadores de dois caracteres com '?'
+        # Two-character operators with '?'
         if ch == "?":
             if self._match("?"):
                 return self._tok(TokenType.COALESCE, "??", line, col)
@@ -350,7 +349,7 @@ class Lexer:
                 return self._tok(TokenType.ARROW, "->", line, col)
             return self._tok(TokenType.MINUS, "-", line, col)
 
-        # '::' — lex como dois COLON (sCOPE nunca usado no parser e quebra slices)
+        # '::' is read as two COLONs (a scope token would break slices)
         if ch == ":":
             if self._match(":"):
                 self._tokens.append(self._tok(TokenType.COLON, ":", line, col))
@@ -363,7 +362,7 @@ class Lexer:
                 return self._tok(TokenType.DOTDOT, "..", line, col)
             return self._tok(TokenType.DOT, ".", line, col)
 
-        # Comparação e atribuição
+        # Comparison and assignment
         if ch == "=":
             if self._match("="):
                 return self._tok(TokenType.EQ, "==", line, col)
@@ -373,8 +372,8 @@ class Lexer:
             if self._match("="):
                 return self._tok(TokenType.NEQ, "!=", line, col)
             raise LexerError(
-                _t("Caractere '!' sozinho não é válido em Fuji. Você quis dizer '!=' (diferente)?\n"
-                   "║  Dica: pra negar, use not: if not ligado { ... }"),
+                ("The character '!' alone is not valid in Fuji. Did you mean '!=' (not equal)?\n"
+                 "║  Tip: to negate, use not: if not ready { ... }"),
                 line, col
             )
 
@@ -406,7 +405,7 @@ class Lexer:
         if ch == "@":
             return self._tok(TokenType.AT, "@", line, col)
 
-        # Pontuação
+        # Punctuation
         punct = {
             "{": TokenType.LBRACE,  "}": TokenType.RBRACE,
             "(": TokenType.LPAREN,  ")": TokenType.RPAREN,
@@ -418,46 +417,51 @@ class Lexer:
 
         if ch in "\u201c\u201d\u201e\u2018\u2019":
             raise LexerError(
-                _t('A aspa curva {0} não funciona na Fuji: use a aspa reta ".\n'
-                   "║  Dica: ela aparece quando o texto passa pelo Word, WhatsApp ou corretor\n"
-                   '║        do celular. Apague e digite " de novo no editor.', ch),
+                ("The curly quote {0} does not work in Fuji: use the straight quote \".\n"
+                 "║  Tip: it shows up when the text goes through Word, a chat app or a phone\n"
+                 '║        keyboard. Delete it and type " again in the editor.').format(ch),
                 line, col
             )
         if ch == "^":
             raise LexerError(
-                _t("A Fuji não usa '^'.\n"
-                   "║  Dica: nas unidades, o expoente vem colado: m/s2, m2, m3.\n"
-                   "║        Pra potência de número: import fuji.math  e  fuji.math.pow(2, 3)"),
+                ("Fuji does not use '^'.\n"
+                 "║  Tip: in units, the exponent goes together: m/s2, m2, m3.\n"
+                 "║        For powers of numbers: import fuji.math  and  fuji.math.pow(2, 3)"),
                 line, col
             )
         if ch in "\u00b7\u22c5\u00d7":
             raise LexerError(
-                _t("A Fuji não usa '{0}' pra multiplicar: use *.\n"
-                   "║  Dica: 2 N·m (torque) se escreve  2 N * 1 m", ch),
+                ("Fuji does not use '{0}' to multiply: use *.\n"
+                 "║  Tip: 2 N·m (torque) is written  2 N * 1 m").format(ch),
                 line, col
             )
-        dica = {
-            "'": _t('A Fuji usa aspas duplas no texto, não aspas simples.\n║  Dica: print("oi")'),
-            "#": _t("Na Fuji, comentário começa com // e não com #.\n║  Dica: // isto é um comentário"),
-            "&": _t("A Fuji não usa '&&': use and.\n║  Dica: if x > 3 and x < 10 { ... }"),
-            "°": _t("O ° só vale na temperatura, depois de um número: 25 °C (ou 25 C).\n"
-                    "║  Dica: pra ângulo, use grau: 90 grau"),
-            "$": _t("A Fuji não usa '$'.\n"
-                    "║  Dica: o nome vai sozinho (preco), e dentro do texto vai entre chaves: "
-                    '"{preco}"'),
-            "√": _t("A Fuji não usa '√'.\n║  Dica: import fuji.math  e  fuji.math.sqrt(16)"),
-            "÷": _t("A Fuji não usa '÷' pra dividir: use /.\n║  Dica: 10 / 2"),
-            "≤": _t("Na Fuji, menor ou igual é <="), "≥": _t("Na Fuji, maior ou igual é >="),
-            "≠": _t("Na Fuji, diferente é !="),
-            "²": _t("Na unidade, o expoente vem colado como número normal: m/s2, m2.\n"
-                    "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 2)"),
-            "³": _t("Na unidade, o expoente vem colado como número normal: m3.\n"
-                    "║  Dica: pra elevar um valor, import fuji.math  e  fuji.math.pow(x, 3)"),
+        tip = {
+            "'": ("Fuji uses double quotes for text, not single quotes.\n"
+                  '║  Tip: print("hi")'),
+            "#": ("In Fuji, a comment starts with // and not with #.\n"
+                  "║  Tip: // this is a comment"),
+            "&": ("Fuji does not use '&&': use and.\n"
+                  "║  Tip: if x > 3 and x < 10 { ... }"),
+            "°": ("The ° only works for temperature, after a number: 25 °C (or 25 C).\n"
+                  "║  Tip: for an angle, use deg: 90 deg"),
+            "$": ("Fuji does not use '$'.\n"
+                  "║  Tip: the name goes alone (price), and inside a text it goes in braces: "
+                  '"{price}"'),
+            "√": ("Fuji does not use '√'.\n"
+                  "║  Tip: import fuji.math  and  fuji.math.sqrt(16)"),
+            "÷": ("Fuji does not use '÷' to divide: use /.\n"
+                  "║  Tip: 10 / 2"),
+            "≤": "In Fuji, less than or equal is <=", "≥": "In Fuji, greater than or equal is >=",
+            "≠": "In Fuji, not equal is !=",
+            "²": ("In a unit, the exponent goes together as a normal number: m/s2, m2.\n"
+                  "║  Tip: to raise a value, import fuji.math  and  fuji.math.pow(x, 2)"),
+            "³": ("In a unit, the exponent goes together as a normal number: m3.\n"
+                  "║  Tip: to raise a value, import fuji.math  and  fuji.math.pow(x, 3)"),
         }.get(ch)
-        if dica:
-            raise LexerError(dica, line, col)
+        if tip:
+            raise LexerError(tip, line, col)
         raise LexerError(
-            _t("Caractere '{0}' não reconhecido pela linguagem Fuji.\n"
-               "║  Dica: verifique se não é um caractere especial colado por engano.", ch),
+            ("Fuji does not know the character '{0}'.\n"
+             "║  Tip: check if it is a special character pasted by accident.").format(ch),
             line, col
         )

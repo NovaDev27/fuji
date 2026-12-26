@@ -1,0 +1,83 @@
+// raspberry-pins.fj — Robotics track: the Raspberry Pi pins
+// Blinks an LED, fades another one in (PWM), moves a servo and waits for the
+// button. On a PC it runs on the simulated board; on a Raspberry Pi it drives
+// the real pins.
+//
+// Wiring (GPIO number; in parentheses, the position on the header):
+//   LED 1:   GPIO17 (11) -> 330 ohm resistor -> long LED leg; short leg to GND (9)
+//   LED 2:   GPIO18 (12) -> 330 ohm resistor -> LED -> GND (14)
+//   Button:  GPIO27 (13) -> button -> GND (20). No resistor: Fuji turns on the internal one.
+//   Servo:   signal (orange) to GPIO12 (32), red to 5 V (2), brown to GND (6).
+//            Servo bigger than an SG90: separate 5 V supply, sharing GND with the Pi.
+//
+// On a PC:           fuji tracks/robotics/examples/raspberry-pins.fj
+// On a Raspberry Pi: change SIMULATED to false and run it the same way.
+
+import fuji.pins as pins
+
+let SIMULATED = true
+
+fn blink(led, times, interval) {
+    for i in range(times) {
+        led.on()
+        pins.pause(interval)
+        led.off()
+        pins.pause(interval)
+    }
+}
+
+fn fade_in(light, steps, duration) {
+    for i in range(steps + 1) {
+        light.set(i / steps)
+        pins.pause(duration / steps)
+    }
+}
+
+// Waits for the button until the time limit. Returns true if it was pressed.
+fn wait_for_button(button, limit) {
+    let start = pins.time()
+    while not button.is_pressed {
+        if pins.time() - start > limit {
+            return false
+        }
+        pins.pause(20 ms)
+    }
+    return true
+}
+
+if SIMULATED {
+    pins.simulated()
+}
+
+let led = pins.output(17)
+let light = pins.pwm(18)
+let arm = pins.servo(12)
+let button = pins.input(27)
+
+print("1) LED on GPIO17 blinks 3 times")
+blink(led, 3, 250 ms)
+
+print("2) LED on GPIO18 fades in over 1 s")
+fade_in(light, 10, 1 s)
+
+print("3) servo goes to 0, 90 and 180 deg, then is released")
+for angle in [0 deg, 90 deg, 180 deg] {
+    arm.move(angle)
+    pins.pause(500 ms)
+}
+arm.release()
+
+print("4) press the button on GPIO27 (up to 10 s)")
+if SIMULATED {
+    pins.press(27)             // on the simulated board, this command is the finger
+}
+if wait_for_button(button, 10 s) {
+    led.on()
+    print("pressed: LED on GPIO17 is on")
+    pins.pause(2 s)            // keeps it on so you can see it: close() turns everything off
+} else {
+    print("nobody pressed it")
+}
+
+print(pins.state())
+pins.close()                   // turns off and releases every pin

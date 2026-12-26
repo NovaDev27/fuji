@@ -1,0 +1,81 @@
+// signed-command.fj — Crypto track
+// A control center sends commands to the robot by radio. Anyone can listen and
+// transmit on that radio, so the robot only obeys commands SIGNED with the key
+// that only it and the center have (HMAC-SHA256), and with a counter greater
+// than the last one it accepted (so an old command, recorded and sent again,
+// doesn't work a second time).
+//
+// Run: fuji tracks/crypto/examples/signed-command.fj
+
+import fuji.crypto as crypto
+import fuji.robot as robot
+
+// In real life the key is generated once (crypto.generate_key()) and stored
+// in the center and in the robot. Here it is fixed so the output never changes.
+let KEY = "3f9c2a7d4b1e8f60a5c3d9e2b7f41806c2e9a3d5f7b1c4e8a6d2f9b3e5c7a1d4"
+
+// ── Control center ─────────────────────────────────────────────────────────
+fn message(counter: int, command: str) {
+    let body = str(counter) + "|" + command
+    return body + "|" + crypto.sign(body, KEY)
+}
+
+// ── Robot ──────────────────────────────────────────────────────────────────
+let arena = robot.arena(3 m, 2 m)
+let r = robot.robot(arena, 0.5 m, 1 m, 0 deg)
+// Only in memory: if the robot restarts, it goes back to 0 (see the limits in the README).
+let last_counter = 0
+
+fn check(msg: str, last: int) {
+    let parts = msg.split("|")
+    if len(parts) != 3 {
+        return Err("invalid format")
+    }
+    let body = parts[0] + "|" + parts[1]
+    if not crypto.check_signature(body, parts[2], KEY) {
+        return Err("the signature doesn't match: someone changed the message or doesn't have the key")
+    }
+    let counter = int(parts[0])
+    if counter <= last {
+        return Err("counter " + str(counter) + " was already used: it is a repeated message")
+    }
+    return Ok(counter)
+}
+
+fn obey(command: str) {
+    if command == "forward" {
+        r.wheels(0.3 m/s, 0.3 m/s)
+    } else if command == "turn" {
+        r.wheels(-0.1 m/s, 0.1 m/s)
+    } else {
+        r.stop()
+    }
+    r.step(1 s)
+}
+
+fn receive(msg: str) {
+    match check(msg, last_counter) {
+        Ok(counter) -> {
+            last_counter = counter
+            let command = msg.split("|")[1]
+            obey(command)
+            print("accepted: " + command + "  -> robot at x = " + str(r.x))
+        }
+        Err(reason) -> print("refused:  " + reason)
+    }
+}
+
+let m1 = message(1, "forward")
+let m2 = message(2, "forward")
+receive(m1)
+receive(m2)
+
+// An intruder changes "forward" to "turn" without having the key:
+let tampered = m2.replace("2|forward", "3|turn")
+receive(tampered)
+
+// Another intruder recorded m1 and transmits it again:
+receive(m1)
+
+// The center sends the next real command:
+receive(message(3, "stop"))

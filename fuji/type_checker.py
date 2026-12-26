@@ -1,19 +1,18 @@
 """
-fuji/type_checker.py — Type checker para Fuji
-Passo opcional entre parser e interpretador.
+fuji/type_checker.py: the type checker of Fuji
+An optional step between the parser and the interpreter.
 
-Valida:
-  - Atribuições com tipo anotado
-  - Argumentos de função com tipo anotado
-  - Retorno de função com tipo anotado
-  - Mutabilidade (let imut não pode ser reatribuída)
+It checks:
+  - assignments with an annotated type
+  - function arguments with an annotated type
+  - function results with an annotated type
+  - mutability (a let immut can't be reassigned)
 """
 
-from .idiomas import t as _t
 from . import ast as A
 
 
-# ── Tipos internos ─────────────────────────────────────────────────────────────
+# ── Internal types ─────────────────────────────────────────────────────────────
 
 class T:
     __slots__ = ("name", "params")
@@ -53,7 +52,7 @@ def result_of(o,e): return T("Result", [o, e])
 # ── Type checker ───────────────────────────────────────────────────────────────
 
 class TypeChecker:
-    """Analisa tipos da AST e emite erros tipados."""
+    """Goes through the types of the AST and reports type errors."""
 
     def __init__(self):
         self.errors: list[str] = []
@@ -62,7 +61,7 @@ class TypeChecker:
         self._expected_ret: T | None = None  # return type expected in current fn
 
     def check(self, program: A.Program) -> list[str]:
-        """Roda a análise de tipos em todo o programa. Retorna lista de erros."""
+        """Checks the types of the whole program. Returns the list of errors."""
         self.errors = []
         self._check_program(program)
         return self.errors
@@ -72,10 +71,10 @@ class TypeChecker:
     def _err(self, msg: str, node):
         line = getattr(node, "line", 0)
         col = getattr(node, "col", 0)
-        self.errors.append(_t("Linha {0}:{1} — {2}", line, col, msg))
+        self.errors.append("Line {0}:{1} — {2}".format(line, col, msg))
 
     def _to_type(self, ann: A.TypeAnnotation | None) -> T | None:
-        """Converte TypeAnnotation da AST → T interno."""
+        """Turns a TypeAnnotation of the AST into an internal T."""
         if ann is None:
             return None
         t = T(ann.name)
@@ -88,7 +87,7 @@ class TypeChecker:
         return t
 
     def _infer_literal(self, node) -> T | None:
-        """Infere tipo de nós literais."""
+        """Works out the type of literal nodes."""
         if isinstance(node, A.IntLiteral):    return INT
         if isinstance(node, A.FloatLiteral):  return FLOAT
         if isinstance(node, A.StringLiteral): return STR
@@ -113,7 +112,7 @@ class TypeChecker:
         return None
 
     def _infer(self, node, env: dict[str, T] | None = None) -> T | None:
-        """Infere o tipo de uma expressão."""
+        """Works out the type of an expression."""
         if env is None:
             env = {}
         # Literais
@@ -197,19 +196,19 @@ class TypeChecker:
         return ANY
 
     def _check_type(self, expected: T | None, actual: T | None, msg: str, node):
-        """Verifica se `actual` é compatível com `expected`."""
+        """Checks whether `actual` is compatible with `expected`."""
         if expected is None or actual is None:
             return
         if expected == ANY or actual == ANY:
             return
         if expected == actual:
             return
-        self._err(_t("{0}: esperava '{1}', mas expressão é '{2}'", msg, expected, actual), node)
+        self._err("{0}: expected '{1}', but the expression is '{2}'".format(msg, expected, actual), node)
 
-    # ── Análise do programa ────────────────────────────────────────────────────
+    # ── Going through the program ──────────────────────────────────────────────
 
     def _check_program(self, prog: A.Program):
-        # Primeira passada: coleta declarações de fn e type
+        # First pass: collects the fn and type declarations
         for stmt in prog.body:
             if isinstance(stmt, A.FnDeclaration):
                 params_t = []
@@ -221,7 +220,7 @@ class TypeChecker:
             if isinstance(stmt, A.TypeDeclaration):
                 self.globals[stmt.name] = T(stmt.name)
 
-        # Segunda passada: verifica corpo
+        # Second pass: checks the bodies
         for stmt in prog.body:
             self._check_stmt(stmt, {})
 
@@ -231,7 +230,7 @@ class TypeChecker:
             ann_t = self._to_type(stmt.type_ann)
             if ann_t:
                 self._check_type(ann_t, val_t,
-                                 _t("Variável '{0}' tem tipo anotado", stmt.name),
+                                 "The variable '{0}' has an annotated type".format(stmt.name),
                                  stmt)
             env[stmt.name] = ann_t or val_t
 
@@ -259,8 +258,8 @@ class TypeChecker:
         elif isinstance(stmt, A.ForStatement):
             iter_t = self._infer(stmt.iterable, env)
             inner_env = dict(env)
-            for nome in (stmt.variables or [stmt.variable]):
-                inner_env[nome] = ANY
+            for name in (stmt.variables or [stmt.variable]):
+                inner_env[name] = ANY
             self._check_block(stmt.body, inner_env, None)
 
         elif isinstance(stmt, A.WhileStatement):
@@ -270,7 +269,7 @@ class TypeChecker:
             if self._expected_ret and stmt.value:
                 val_t = self._infer(stmt.value, env) or ANY
                 self._check_type(self._expected_ret, val_t,
-                                 _t("Tipo do valor de retorno"), stmt)
+                                 "Type of the return value", stmt)
 
         elif isinstance(stmt, A.MatchStatement):
             subj_t = self._infer(stmt.subject, env)

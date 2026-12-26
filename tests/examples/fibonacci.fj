@@ -1,24 +1,24 @@
-// fibonacci.fj — Fibonacci em Fuji
-// Demonstra: recursão, fn, if, tipos
+// fibonacci.fj — Fibonacci in Fuji
+// Shows: recursion, fn, if, types
 
 fn fib(n: int) -> int {
     if n <= 1 { return n }
     return fib(n - 1) + fib(n - 2)
 }
 
-fn fib_lista(ate: int) -> [int] {
-    let resultado = []
+fn fib_list(ate: int) -> [int] {
+    let result = []
     let i = 0
     while i <= ate {
-        resultado.push(fib(i))
+        result.push(fib(i))
         i = i + 1
     }
-    return resultado
+    return result
 }
 
-// Sequência de Fibonacci até o 10º termo
-let seq = fib_lista(10)
-print("Fibonacci até fib(10):")
+// Fibonacci sequence up to the 10th term
+let seq = fib_list(10)
+print("Fibonacci up to fib(10):")
 for n in seq {
     print(n)
 }

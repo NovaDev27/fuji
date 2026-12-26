@@ -1,0 +1,121 @@
+// ai_classification.fj — Classification with KNN (scikit-learn)
+// Usage:        python main.py tests/examples/ai_classification.fj
+// Needs:        pip install scikit-learn
+// Shows:
+//   - A trained model lives on as an opaque Python object
+//   - Batch prediction and single prediction
+//   - Confusion matrix and text report
+//   - Validation with Result<T,E> (data shape, untrained model)
+
+import py.sklearn.datasets as datasets
+import py.sklearn.model_selection as ms
+import py.sklearn.neighbors as nb
+import py.sklearn.metrics as metrics
+import py.numpy as np
+import fuji.ml
+
+// ─── 1. Load the data ────────────────────────────────────────────────────
+println("=== 1. Load the wine dataset ===")
+let wine = datasets.load_wine()
+println("Samples: " + str(wine.data.shape.__getitem__(0)))
+println("Features: " + str(wine.data.shape.__getitem__(1)))
+println("Classes: " + str(wine.target_names))
+
+// Checks the data shape (X and y need the same number of rows)
+let _ = fuji.ml.check_data_shape(wine.data, wine.target)?
+
+// Checks that there is no NaN (the model doesn't accept missing values)
+let _ = fuji.ml.check_no_nan(wine.data, "wine.data")?
+
+// ─── 2. Train/test split ──────────────────────────────────────────────────
+println("")
+println("=== 2. 70/30 split ===")
+let split = ms.train_test_split(wine.data, wine.target, test_size = 0.3, random_state = 42)
+let X_train = split.__getitem__(0)
+let X_test  = split.__getitem__(1)
+let y_train = split.__getitem__(2)
+let y_test  = split.__getitem__(3)
+println("Train: " + str(X_train.shape.__getitem__(0)))
+println("Test:  " + str(X_test.shape.__getitem__(0)))
+
+// Check: the split gave consistent data
+let _ = fuji.ml.check_data_shape(X_train, y_train)?
+
+// ─── 3. Train KNN ────────────────────────────────────────────────────────
+println("")
+println("=== 3. KNeighborsClassifier (k=5) ===")
+let knn = nb.KNeighborsClassifier(n_neighbors = 5)
+knn.fit(X_train, y_train)
+
+// Check: the model was trained before predicting
+let _ = fuji.ml.check_fitted(knn)?
+
+// Batch prediction
+let y_pred = knn.predict(X_test)
+let acc  = metrics.accuracy_score(y_test, y_pred)
+println("Accuracy: " + str(acc))
+
+// ─── 4. Single prediction ────────────────────────────────────────────────
+println("")
+println("=== 4. Single prediction (first test sample) ===")
+let sample = X_test.__getitem__(slice(0, 1))
+let classe_pred = knn.predict(sample)
+let classe_real = y_test.__getitem__(0)
+println("Predicted: " + str(classe_pred.__getitem__(0)))
+println("Actual:    " + str(classe_real))
+
+// ─── 5. Confusion matrix ─────────────────────────────────────────────────
+println("")
+println("=== 5. Confusion matrix ===")
+let cm = metrics.confusion_matrix(y_test, y_pred)
+println(str(cm))
+
+// ─── 6. Classification report ───────────────────────────────────────────
+println("")
+println("=== 6. Classification report ===")
+let rel = metrics.classification_report(y_test, y_pred)
+println(rel)
+
+// ─── 7. Model as a function argument (with an inner check) ──────────────
+println("")
+println("=== 7. Model passed to a function ===")
+fn score_it(m: any, Xte: any, yte: any) -> float {
+    let _ = fuji.ml.check_data_shape(Xte, yte)?
+    let _ = fuji.ml.check_fitted(m)?
+    let p = m.predict(Xte)
+    return metrics.accuracy_score(yte, p)
+}
+
+let acc2 = score_it(knn, X_test, y_test)
+println("Accuracy (via fn): " + str(acc2))
+
+// ─── 8. KNN with another k (another model, same flow) ───────────────────
+println("")
+println("=== 8. KNN with k=3 ===")
+let knn3 = nb.KNeighborsClassifier(n_neighbors = 3)
+let acc3 = score_it(knn3.fit(X_train, y_train), X_test, y_test)
+println("Accuracy (k=3): " + str(acc3))
+
+// ─── 9. Demonstration: the check catches an untrained model ─────────────
+println("")
+println("=== 9. Check: an untrained model returns Err ===")
+let raw_knn = nb.KNeighborsClassifier(n_neighbors = 5)
+let r1 = fuji.ml.check_fitted(raw_knn)
+println("  check_fitted(no fit): " + str(r1))
+
+// ─── 10. Demonstration: the check catches k > n samples ─────────────────
+println("")
+println("=== 10. Check: k > n_samples returns Err ===")
+let r2 = fuji.ml.check_n_clusters(999, 50)
+println("  check_n_clusters(999, 50): " + str(r2))
+
+// ─── 11. Demonstration: data with an incompatible shape ──────────────────
+println("")
+println("=== 11. Check: X and y of different sizes ===")
+let X_small = np.array(tup(tup(1.0), tup(2.0)))           // 2 samples
+let y_big = np.array(tup(10, 20, 30))                      // 3 samples
+let r3 = fuji.ml.check_data_shape(X_small, y_big)
+println("  check_data_shape(X(2), y(3)): " + str(r3))
+
+println("")
+println("OK - ai_classification.fj done!")

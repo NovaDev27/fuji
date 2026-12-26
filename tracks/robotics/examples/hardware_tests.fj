@@ -1,0 +1,93 @@
+// hardware_tests.fj — tests of the pins (Raspberry Pi) and the serial port (Arduino)
+// They run with no board at all: simulated board and pretend Arduino.
+// Run: fuji --test tracks/robotics/examples
+
+import fuji.pins as pins
+import fuji.serial as serial
+
+test "LED turns on, off and toggles" {
+    pins.simulated()
+    let led = pins.output(17)
+    expect(led.is_on).to_be(false)
+    led.on()
+    expect(led.is_on).to_be(true)
+    led.toggle()
+    expect(led.is_on).to_be(false)
+}
+
+test "pretend button: released, pressed, released" {
+    pins.simulated()
+    let button = pins.input(27)
+    expect(button.is_pressed).to_be(false)
+    expect(button.level).to_be(1)          // resistor pulls up: released reads 1
+    pins.press(27)
+    expect(button.is_pressed).to_be(true)
+    expect(button.level).to_be(0)
+    pins.release(27)
+    expect(button.is_pressed).to_be(false)
+}
+
+test "PWM from 0 to 1" {
+    pins.simulated()
+    let light = pins.pwm(18)
+    light.set(0.25)
+    expect(light.value).to_be(0.25)
+    light.on()
+    expect(light.value).to_be(1.0)
+}
+
+test "servo in degrees" {
+    pins.simulated()
+    let arm = pins.servo(12)
+    expect(arm.angle).to_be(null)          // it wasn't sent anywhere yet
+    arm.move(90 deg)
+    expect(arm.angle).to_be(90 deg)
+    arm.move(0.5 rad)                      // radians work too
+    expect(arm.angle > 28 deg).to_be(true)
+}
+
+test "motor through a driver: forward, backward and stopped" {
+    pins.simulated()
+    let m = pins.motor(23, 24)
+    m.forward(0.6)
+    expect(m.speed).to_be(0.6)
+    m.backward(0.5)
+    expect(m.speed).to_be(-0.5)
+    m.stop()
+    expect(m.speed).to_be(0.0)
+}
+
+test "when simulated, the clock is pretend and the history keeps everything" {
+    pins.simulated()
+    let led = pins.output(17)
+    led.on()
+    pins.pause(500 ms)
+    led.off()
+    expect(pins.time()).to_be(0.5 s)
+    expect(pins.history()).to_be(["0 s: GPIO17 on", "0.5 s: GPIO17 off"])
+    expect(pins.mode()).to_be("simulated")
+}
+
+test "the pretend Arduino says READY and obeys" {
+    let ard = serial.simulated()
+    expect(ard.read_line(1 s)).to_be(Ok("READY"))
+    expect(ard.ask("LED 1")).to_be(Ok("OK"))
+    expect(ard.arduino.led).to_be(1)
+    expect(ard.ask("READ")).to_be(Ok("SENSOR 512"))
+    expect(ard.ask("JUMP")).to_be(Ok("ERROR unknown command"))
+}
+
+test "no answer gives Err, it doesn't hang" {
+    let ard = serial.simulated()
+    ard.clear()                            // throws the READY away
+    expect(type(ard.read_line(200 ms))).to_be("Err")
+}
+
+test "with closes the port at the end" {
+    let kept = null
+    with serial.simulated() as ard {
+        kept = ard
+        expect(ard.is_open).to_be(true)
+    }
+    expect(kept.is_open).to_be(false)
+}

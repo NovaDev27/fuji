@@ -1,0 +1,300 @@
+// ai_pipeline.fj — A whole data science pipeline in Fuji
+// Usage:        python main.py tests/examples/ai_pipeline.fj
+// Needs:        pip install pandas scikit-learn numpy
+// Shows:
+//   - fuji.io (standard library) to read and write CSV
+//   - pandas to handle tables
+//   - sklearn to prepare the data, train and evaluate
+//   - The whole pipeline: generate -> load -> clean -> features -> train -> predict -> export
+
+import py.pandas as pd
+import py.numpy as np
+import py.sklearn.ensemble as ensemble
+import py.sklearn.model_selection as ms
+import py.sklearn.metrics as metrics
+import fuji.io
+import fuji.ml
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 1 — GENERATE SYNTHETIC DATA
+// ═══════════════════════════════════════════════════════════════════════════
+println("=" * 60)
+println("PHASE 1: Generate synthetic sales data")
+println("=" * 60)
+
+np.random.seed(42)
+let n = 500
+
+let categories = tup("electronics", "clothing", "food", "book")
+let regions    = tup("north", "south", "east", "west")
+let discounts  = tup(0, 5, 10, 15, 20, 25, 30)
+
+// Makes the columns as numpy arrays
+let ids     = np.arange(n)
+let prices  = np.random.uniform(10, 500, n).__mul__(100).astype("int").__truediv__(100)
+let ratings   = np.random.randint(1, 6, n)
+let sellers   = np.random.randint(1, 11, n)
+let days    = np.random.randint(1, 91, n)
+let discs    = np.random.choice(discounts, n)
+let cat_idx = np.random.randint(0, 4, n)
+let reg_idx = np.random.randint(0, 4, n)
+let cats    = np.array(categories).__getitem__(cat_idx)
+let regs    = np.array(regions).__getitem__(reg_idx)
+
+// Builds the DataFrame
+let df = pd.DataFrame(dict(
+    tup("id", ids),
+    tup("price", prices),
+    tup("rating", ratings),
+    tup("num_sellers", sellers),
+    tup("ad_days", days),
+    tup("discount_pct", discs),
+    tup("category", cats),
+    tup("region", regs),
+))
+
+// Adds nulls: 5% in price, 10% in rating
+let mask_price = np.random.rand(n).__lt__(0.05)
+let mask_rating  = np.random.rand(n).__lt__(0.10)
+
+// Replaces with NaN using numpy where the mask is True
+let prices_arr = df.price.values
+let ratings_arr  = df.rating.values
+let prices_arr = np.where(mask_price, np.full(n, float("nan")), prices_arr)
+let ratings_arr  = np.where(mask_rating, np.full(n, float("nan")), ratings_arr)
+
+// Updates the DataFrame (__setitem__ changes in place, returns None)
+df.__setitem__("price", prices_arr)
+df.__setitem__("rating", ratings_arr)
+
+// Makes the target variable: sales
+let noise = np.random.randn(n).__mul__(10)
+
+// Handles NaN in the formula: fills with a temporary median
+let price_arr = np.nan_to_num(prices_arr, nan = 250.0)
+let rating_arr  = np.nan_to_num(ratings_arr, nan = 3.0)
+let base_val  = np.full(n, 50.0)
+
+let sales = base_val
+    .__add__(price_arr.__mul__(0.15))
+    .__add__(rating_arr.__mul__(30))
+    .__add__(sellers.__mul__(5))
+    .__sub__(days.__mul__(0.2))
+    .__add__(noise)
+let sales = np.round(sales)
+let sales = np.clip(sales, 0, 500).astype("int")
+df.__setitem__("sales", sales)
+
+// Saves the CSV with pandas
+let csv_path = "synthetic_sales.csv"
+df.to_csv(csv_path, index = false)
+println("Generated " + str(n) + " samples -> " + csv_path)
+println("Columns: " + str(df.columns.tolist()))
+println("Samples with a null price: " + str(int(mask_price.sum())))
+println("Samples with a null rating: " + str(int(mask_rating.sum())))
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 2 — LOAD THE CSV with fuji.io
+// ═══════════════════════════════════════════════════════════════════════════
+println("")
+println("=" * 60)
+println("PHASE 2: Load the CSV with fuji.io.read_csv")
+println("=" * 60)
+
+let csv_data = fuji.io.read_csv(csv_path)?
+println("Rows loaded: " + str(len(csv_data)))
+println("First row: " + str(csv_data.__getitem__(0)))
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 3 — PREPARATION with pandas
+// ═══════════════════════════════════════════════════════════════════════════
+println("")
+println("=" * 60)
+println("PHASE 3: Preparation")
+println("=" * 60)
+
+let df2 = pd.DataFrame(csv_data)
+
+// Turns the columns into numbers
+for col in tup("price", "rating", "num_sellers", "ad_days", "discount_pct", "sales") {
+    df2.__setitem__(col, pd.to_numeric(df2.__getitem__(col), errors = "coerce"))
+}
+
+// Fills nulls with the median
+let price_med = df2.price.dropna().median()
+df2.price = df2.price.fillna(price_med)
+println("null price -> median: " + str(price_med))
+
+let rating_med = df2.rating.dropna().median()
+df2.rating = df2.rating.fillna(rating_med)
+println("null rating -> median: " + str(rating_med))
+
+// Feature: final_price (price with the discount)
+let discount_factor = df2.discount_pct.__truediv__(100.0).__rsub__(1.0)
+df2.__setitem__("final_price", df2.price.__mul__(discount_factor))
+println("Feature created: final_price")
+
+// One-hot encoding (needs a list, not a tuple)
+let dummy_cols = np.array(tup("category", "region")).tolist()
+df2 = pd.get_dummies(df2, columns = dummy_cols)
+println("Shape after one-hot: " + str(df2.shape))
+
+// Check: no NaN after the preparation
+let _ = fuji.ml.check_no_nan(df2, "df2")?
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 4 — TRAIN THE MODEL (RandomForest)
+// ═══════════════════════════════════════════════════════════════════════════
+println("")
+println("=" * 60)
+println("PHASE 4: Train a RandomForest model")
+println("=" * 60)
+
+// Removes the id column and separates X/y
+df2 = df2.drop("id", axis = 1)
+let y = df2.sales
+let X = df2.drop("sales", axis = 1)
+
+// Check: data shape
+let _ = fuji.ml.check_data_shape(X, y)?
+
+let split = ms.train_test_split(X, y, test_size = 0.2, random_state = 42)
+let X_train = split.__getitem__(0)
+let X_test  = split.__getitem__(1)
+let y_train = split.__getitem__(2)
+let y_test  = split.__getitem__(3)
+println("Train: " + str(X_train.shape.__getitem__(0)))
+println("Test:  " + str(X_test.shape.__getitem__(0)))
+
+let _ = fuji.ml.check_data_shape(X_train, y_train)?
+
+let rf = ensemble.RandomForestRegressor(n_estimators = 100, random_state = 42, n_jobs = -1)
+rf.fit(X_train, y_train)
+let _ = fuji.ml.check_fitted(rf)?
+println("Model trained!")
+
+// Evaluation
+let y_pred = rf.predict(X_test)
+let mse = metrics.mean_squared_error(y_test, y_pred)
+let r2  = metrics.r2_score(y_test, y_pred)
+let mae = metrics.mean_absolute_error(y_test, y_pred)
+println("MSE: " + str(mse))
+println("R2:  " + str(r2))
+println("MAE: " + str(mae))
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 5 — BATCH PREDICTION
+// ═══════════════════════════════════════════════════════════════════════════
+println("")
+println("=" * 60)
+println("PHASE 5: Batch prediction (10 new products)")
+println("=" * 60)
+
+let added = pd.DataFrame(dict(
+    tup("price",             tup(299.90, 49.90, 150.00, 19.90, 89.00, 1200.00, 35.00, 250.00, 15.00, 450.00)),
+    tup("rating",         tup(4, 3, 5, 2, 4, 5, 3, 4, 5, 2)),
+    tup("num_sellers",    tup(3, 1, 5, 2, 8, 2, 1, 4, 3, 6)),
+    tup("ad_days",      tup(15, 60, 5, 90, 30, 10, 45, 20, 80, 7)),
+    tup("discount_pct",     tup(10, 0, 20, 5, 15, 0, 10, 25, 0, 10)),
+    tup("category",         tup("electronics", "clothing", "electronics", "food", "book",
+                                 "electronics", "clothing", "book", "food", "electronics")),
+    tup("region",            tup("south", "north", "east", "west", "south",
+                                 "north", "east", "west", "south", "north")),
+))
+
+let discount_factor2 = added.discount_pct.__truediv__(100.0).__rsub__(1.0)
+added.__setitem__("final_price", added.price.__mul__(discount_factor2))
+
+added = pd.get_dummies(added, columns = dummy_cols)
+added = added.reindex(columns = X_train.columns.tolist(), fill_value = 0)
+println("Shape of the new data: " + str(added.shape))
+
+let _ = fuji.ml.check_fitted(rf)?
+let predictions = rf.predict(added)
+println("Predictions made: " + str(len(predictions)))
+
+for i in range(10) {
+    let v = float(predictions.__getitem__(i))
+    let v = int(v + 0.5)
+    println("  Product " + str(i + 1) + ": " + str(v) + " units")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 6 — SAVE THE RESULTS with fuji.io
+// ═══════════════════════════════════════════════════════════════════════════
+println("")
+println("=" * 60)
+println("PHASE 6: Save the results to a CSV")
+println("=" * 60)
+
+let results = []
+for i in range(10) {
+    let row = dict(
+        tup("product_id", i + 1),
+        tup("price", float(added.price.__getitem__(i))),
+        tup("final_price", float(added.final_price.__getitem__(i))),
+        tup("predicted_sales", int(predictions.__getitem__(i).round(0))),
+    )
+    results.push(row)
+}
+
+let out_path = "sales_predictions.csv"
+fuji.io.write_csv(out_path, results)?
+println("Saved: " + out_path)
+
+let confirm = fuji.io.read_lines(out_path)?
+println("Header: " + str(confirm.__getitem__(0)))
+println("Row 1:   " + str(confirm.__getitem__(1)))
+println("Total:     " + str(len(confirm)) + " rows")
+
+// ═══════════════════════════════════════════════════════════════════════════
+// PHASE 7 — FEATURE IMPORTANCE
+// ═══════════════════════════════════════════════════════════════════════════
+println("")
+println("=" * 60)
+println("PHASE 7: Feature importance")
+println("=" * 60)
+
+let columns = X_train.columns.tolist()
+let importances = rf.feature_importances_
+
+let pairs = []
+for i in range(len(columns)) {
+    pairs.push(dict(
+        tup("feature", str(columns.__getitem__(i))),
+        tup("importance", float(importances.__getitem__(i))),
+    ))
+}
+
+// Selection sort, descending
+let nf = len(pairs)
+for i in range(nf) {
+    let larger = i
+    for j in range(i + 1, nf) {
+        if pairs.__getitem__(j).importance > pairs.__getitem__(larger).importance {
+            larger = j
+        }
+    }
+    if larger != i {
+        let temp = pairs.__getitem__(i)
+        pairs.__setitem__(i, pairs.__getitem__(larger))
+        pairs.__setitem__(larger, temp)
+    }
+}
+
+println("Top 5 most important features:")
+for i in range(5) {
+    let p = pairs.__getitem__(i)
+    println("  " + str(i + 1) + ". " + p.feature + ": " + str(float(p.importance * 100).__round__(1)) + "%")
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// CLEANING UP
+// ═══════════════════════════════════════════════════════════════════════════
+fuji.io.remove(csv_path)?
+fuji.io.remove(out_path)?
+println("")
+println("Temporary files removed.")
+
+println("")
+println("OK - ai_pipeline.fj done!")

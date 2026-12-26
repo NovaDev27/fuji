@@ -1,0 +1,53 @@
+// backend_orders.fj — Backend simulation: filter and add up orders
+// Usage: python main.py tests/examples/backend_orders.fj
+
+type Request {
+    id: int
+    value: float
+    status: str
+}
+
+fn filter_by_status(orders: any, wanted: str) -> any {
+    let result = []
+    for p in orders {
+        if p.status == wanted {
+            result.push(p)
+        }
+    }
+    return result
+}
+
+fn add_values(orders: any) -> float {
+    let total = 0.0
+    for p in orders {
+        total = total + p.value
+    }
+    return total
+}
+
+fn main() {
+    let orders = [
+        Request(1, 150.0, "paid"),
+        Request(2, 89.90, "pending"),
+        Request(3, 200.0, "paid"),
+        Request(4, 50.0, "cancelled"),
+        Request(5, 320.0, "paid"),
+        Request(6, 75.0, "pending"),
+        Request(7, 410.0, "paid"),
+    ]
+
+    let paid = filter_by_status(orders, "paid")
+    print("Paid orders: " + str(paid.len()))
+    let paid_total = add_values(paid)
+    print("Total received: $ " + str(paid_total))
+
+    let pending = filter_by_status(orders, "pending")
+    print("Pending orders: " + str(pending.len()))
+    let pending_total = add_values(pending)
+    print("Total to receive: $ " + str(pending_total))
+
+    let grand_total = add_values(orders)
+    print("Grand total: $ " + str(grand_total))
+}
+
+main()

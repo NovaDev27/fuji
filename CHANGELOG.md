@@ -1,481 +1,322 @@
-# Mudanças da Fuji
+# Changes in Fuji
 
-Do mais novo para o mais velho. **⚠ Quebra código antigo** marca o que faz um
-programa que rodava na versão anterior parar ou mostrar outra coisa.
+Newest first. **⚠ Breaks old code** marks what makes a program that ran on the previous
+version stop or show something else.
 
-As versões de ensaio (`-rc`) estão na
-[página de versões](https://github.com/NovaDev27/fuji/releases). A 0.1.0, a
-0.2.0 e a 0.2.1 não têm tag: o commit de cada uma vai entre parênteses.
-
-## 2.0.0 (26/12/2026)
-
-**Novidades**
-
-- **⚠ Quebra código antigo:** a Fuji agora fala **inglês** por padrão, nas mensagens, no
-  formato dos números (`R$ 1,234.56`) e nas chaves dos dicionários que as bibliotecas
-  devolvem (`r["installment"]`). Quem usa em português roda com `fuji --lang pt` ou com a
-  variável `FUJI_LANG=pt`, e nada muda.
-- Módulos, funções e parâmetros têm nome em inglês (`fuji.finance`, `fuji.robot`,
-  `money.split`). Os nomes em português continuam valendo, nos dois idiomas.
-- `expect(x).to_be(y)`, `let immut`, `impl A for B` e as unidades `deg` e `deg/s`.
-- `fuji examples` copia nove programas em inglês, do primeiro `print` a um serviço web.
-- README em inglês; o português está em `README.pt-BR.md`.
-
-**Conserta**
-
-- O rodapé do site dizia "licença MIT". A licença é, e sempre foi, a Apache 2.0.
-
-## 1.4.0 (25/12/2026)
-
-**Novidades**
-
-- `fuji.financeiro`: dinheiro em centavos exatos, taxa com período, juros, Price, SAC
-  e custo efetivo total, CPF e CNPJ (com letras também), Pix copia e cola, boleto, dia
-  útil bancário e livro-razão de partidas dobradas. Não fala com banco.
-- Trilha Financeiro, com três exemplos e testes.
-
-## 1.3.2 (24/12/2026)
-
-**Conserta**
-
-- `fn main() { ... }` sem `main()` no fim do arquivo terminava calado. Agora aparece um
-  aviso que diz a linha e o que escrever.
-- **⚠ Quebra código antigo:** `==` e `!=` com coluna do pandas ou array do numpy paravam
-  com erro. Agora respondem item por item, e `df[df.cidade == "SP"]` funciona. Quem
-  comparava array de um item só recebia `true` ou `false`, e agora recebe um array.
-- `await` dentro de `async fn` parava com erro em inglês. Agora funciona, uma tarefa de
-  cada vez; `asyncio.gather` diz que não dá e o que fazer.
-- `await` de uma `async fn` não funcionava na página Experimente. Agora funciona.
-- Erro que veio de uma biblioteca Python (JSON torto no `py.json`, por exemplo) dizia
-  "erro dentro da própria Fuji". Agora diz qual biblioteca parou e por quê.
-
-**Documentação**
-
-- As páginas de compatibilidade com bibliotecas e de uso em servidor eram de junho e
-  negavam coisas que a Fuji já faz. Foram refeitas, e os exemplos delas viraram teste.
-
-## 1.3.1 (24/12/2026)
-
-**Conserta**
-
-- **⚠ Quebra código antigo:** `r.valor["b"] = 2`, `r.valor.push(2)` e `r.valor.sort()`
-  não mudavam o `Ok` nem o `Err`, e não davam erro: `.valor` (e o antigo `.value`)
-  devolvia uma cópia. Agora é a mesma lista ou o mesmo dicionário, como em `lista[0]`.
-- **⚠ Quebra código antigo:** o mesmo acontecia com `d.get("a")`, `d.a`, `d.values()`,
-  `d.pop("a")`, `d.setdefault("a", [])`, com a fatia `lista[1:]`, com o que `append`,
-  `insert`, `extend` e `update` guardavam e com o item que `map` e `filter` entregam.
-  Quem contava com a cópia passa a mudar o original. Para separar de propósito, use
-  `.copy()`, que continua copiando todos os níveis.
-- `null` guardado com `append`, `insert`, `update` ou `setdefault`, ou devolvido no
-  `map`, não era igual a `null`. Agora é. E `filter` com função que devolve `null`
-  ficava com o item; agora tira.
-- Pôr ou tirar chave de um dicionário dentro do `for` que passa por ele parava com
-  erro em inglês. Agora funciona: o `for` passa pelas chaves que havia no começo.
-- `print` de uma lista ou dicionário que contém ele mesmo estourava. Agora mostra `[...]`.
-- `d.pop` de chave que não existe, `popitem` em dicionário vazio, `index` e `remove`
-  do que não está lá, `split("")` e `sort` com tipos misturados diziam "erro dentro da
-  própria Fuji" ou nada útil. Agora a mensagem diz o que houve e o que fazer.
-
-## 1.3.0 (24/12/2026)
-
-**Novidades**
-
-- `fuji.nuvem`: um programa Fuji atende pedidos pela rede, sem instalar nada.
-  Tem rotas, JSON, chave de acesso, tarefa que se repete, limite de tamanho, log sem
-  dado sensível e `simular` para testar sem rede.
-- `import "motor.fj" as motor`: um programa em mais de um arquivo.
-
-**Conserta**
-
-- A animação do robô às vezes abria em branco na página Experimente. Agora ela
-  espera a janela ter largura e se ajusta quando a janela muda de tamanho.
-- A referência dizia que `fuji.http` era servidor web. Ele só faz pedidos.
-- `"a" in dicionario` e `x in tupla` respondiam `false` mesmo quando tinha. Agora
-  procuram de verdade; no dicionário, procuram a chave.
-- **⚠ Quebra código antigo:** `in` onde não dá para procurar (`1 in 5`, `x in null`)
-  respondia `false` calado. Agora é erro, e a mensagem diz o que fazer.
-
-## 1.2.0 (20/12/2026)
-
-**Novidades**
-
-- Instalador de dois cliques para Windows, sem Python, sem terminal e sem
-  administrador: Menu Iniciar, comando `fuji`, botão direito **Rodar na Fuji**
-  nos arquivos `.fj` e desinstalação em Configurações > Aplicativos. Ele testa a
-  versão nova antes de trocar a antiga.
-- Unidades de pressão (`Pa` `kPa` `MPa` `bar`) e elétricas (`V` `mV` `kV`, `A`
-  `mA`, `ohm` `kohm`, `Ah` `mAh`), mais `kN`, `MW`, `mg`, `mL` e `mm2`.
-  `12 V / 220 ohm` dá corrente e `5 V * 2 A` dá `10 W`.
-- `fuji.math.sqrt` e `fuji.math.pow` aceitam medida: a raiz de `392 m2/s2` é
-  `19.799 m/s`, e `pow(3 m, 2)` é `9 m2`.
-- `fuji.math`: `sum` (números ou medidas), `exp`, `log` e `log10`.
-- `fuji.unidades`: `arcsen`, `arccos`, `arctan` e `direcao(x, y)`, que devolvem
-  ângulo em graus.
-- Torque × rotação dá potência: `10 N * 0.5 m * 100 rpm` agora é `52.3599 W`
-  (dava `m2·kg·rad/s3`, que não virava W). Rotação × raio dá `m/s`.
-
-**⚠ Quebra código antigo**
-
-- No `catch e`, `e` é só a frase do erro. Antes vinha a caixa inteira, com
-  moldura. A caixa continua em `e.completo`.
-- Uma linha como `print "oi"` (sem parênteses) não mostrava nada e não
-  avisava. Agora é erro, como todo nome solto seguido de outra coisa e todo
-  valor que sobra no fim da linha.
-- Pressão sem nome aparecia como `50 kg/m·s2`; agora é `50 Pa`.
-
-**Consertos**
-
-- Quem vem de outra linguagem recebe a tradução: `def`, `elif`, `var`, `class`,
-  `switch`, `from ... import`, `+=`, `++`, `&&`, `||`, `#`, aspas simples,
-  `True`, `None`, `=>`, `f"..."`, `if x:`, `sin`, `sum`, `sqrt` e outras, além de
-  `se`, `enquanto`, `escreva` e `leia`.
-- `print(7 // 2)` dizia que faltava um `)`. Agora diz que `//` é comentário e
-  que a divisão inteira é `div`.
-- Módulo ou função que não existe sugere o nome parecido ou lista os que há.
-- `s[0] = "x"` num texto não fazia nada e não avisava. Agora é erro.
-- `break`, `continue` e `return` fora de lugar mostravam uma caixa vazia.
-- `for` num resultado `Err` mostrava o nome interno `FujiErr`.
-- Desinstalar pelo `install.ps1` com `FUJI_DESTINO` apagava a pasta escolhida
-  inteira, com o que mais houvesse nela. Agora só apaga a Fuji.
-- `fuji.math.max([])` e `min([])` davam ERRO INTERNO.
-- "casas decimalis" na dica de `{x:.2f}`.
-
-- `50 N/m` (constante de mola) dizia só que `m` não existe. Agora a mensagem
-  mostra como escrever: `50 N / (1 m)`.
-- `2 N·m` e `2 × 3` davam "caractere não reconhecido". Agora a mensagem diz
-  para usar `*`.
-
-**Documentação**
-
-- Roadmap do README em dia: placa simulada, motor mais rápido e site prontos.
-
-## 1.1.1 (20/12/2026)
-
-**Novidades**
-
-- `json.canonico(valor)`: JSON na forma canônica (chaves em ordem, sem
-  espaço, acento como é), o mesmo texto em qualquer máquina, pra tirar hash ou
-  assinar. Número com vírgula dá `Err`.
-- `cripto.normalizar(texto)`: o texto em Unicode NFC, pra o mesmo nome dar
-  sempre o mesmo hash.
-- Trilha Criptografia:
-  - `formato-do-livro.md`: especificação do formato 1 do livro de
-    contribuições (JSON canônico por linha, cadastro, revogação, rotação da
-    coordenação, fechamento e raiz publicada).
-  - `verificador/verificar_livro.py`: verificador de referência em Python,
-    que confere um livro sem a Fuji.
-  - Exemplo `livro-formato-1.fj`: o livro no formato 1, com 8 fraudes
-    recusadas e 9 testes nativos. Contribuição de chave sem cadastro não vale.
-
-**Consertos**
-
-- `match` com um bloco `{ }` no último braço dava "Não esperava '}' aqui" e o
-  programa não abria. Agora roda.
-- `print` de um número decimal do numpy 2 mostrava `np.float64(1.5)` ou dava
-  erro interno. Agora mostra só o número.
-- `fuji.ml.check_no_nan` pedia o pandas mesmo sem usar tabela dele, e o erro
-  dizia que faltava o numpy. Agora o pandas é opcional.
-
-## 1.1.0 (18/12/2026)
-
-**Novidades**
-
-- Criptografia:
-  - `prova_merkle(lista, indice)` e `conferir_prova_merkle(item, prova, raiz)`:
-    provar que um item está numa raiz Merkle sem mostrar a lista inteira.
-  - `cifrar_com_senha(texto, senha)` e `decifrar_com_senha(cifrado, senha)`:
-    scrypt + AES-256-GCM, pra guardar a chave privada de um par num arquivo.
-- Exemplo novo na Trilha Criptografia, `livro-de-contribuicoes.fj`: registro
-  de contribuições assinado por cada autor, em corrente de hashes, com
-  fechamento do período e prova Merkle. 7 testes nativos.
-
-## 1.0.5 (18/12/2026)
-
-**Novidades**
-
-- Site da Fuji, em `site/` (publicado pelo workflow `site.yml` junto com
-  cada versão):
-  - página inicial com o resultado real de cada exemplo, calculado ao montar
-    o site;
-  - **Experimente**: a Fuji de verdade rodando no navegador (Pyodide), com
-    os exemplos das trilhas, a animação do robô e o botão Parar;
-  - a documentação e as trilhas, com "Abrir no Experimente" em cada bloco
-    de código.
-  - Limites no navegador: `input()` não funciona, a recursão aguenta umas 450
-    chamadas (instalada passa de 5 mil) e as placas de verdade só na Fuji
-    instalada.
-
-**Consertos**
-
-- `and` e `or` param no meio, como em Python, C e JavaScript:
-  `if x != null and x.valor > 1` não chega mais no `x.valor` quando `x` é
-  null (antes parava com "acessar '.valor' em null"). **⚠ Quebra código
-  antigo** só se o lado direito tinha um efeito (um `print`, uma chamada) que
-  precisava rodar sempre.
-
-**Desempenho**
-
-- Motor, fase 2 (medido contra a 1.0.4, melhor de 20 execuções): unidades
-  1,5× mais rápidas, listas 1,3×, laços com números 1,2×, chamada de
-  função e o robô seguindo parede 1,1×. Os exemplos das trilhas dão
-  exatamente a mesma saída.
-  - Bloco que não declara nada (sem `let`, `fn`, `import`) roda sem criar
-    escopo novo a cada volta.
-  - Contas de int e float por um caminho direto.
-  - O `return` do fim da função não usa mais exceção.
-  - `20 s` dentro de um laço é calculado uma vez só, e as contas de unidade
-    guardam o resultado das dimensões.
-- `tests/test_motor_rapido.py` (23 testes) trava o que essas mudanças
-  poderiam quebrar: nome vazando do bloco, lambda no `for` guardando o valor
-  da volta, linha do erro e contas de unidade.
-
-## 1.0.4 (17/12/2026)
-
-**Testes**
-
-- Windows com o Defender ligado (17/12/2026, Fuji 1.0.3): o comando de uma
-  linha instalou em 11 s, o `fuji.exe` abriu em 0,3 s e o Defender não avisou
-  nem bloqueou nada. Primeiros passos, `fuji exemplos` e missão 1 rodaram.
-- Workflow novo **Placa simulada**: o Raspberry Pi roda num Linux ARM com o
-  chip de GPIO simulado pelo kernel (gpio-sim), pelo mesmo caminho do Pi
-  (gpiozero, lgpio e `/dev/gpiochip0`), e o teste confere no chip que o LED
-  piscou, o PWM e o servo mexeram e o botão foi lido. O Arduino Uno roda o
-  `fuji_serial.ino` compilado num ATmega328P emulado (simavr), e a Fuji
-  conversa com ele pela serial. As duas placas rodam com a Fuji do código e
-  com a do instalador. A parte elétrica continua sem teste.
-
-**Consertos**
-
-- Lista dentro de lista agora é a mesma lista. Antes `grade[0][1] = 5` não
-  mudava nada e não dava erro; `g[0].push(2)`, `grande.push(sub)` e
-  `g[0] = linha` guardavam uma cópia. Agora mudam a lista de verdade, como
-  em Python e JavaScript. **⚠ Quebra código antigo** só se o programa
-  dependia da cópia.
-- `lista[5] = 3` numa lista menor dava "erro interno, não é culpa do seu
-  código". Agora diz que o índice está fora do tamanho e sugere `push`.
-  Posição bool ou texto na escrita também ganhou mensagem.
-- `pinos-raspberry.fj`: quando o botão era apertado, o LED acendia e o
-  `pinos.fechar()` apagava na hora, rápido demais para ver no Pi de verdade.
-  Agora fica aceso 2 s. Achado pela placa simulada.
-
-**Desempenho**
-
-- `len`, `push`, `map`, `filter` e as outras embutidas não passam mais pelo
-  conversor de bibliotecas Python, que copiava a lista inteira a cada
-  chamada. Um bubble sort de 300 itens caiu de 9,4 s para 1,3 s.
-- A Fuji abre ~0,1 s mais rápido: o `asyncio` só carrega quando o programa
-  usa `async`.
-- `tests/benchmark.py` ganhou dois casos: bubble sort com `len()` e
-  massa-mola com unidades.
-
-**Documentação**
-
-- Roadmap depois da 1.0: Defender ✅, placa simulada, motor mais rápido, site
-  e, quando a Fuji estiver pronta, estudantes.
-
-## 1.0.3 (16/12/2026)
-
-**Consertos** (do teste do aluno na 1.0.2, feito pela Aeri)
-
-- `;` no fim ou no meio da linha, costume de quem vem de C, Java ou MATLAB,
-  agora diz que a Fuji não usa `;` e que cada comando vai na sua linha. Antes
-  dizia só "Não esperava ';' aqui".
-- As três trilhas dizem logo que não precisa clonar nada do GitHub.
-- Os Primeiros passos avisam do `;` na parte 1.
-- CI: o vigia que repete job sem máquina do macOS não repete mais um run
-  velho quando já existe um mais novo no mesmo branch. Se o `gh` falhar, ele
-  mostra erro em vez de dizer "nada para repetir".
-
-## 1.0.2 (16/12/2026)
-
-**Novidades**
-
-- `fuji exemplos`: copia os exemplos das três trilhas para a pasta
-  `fuji-exemplos` (ou outra, `fuji exemplos aula1`), com os mesmos caminhos do
-  repositório. Quem instalou pelo comando de uma linha recebia só o executável
-  e não tinha como rodar a missão do robô (achado no teste do roteiro da
-  1.0.1). Nunca apaga nem sobrescreve o que o aluno mudou. Os pacotes sem
-  Python passam a levar as trilhas junto.
-
-**Documentação**
-
-- As três trilhas e os Primeiros passos mandam rodar `fuji exemplos`, e não
-  mais "na pasta fuji com o ambiente virtual ativado".
-- Roadmap depois da 1.0: placa de verdade e estudantes, depois o site, depois
-  o motor mais rápido. Editor próprio saiu do plano.
-
-## 1.0.1 (16/12/2026)
-
-**Consertos**
-
-- `div` com número grande arredondava para cima: `10000000000.7 div 1.0`
-  dava `10000000001`. Agora só ignora o ruído do float (`0.3 div 0.1` continua
-  dando `3`).
-- `for a, a in ...` rodava calado, com o segundo `a` por cima do primeiro;
-  agora é erro (`_` pode repetir).
-- Formato do Python dentro da chave (`"{x:.2f}"`) agora diz que a Fuji não
-  tem isso e mostra o `fuji.math.round(x, 2)`.
-
-**Documentação**
-
-- A referência diz que a conferência de unidades olha o código inteiro, como
-  um compilador (inclusive função que ninguém chama), e que o `try` é o jeito
-  de deixar uma conta errada de propósito.
-- `docs/spec.md` com a gramática da 1.0 (`div`, `for a, b`, unidade e
-  interpolação); deixa de se chamar "v0.2".
-
-## 1.0.0 (15/12/2026)
-
-A 1.0.0 é a 0.3.0-rc4 com os consertos abaixo. Não houve 0.3.0 final: quem
-vem da 0.2.1 encontra as quebras e novidades da 0.3.0 nas seções de ensaio
-logo abaixo. Nada de novo na linguagem desde a 0.3.0-rc4.
-
-Ainda não testado: os pinos e a serial numa placa de verdade (Raspberry Pi e
-Arduino), e alguém de fora instalando do zero.
-
-**Novidades**
-
-- Pacote sem Python do Raspberry Pi (`linux-arm64`): leva o gpiozero e o
-  lgpio, e o `fuji.pinos` funciona sem instalar Python (conferido no build
-  com a placa de mentira do gpiozero; numa placa de verdade, ainda não).
-- Arquivo `LICENSE` com o texto da Apache 2.0 (a licença já declarada).
-
-**Consertos**
-
-- Conferência de unidades: não recusa mais um programa certo quando a conta
-  errada está numa função que só roda dentro de um `try`.
-- `"{x // 2}"` mostrava `x` sem avisar (o `//` virava comentário dentro da
-  chave); agora para com erro e indica `div`.
-- `\"` dentro da chave (`"{d[\"a\"]}"`) funciona; antes dava "faltou fechar
-  a chave" com a chave fechada.
-- Nome que não existe dentro do texto (`"/produtos/{id}"`) não manda mais
-  "pôr entre aspas"; sugere `{{id}}`.
-- Erro de sintaxe perto de um texto com `{valor}` mostra o texto escrito, e
-  não a estrutura interna da Fuji.
-- `div` que estoura (`1e308 div 1e-10`) dava ERRO INTERNO; agora explica.
-- `fuji.pinos`: o PWM recusado num pino não sugere mais o próprio pino; os
-  erros do Raspberry no pacote sem Python não mandam mais usar `apt`.
-
-## 0.3.0-rc4 (15/12/2026)
-
-**⚠ Quebra código antigo**
-
-- **`{` dentro de texto abre um valor.** `"v = {v}"` mostra o valor de `v`.
-  Texto com chave de verdade (JSON escrito à mão, por exemplo) troca `{` e `}`
-  por `{{` e `}}` (ou `\{` e `\}`); sem isso a Fuji para com erro explicando.
-- **`div` virou palavra reservada** (divisão inteira). Variável ou função
-  chamada `div` precisa de outro nome.
-- **`K`, `C` e `F` logo depois de um número são unidade** (temperatura).
-  `2 C` é 2 graus Celsius; conta com variável leva `*` (`2 * C`).
-- **`-40 C .em("F")`**: o `-` agora faz parte do número (antes valia depois do
-  `.em`).
-- **Erro de unidade aparece antes de rodar** quando é certo: um
-  `print` que vinha antes da conta errada não aparece mais.
-
-**Novidades**
-
-- Linguagem: valor dentro do texto (`"Olá, {nome}"`, com qualquer conta),
-  `lista.map(|x| ...)` e `lista.filter(|x| ...)`, `for chave, valor in d`,
-  `a div b` (entre medidas: `10 m div 3 m` é `3`).
-- Temperatura: `K`, `°C`/`C`, `°F`/`F`, com o deslocamento tratado. Diferença
-  sai em `K`; somar duas temperaturas ou multiplicar `°C` é erro com dica;
-  `fuji.unidades.media`. Exemplo `trilhas/engenharia/exemplos/aquecedor.fj`.
-- Unidades conferidas no código inteiro antes da primeira linha rodar.
-- Criptografia: `cifrar`/`decifrar` (AES-256-GCM) e `gerar_par`,
-  `assinar_com_privada`, `conferir_com_publica` (Ed25519). Exemplo
-  `firmware-assinado.fj`, com proteção contra downgrade.
-- Robótica: `fuji.pinos` (Raspberry Pi: LED, botão, PWM, servo, motor) e
-  `fuji.serial` (Arduino pelo USB), com modo simulado para treinar no PC.
-  Ainda não testados numa placa de verdade.
-- O pacote sem Python passa a levar a `cryptography` e o `pyserial`. Os pinos
-  do Raspberry Pi continuam pela instalação com Python (gpiozero).
-- Instalador: ignora tag que ainda não tem pacote publicado.
-- Conserto: o REPL travava esperando mais linhas quando a mensagem de erro
-  tinha `}`.
-
-## 0.3.0-rc3 (14/12/2026)
-
-- Mensagens de erro para quem nunca programou: vírgula decimal pede ponto,
-  nome parecido sugere o certo, palavra solta sugere aspas, aspas curvas e `^`
-  explicam o jeito da Fuji, e todo erro de execução mostra a linha.
-- Instaladores: plano B pelo `releases.atom` quando a API do GitHub recusa, e
-  desvio do `curl` do snap no Ubuntu.
-
-## 0.3.0-rc2 (14/12/2026)
-
-- Windows: instala colando direto `irm ... | iex` no PowerShell (a linha
-  antiga dava erro num Windows 11 real).
-- `.fj` salvo com BOM, em UTF-16 ou em ANSI abre normal (Bloco de Notas,
-  `echo >` do PowerShell).
-- Arquivo não encontrado: a Fuji mostra a pasta onde procurou e avisa do
-  `ola.fj.txt`.
-- Primeiros passos: como criar o `ola.fj` sem tropeçar.
-
-## 0.3.0-rc1 (13/12/2026)
-
-Primeira Fuji sem Python: `fuji.exe` (e equivalentes no Mac e no Linux),
-gerado e testado no CI em 5 sistemas, com `SHA256SUMS.txt`.
-
-**⚠ Quebra código antigo**
-
-- `fuji arquivo.fj` que dá ERRO FUJI termina com código 1 (antes, 0).
-- `fuji --test` sem pasta testa a pasta atual, e pasta sem teste nenhum é
-  erro. Quem rodava na raiz do repositório agora diz a pasta:
-  `fuji --test tests/examples`.
-
-**Novidades**
-
-- `fuji --version`.
-- `install-dev.sh` e `install-dev.ps1` instalam o comando `fuji` de verdade
-  (antes só o pytest) e `pip install -e .` voltou a funcionar.
-- `import py.x` que não está instalado explica tudo em português.
-
-## 0.2.1 (13/12/2026, commit 03d8a84)
-
-- [Fuji em uma página](docs/referencia.md) e
-  [Primeiros passos](docs/primeiros-passos.md), com cada exemplo testado.
-- Argumento pelo nome em função Fuji (`f(n = 1)`) funciona; antes era
-  ignorado.
-- `match` com `Ok(v)` / `Err(e)` cria `v` e `e`, inclusive `Ok([a, b])`.
-- `.valor` em `Ok`/`Err` (o `.value` continua funcionando).
-- `conferir_senha` com texto adulterado e `hash_arquivo` sem permissão dão erro
-  em português, em vez de `ERRO INTERNO`.
-
-**⚠ Quebra código antigo:** o mesmo nome duas vezes (`f(a = 1, a = 2)`) é erro,
-em função e em `type`; antes valia o último, sem aviso.
-
-## 0.2.0 (12/12/2026, commit 001bad4)
-
-Foco em robótica, engenharia e criptografia.
-
-- Unidade na sintaxe: `2 m/s`, `500 ms`, `90 grau`, `1200 kg`.
-- `fuji.robo` (robô de duas rodas simulado, com animação no navegador),
-  `fuji.controle` (PID), `fuji.unidades` e `fuji.criptografia` (hash, HMAC,
-  senha com PBKDF2, chave, token, Merkle).
-- Sai o público iniciante (Skill #1 e #2) e a trilha de criptomoeda
-  (`fuji.cripto`). Ficam no histórico do git.
-
-**⚠ Quebra código antigo** (a Fuji tirou a cara de Python):
-
-| O quê | 0.1 | 0.2 |
+The trial versions (`-rc`) are on the [releases page](https://github.com/NovaDev27/fuji/releases).
+0.1.0, 0.2.0 and 0.2.1 have no tag: the commit of each one is in parentheses.
+
+## 2.1.0 (not released yet)
+
+**New**
+
+- Everything is in English: website, reference, lessons, installers and source code.
+- `fuji examples` also copies the four tracks (robotics, engineering, crypto and finance).
+- Merkle proofs use `l:` and `r:` for the side of the sibling. Older proofs still check.
+
+**⚠ Breaks old code**
+
+- `--lang` and `FUJI_LANG` are gone: Fuji speaks English only.
+- The installers take `FUJI_VERSION`, `FUJI_DEST`, `FUJI_NO_PATH` and `FUJI_UNINSTALL`, and the
+  Windows file is now called `fuji-<version>-windows-x64-installer.exe`.
+- The contribution ledger of the crypto track (format 1) has its field names in English.
+
+**Fixed**
+
+- `r.saturated` didn't exist on the robot under that name.
+
+## 2.0.0 (2026-12-26)
+
+**New**
+
+- **⚠ Breaks old code:** Fuji now speaks **English** by default, in the messages, in the number
+  format (`R$ 1,234.56`) and in the keys of the dictionaries that the library returns
+  (`r["installment"]`).
+- Modules, functions and parameters have English names (`fuji.finance`, `fuji.robot`,
+  `money.split`). Programs written with the earlier names still run.
+- `expect(x).to_be(y)`, `let immut`, `impl A for B` and the units `deg` and `deg/s`.
+- `fuji examples` copies nine programs, from the first `print` to a web service.
+
+**Fixed**
+
+- The website footer said "MIT license". The license is, and always was, Apache 2.0.
+
+## 1.4.0 (2026-12-25)
+
+- `fuji.finance`: money in exact cents, rates with a period, interest, loan tables and total
+  effective cost, CPF and CNPJ (with letters too), Pix codes, boleto, bank business days and a
+  double-entry ledger. It doesn't talk to a bank.
+- Finance track, with three examples and tests.
+
+## 1.3.2 (2026-12-24)
+
+**Fixed**
+
+- `fn main() { ... }` without `main()` at the end of the file finished in silence. Now a notice
+  says the line and what to write.
+- **⚠ Breaks old code:** `==` and `!=` with a pandas column or a numpy array stopped with an
+  error. Now they answer item by item, and `df[df.city == "NY"]` works. Comparing a one-item
+  array used to give `true` or `false`, and now gives an array.
+- `await` inside an `async fn` stopped with an error. Now it works, one task at a time;
+  `asyncio.gather` says it can't be done and what to do instead. It also works on the
+  Playground page.
+- An error from a Python library (bad JSON in `py.json`, for example) said "error inside Fuji
+  itself". Now it says which library stopped and why.
+
+**Documentation**
+
+- The pages about Python libraries and servers were rewritten, and their examples became tests.
+
+## 1.3.1 (2026-12-24)
+
+**Fixed**
+
+- **⚠ Breaks old code:** `r.value["b"] = 2`, `r.value.push(2)` and `r.value.sort()` didn't change
+  the `Ok` or the `Err`, and gave no error: `.value` returned a copy. Now it is the same list or
+  dictionary, as in `list[0]`.
+- **⚠ Breaks old code:** the same happened with `d.get("a")`, `d.a`, `d.values()`, `d.pop("a")`,
+  `d.setdefault("a", [])`, with the slice `list[1:]`, with what `append`, `insert`, `extend` and
+  `update` stored and with the item that `map` and `filter` hand over. To separate them on
+  purpose, use `.copy()`, which still copies every level.
+- `null` stored with `append`, `insert`, `update` or `setdefault`, or returned in a `map`, wasn't
+  equal to `null`. Now it is. And `filter` with a function that returns `null` kept the item; now
+  it drops it.
+- Adding or removing a key of a dictionary inside the `for` that goes through it stopped with an
+  error. Now it works: the `for` goes through the keys that were there at the start.
+- `print` of a list or dictionary that contains itself crashed. Now it shows `[...]`.
+- `d.pop` of a missing key, `popitem` on an empty dictionary, `index` and `remove` of something
+  that isn't there, `split("")` and `sort` with mixed types now say what happened and what to do.
+
+## 1.3.0 (2026-12-24)
+
+**New**
+
+- `fuji.cloud`: a Fuji program answers requests over the network, with nothing to install. It has
+  routes, JSON, an access key, repeating tasks, a size limit, logs without sensitive data and
+  `simulate` to test without a network.
+- `import "motor.fj" as motor`: a program in more than one file.
+
+**Fixed**
+
+- The robot animation sometimes opened blank on the Playground page.
+- `"a" in dictionary` and `x in tuple` answered `false` even when it was there. Now they really
+  look; in a dictionary, they look for the key.
+- **⚠ Breaks old code:** `in` where there is nothing to look through (`1 in 5`, `x in null`)
+  answered `false` in silence. Now it is an error, and the message says what to do.
+
+## 1.2.0 (2026-12-20)
+
+**New**
+
+- Two-click installer for Windows, with no Python, no terminal and no administrator: Start Menu,
+  the `fuji` command, right-click **Run in Fuji** on `.fj` files and uninstalling in Settings >
+  Apps. It tests the new version before replacing the old one.
+- Units of pressure (`Pa` `kPa` `MPa` `bar`) and electricity (`V` `mV` `kV`, `A` `mA`, `ohm`
+  `kohm`, `Ah` `mAh`), plus `kN`, `MW`, `mg`, `mL` and `mm2`.
+- `fuji.math.sqrt` and `fuji.math.pow` accept measures; `fuji.math` has `sum`, `exp`, `log` and
+  `log10`; `fuji.units` has `arcsin`, `arccos`, `arctan` and `direction(x, y)`.
+- Torque × rotation gives power: `10 N * 0.5 m * 100 rpm` is `52.3599 W`. Rotation × radius gives
+  `m/s`.
+
+**⚠ Breaks old code**
+
+- In `catch e`, `e` is only the sentence of the error. It used to be the whole box, which is now in
+  `e.full`.
+- A line like `print "hi"` (no parentheses) showed nothing and gave no warning. Now it is an error,
+  like any loose name followed by something else and any value left over at the end of a line.
+- Pressure without a name showed up as `50 kg/m·s2`; now it is `50 Pa`.
+
+**Fixed**
+
+- People coming from another language get the translation: `def`, `elif`, `var`, `class`, `switch`,
+  `from ... import`, `+=`, `++`, `&&`, `||`, `#`, single quotes, `True`, `None`, `=>`, `f"..."`,
+  `if x:` and others.
+- `print(7 // 2)` said a `)` was missing. Now it says that `//` is a comment and that whole-number
+  division is `div`.
+- A module or function that doesn't exist suggests a similar name or lists the ones there are.
+- `s[0] = "x"` on a text did nothing and gave no warning. Now it is an error.
+- Uninstalling with `install.ps1` and `FUJI_DEST` deleted the whole chosen folder, with whatever
+  else was in it. Now it only deletes Fuji.
+- `fuji.math.max([])` and `min([])` gave an internal error.
+- `50 N/m` and `2 N·m` now say how to write it.
+
+## 1.1.1 (2026-12-20)
+
+**New**
+
+- `json.canonical(value)`: JSON in canonical form, the same text on any machine, for hashing or
+  signing. A number with decimals gives `Err`.
+- `crypto.normalize(text)`: the text in Unicode NFC, so the same name always gives the same hash.
+- Crypto track: the specification of format 1 of the contribution ledger, a reference verifier in
+  Python that checks a ledger without Fuji, and an example with 8 frauds refused.
+
+**Fixed**
+
+- `match` with a `{ }` block in the last arm didn't open.
+- `print` of a decimal from numpy 2 showed `np.float64(1.5)` or gave an internal error.
+- `fuji.ml.check_no_nan` asked for pandas even without using a pandas table.
+
+## 1.1.0 (2026-12-18)
+
+- Crypto: `merkle_proof` and `check_merkle_proof`, to prove that an item is in a Merkle root without
+  showing the whole list; `encrypt_with_password` and `decrypt_with_password` (scrypt +
+  AES-256-GCM), to store a private key in a file.
+- New example: a contribution ledger signed by each author, in a hash chain.
+
+## 1.0.5 (2026-12-18)
+
+**New**
+
+- The Fuji website, with the **Playground**: the real Fuji running in the browser (Pyodide), with
+  the examples, the robot animation and a Stop button.
+
+**Fixed**
+
+- `and` and `or` stop halfway, as in Python, C and JavaScript. **⚠ Breaks old code** only if the
+  right side had an effect (a `print`, a call) that needed to run every time.
+
+**Performance**
+
+- Units 1.5× faster, lists 1.3×, number loops 1.2×, function calls 1.1× (measured against 1.0.4,
+  best of 20 runs). `tests/test_fast_engine.py` locks what these changes could break.
+
+## 1.0.4 (2026-12-17)
+
+**Tests**
+
+- Windows with Defender on: the one-line command installed in 11 s, `fuji.exe` opened in 0.3 s and
+  Defender didn't warn or block anything.
+- New **Simulated board** workflow: the Raspberry Pi runs on ARM Linux with a GPIO chip simulated by
+  the kernel (gpio-sim), and the Arduino Uno runs the compiled `fuji_serial.ino` on an emulated
+  ATmega328P (simavr). The electrical part is still untested.
+
+**Fixed**
+
+- A list inside a list is now the same list. Before, `grid[0][1] = 5` changed nothing and gave no
+  error. **⚠ Breaks old code** only if the program depended on the copy.
+- `list[5] = 3` on a shorter list now says the index is out of range and suggests `push`.
+- `raspberry-pins.fj`: the LED went off too fast to see when the button was pressed.
+
+**Performance**
+
+- `len`, `push`, `map`, `filter` and the other built-ins no longer copy the whole list on every
+  call. A bubble sort of 300 items went from 9.4 s to 1.3 s.
+
+## 1.0.3 (2026-12-16)
+
+- `;` at the end or in the middle of a line now says that Fuji doesn't use `;` and that each command
+  goes on its own line.
+- CI: the watcher that repeats a macOS job left without a machine no longer repeats an old run.
+
+## 1.0.2 (2026-12-16)
+
+- `fuji examples`: copies the examples to a folder, with the same paths as the repository. It never
+  deletes or overwrites what the student changed. The packages without Python now include them.
+
+## 1.0.1 (2026-12-16)
+
+- `div` with a large number rounded up: `10000000000.7 div 1.0` gave `10000000001`.
+- `for a, a in ...` ran in silence; now it is an error (`_` can repeat).
+- A Python format inside the braces (`"{x:.2f}"`) now says that Fuji doesn't have it and shows
+  `fuji.math.round(x, 2)`.
+
+## 1.0.0 (2026-12-15)
+
+1.0.0 is 0.3.0-rc4 with the fixes below. There was no final 0.3.0.
+
+**New**
+
+- The package without Python for Raspberry Pi (`linux-arm64`) comes with gpiozero and lgpio.
+- `LICENSE` file with the text of Apache 2.0 (the license already declared).
+
+**Fixed**
+
+- The unit check no longer refuses a correct program when the wrong calculation is in a function
+  that only runs inside a `try`.
+- `"{x // 2}"` showed `x` with no warning; now it stops with an error and points to `div`.
+- `\"` inside the braces (`"{d[\"a\"]}"`) works.
+- A name that doesn't exist inside a text (`"/products/{id}"`) suggests `{{id}}`.
+- A `div` that overflows (`1e308 div 1e-10`) gave an internal error; now it explains.
+
+## 0.3.0-rc4 (2026-12-15)
+
+**⚠ Breaks old code**
+
+- **`{` inside text opens a value.** `"v = {v}"` shows the value of `v`. Text with a real brace uses
+  `{{` and `}}`.
+- **`div` became a reserved word** (whole-number division).
+- **`K`, `C` and `F` right after a number are a unit** (temperature).
+- **`-40 C .to("F")`**: the `-` is now part of the number.
+- **A unit error shows up before running** when it is certain.
+
+**New**
+
+- Values inside text, `list.map(|x| ...)` and `list.filter(|x| ...)`, `for key, value in d` and
+  `a div b`.
+- Temperature: `K`, `°C`/`C`, `°F`/`F`, with the offset handled.
+- Units checked in the whole code before the first line runs.
+- Crypto: `encrypt`/`decrypt` (AES-256-GCM) and key pairs (Ed25519), with a signed firmware example.
+- Robotics: `fuji.pins` (Raspberry Pi) and `fuji.serial` (Arduino over USB), with a simulated mode.
+  Not tested on a real board yet.
+
+## 0.3.0-rc3 (2026-12-14)
+
+- Error messages for people who have never programmed: a similar name is suggested, a loose word
+  suggests quotes, curly quotes and `^` are explained, and every runtime error shows the line.
+- Installers: plan B through `releases.atom` when the GitHub API refuses.
+
+## 0.3.0-rc2 (2026-12-14)
+
+- Windows: installs by pasting `irm ... | iex` straight into PowerShell.
+- A `.fj` saved with BOM, in UTF-16 or in ANSI opens normally.
+- File not found: Fuji shows the folder where it looked and warns about `hello.fj.txt`.
+
+## 0.3.0-rc1 (2026-12-13)
+
+First Fuji without Python: `fuji.exe` (and its equivalents on Mac and Linux), built and tested in CI
+on 5 systems, with `SHA256SUMS.txt`.
+
+**⚠ Breaks old code**
+
+- `fuji file.fj` that hits a Fuji error exits with code 1 (it was 0).
+- `fuji --test` without a folder tests the current one, and a folder with no tests is an error.
+
+**New**
+
+- `fuji --version`. `install-dev.sh` and `install-dev.ps1` install the real `fuji` command.
+
+## 0.2.1 (2026-12-13, commit 03d8a84)
+
+- [Fuji on one page](docs/reference.md) and [Getting started](docs/getting-started.md), with every
+  example tested.
+- Naming an argument in a Fuji function (`f(n = 1)`) works; it used to be ignored.
+- `match` with `Ok(v)` / `Err(e)` creates `v` and `e`, including `Ok([a, b])`.
+
+**⚠ Breaks old code:** the same name twice (`f(a = 1, a = 2)`) is an error.
+
+## 0.2.0 (2026-12-12, commit 001bad4)
+
+Focus on robotics, engineering and crypto.
+
+- Units in the syntax: `2 m/s`, `500 ms`, `90 deg`, `1200 kg`.
+- `fuji.robot`, `fuji.control`, `fuji.units` and `fuji.crypto`.
+
+**⚠ Breaks old code** (Fuji stopped looking like Python):
+
+| What | 0.1 | 0.2 |
 |---|---|---|
-| `type()` de resultado | `"FujiOk"`, `"FujiErr"` | `"Ok"`, `"Err"` |
-| `type()` de outros valores | `"NoneType"`, `"list"`, `"dict"`, `"tuple"`, `"FujiFunction"`, `"FujiInstance"` | `"null"`, `"List"`, `"Dict"`, `"Tuple"`, `"fn"`, o nome do `type` |
-| Texto dentro de `Ok`, `Err`, campos, listas e dicionários | `Ok('oi')`, `[a, b]` | `Ok("oi")`, `["a", "b"]` |
-| Número com expoente | `1e-05`, `1e+20` | `1e-5`, `1e20` |
-| `d.keys()`, `d.values()`, `d.items()` | objeto do Python | lista |
-| `len()` de número | `null` | erro explicando |
-| `range()` com número quebrado (`range(2.5)`) | arredondava pra baixo | erro (`range(4 / 2)` continua valendo) |
-| `true` e `false` em conta (`true + 1`) | viravam 1 e 0 | erro; `1 == true` é `false` |
-| Função chamada com valores a mais ou a menos | ignorava ou dava "variável não definida" | erro dizendo quantos ela espera |
-| Recursão funda | parava em ~150 níveis, em inglês | vai a alguns milhares de níveis e explica em português |
-| `fuji.io` e `fuji.json` | `Err` com texto do Python (`[Errno 2]...`) | `Err` em português (`arquivo não encontrado: ...`) |
-| Teste nativo que falha | `FAIL` | `FALHOU`, com `Esperava:` e `Veio:` |
+| `type()` of a result | `"FujiOk"`, `"FujiErr"` | `"Ok"`, `"Err"` |
+| `type()` of other values | `"NoneType"`, `"list"`, `"dict"`, `"tuple"`, `"FujiFunction"`, `"FujiInstance"` | `"null"`, `"List"`, `"Dict"`, `"Tuple"`, `"fn"`, the name of the `type` |
+| Text inside `Ok`, `Err`, fields, lists and dictionaries | `Ok('hi')`, `[a, b]` | `Ok("hi")`, `["a", "b"]` |
+| Number with an exponent | `1e-05`, `1e+20` | `1e-5`, `1e20` |
+| `d.keys()`, `d.values()`, `d.items()` | Python object | list |
+| `len()` of a number | `null` | an error that explains |
+| `range()` with a fraction (`range(2.5)`) | rounded down | error (`range(4 / 2)` still works) |
+| `true` and `false` in math (`true + 1`) | became 1 and 0 | error; `1 == true` is `false` |
+| Function called with too many or too few values | ignored | an error saying how many it expects |
+| Deep recursion | stopped at ~150 levels | reaches a few thousand levels and explains |
 
-Quem tinha `type(x) == "FujiOk"` troca por `type(x) == "Ok"`.
+## 0.1.0 (2026-12-10, commit d22d301)
 
-## 0.1.0 (10/12/2026, commit d22d301)
-
-Primeiro commit do repositório: lexer, parser, interpretador, checagem de
-tipos, CLI com REPL e `--test`, biblioteca padrão, ponte com o Python
-(`py.numpy` e afins), exemplos e testes.
+First commit of the repository: lexer, parser, interpreter, type checking, command line with REPL and
+`--test`, standard library, bridge to Python (`py.numpy` and friends), examples and tests.
