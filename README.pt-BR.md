@@ -4,7 +4,7 @@
 
 > A linguagem que entende física. Robótica, engenharia e tecnologia, em português.
 
-> A partir da próxima versão, a Fuji fala **inglês por padrão**. Esta página e as
+> A partir da 2.0.0, a Fuji fala **inglês por padrão**. Esta página e as
 > trilhas usam o português: rode com `fuji --lang pt programa.fj`, ou deixe a variável
 > `FUJI_LANG` valendo `pt`.
 
@@ -57,7 +57,7 @@ arquivo e deixa o comando `fuji` funcionando no terminal. Não pede
 administrador.
 
 > O instalador pega a versão mais nova (hoje a
-> [1.4.0](https://github.com/NovaDev27/fuji/releases/tag/v1.4.0)). O que mudou
+> [2.0.0](https://github.com/NovaDev27/fuji/releases/tag/v2.0.0)). O que mudou
 > em cada versão está no [CHANGELOG](CHANGELOG.md).
 
 ### Windows

@@ -116,5 +116,5 @@ jobs:
           gh release create "$TAG" arquivos/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Fuji $TAG" \
-            --notes "Fuji sem Python. Baixe o arquivo do seu sistema, extraia e rode fuji --version. Confira o arquivo com o SHA256SUMS.txt (isso prova que ele chegou inteiro, não quem gerou). Os executáveis ainda não são assinados: no Windows, o SmartScreen pode pedir 'Mais informações' e 'Executar assim mesmo'." \
+            --notes "Fuji without Python. Download the file for your system, extract it and run fuji --version. Check the file with SHA256SUMS.txt (it proves the file arrived whole, not who built it). The programs are not signed yet: on Windows, SmartScreen may ask for 'More info' and 'Run anyway'. Messages in Portuguese: fuji --lang pt program.fj. What changed (in Portuguese): https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md" \
             $EXTRA

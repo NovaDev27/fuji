@@ -103,8 +103,8 @@ irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/NovaDev27/fuji/master/install.sh | sh
 ```
 
-Check it with `fuji --version`. English is the default in every version after 1.4.0;
-version 1.4.0 and older speak Portuguese. All versions are on the
+Check it with `fuji --version`. English is the default since version 2.0.0;
+older versions speak Portuguese. All versions are on the
 [releases page](https://github.com/NovaDev27/fuji/releases).
 
 **From the source code** (Python 3.12 or newer):
