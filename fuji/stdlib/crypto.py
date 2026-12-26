@@ -334,7 +334,7 @@ def _cryptography():
         from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
     except ImportError:
         if getattr(_sys, "frozen", False):
-            raise _error("This fuji.exe was built without the 'cryptography' library,",
+            raise _error("This Fuji was built without the 'cryptography' library,",
                         "which Fuji uses to encrypt and to sign with a key pair.",
                         "Get the newest version at https://github.com/NovaDev27/fuji/releases") from None
         raise _error("To encrypt and to sign with a key pair, Fuji uses the audited",

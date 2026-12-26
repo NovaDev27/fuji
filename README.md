@@ -105,6 +105,11 @@ adds the `fuji` command to your terminal. It does not ask for administrator righ
 irm https://raw.githubusercontent.com/NovaDev27/fuji/master/install.ps1 | iex
 ```
 
+Without a terminal: download `fuji-<version>-windows-x64-installer.exe` from the
+[releases page](https://github.com/NovaDev27/fuji/releases) and open it. The installer has
+no digital signature, so Windows may warn about it or block it. If it does, use the command
+above. There is no need to turn any protection off.
+
 **macOS, Linux and 64-bit Raspberry Pi OS:**
 
 ```bash

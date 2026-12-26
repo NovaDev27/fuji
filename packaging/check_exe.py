@@ -55,7 +55,7 @@ def run(exe: Path, *args, folder: Path, stdin: str | None = None, env_extra: dic
 
 def extract(package: Path, destination: Path) -> Path:
     shutil.unpack_archive(str(package), str(destination))
-    exe = destination / "fuji" / ("fuji.exe" if sys.platform == "win32" else "fuji")
+    exe = destination / "fuji" / ("fuji.cmd" if sys.platform == "win32" else "fuji")
     if not exe.exists():
         sys.exit(f"Program not found inside the package: {exe}")
     return exe

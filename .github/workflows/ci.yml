@@ -145,7 +145,8 @@ jobs:
             $output = .\install.ps1 *>&1 | Out-String
             Write-Host $output
             if ($LASTEXITCODE -ne 0 -or $output -notmatch "Fuji installed") { exit 1 }
-            & "$env:LOCALAPPDATA\Programs\Fuji\fuji\fuji.exe" tests/examples/hello.fj
+            $env:Path = "$env:LOCALAPPDATA\Programs\Fuji\fuji;$env:Path"
+            fuji tests/examples/hello.fj
             if ($LASTEXITCODE -ne 0) { exit 1 }
             $env:FUJI_UNINSTALL = "1"
             .\install.ps1

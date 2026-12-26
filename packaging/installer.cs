@@ -94,14 +94,31 @@ namespace FujiInstaller
         }
 
         public static string FujiFolder(Options o) { return Path.Combine(o.Dest, "fuji"); }
-        public static string Exe(Options o) { return Path.Combine(FujiFolder(o), "fuji.exe"); }
+        public static string Launcher(Options o) { return Path.Combine(FujiFolder(o), "fuji.cmd"); }
+        static string Icon(Options o) { return Path.Combine(FujiFolder(o), "fuji.ico"); }
+
+        /// <summary>fuji.exe: up to 2.1.0.</summary>
+        static bool IsFuji(string folder)
+        {
+            return File.Exists(Path.Combine(folder, "fuji.cmd")) || File.Exists(Path.Combine(folder, "fuji.exe"));
+        }
+
+        /// <summary>What fuji.cmd does, but straight to Python: no quoting rules of cmd.exe.</summary>
+        static ProcessStartInfo Run(string folder, string arguments)
+        {
+            var i = new ProcessStartInfo(Path.Combine(folder, @"python\python.exe"),
+                "\"" + Path.Combine(folder, @"lib\fuji_entry.py") + "\" " + arguments);
+            i.UseShellExecute = false;
+            i.CreateNoWindow = true;
+            return i;
+        }
 
         // ── Install ───────────────────────────────────────────────────────────
 
         public static string Install(Options o, Action<string> say)
         {
             string folder = FujiFolder(o);
-            if (Directory.Exists(folder) && !File.Exists(Path.Combine(folder, "fuji.exe")) &&
+            if (Directory.Exists(folder) && !IsFuji(folder) &&
                 Directory.GetFileSystemEntries(folder).Length > 0)
                 throw new FujiError("There is already a \"fuji\" folder here that is not Fuji's.\r\n" +
                                    "I did not touch it. Choose another folder.");
@@ -132,7 +149,7 @@ namespace FujiInstaller
 
                 // The new one must answer BEFORE the old one leaves its place.
                 say("Testing Fuji...");
-                version = ReadVersion(Path.Combine(fresh, @"fuji\fuji.exe"));
+                version = ReadVersion(Path.Combine(fresh, "fuji"));
 
                 say("Putting it in place...");
                 bool existed = Directory.Exists(folder);
@@ -168,18 +185,16 @@ namespace FujiInstaller
             MoveOutOfFolder(Path.Combine(o.Dest, OldUninstaller));
             if (!o.NoPath) AddToPath(folder);
             UnlinkFjFiles(folder, OldFjType, "rodar");
-            if (o.FjFiles) LinkFjFiles(Exe(o));
+            if (o.FjFiles) LinkFjFiles(Launcher(o), Icon(o));
             if (o.StartMenu) CreateShortcut(o);
             RegisterInApps(o, version, uninstaller);
             Broadcast();
             return version;
         }
 
-        static string ReadVersion(string exe)
+        static string ReadVersion(string folder)
         {
-            var i = new ProcessStartInfo(exe, "--version");
-            i.UseShellExecute = false;
-            i.CreateNoWindow = true;
+            ProcessStartInfo i = Run(folder, "--version");
             i.RedirectStandardOutput = true;
             i.StandardOutputEncoding = Encoding.UTF8;
             i.WorkingDirectory = Path.GetTempPath();
@@ -198,7 +213,7 @@ namespace FujiInstaller
             {
                 // 4551: App Control. 225 and 226: antivirus. 1260: company or school rule.
                 if (e.NativeErrorCode == 4551 || e.NativeErrorCode == 1260)
-                    throw new FujiError("Windows blocked Fuji, because it does not have a digital signature yet " +
+                    throw new FujiError("Windows blocked Fuji " +
                         "(App Control).\r\nNothing changed on the computer. Sometimes Windows allows it on its own " +
                         "later: try again afterwards.\r\nDo not turn that protection off just because of Fuji.");
                 if (e.NativeErrorCode == 225 || e.NativeErrorCode == 226)
@@ -216,7 +231,7 @@ namespace FujiInstaller
             string folder = FujiFolder(o);
             say("Removing Fuji...");
             // Only deletes the folder if it really is Fuji's, and nothing beyond it.
-            if (File.Exists(Path.Combine(folder, "fuji.exe")))
+            if (IsFuji(folder))
             {
                 string leaving = Path.Combine(o.Dest, "fuji-old-" + Guid.NewGuid().ToString("N").Substring(0, 8));
                 try { Retry(delegate { CheckClosed(folder); Directory.Move(folder, leaving); }); }
@@ -305,19 +320,19 @@ namespace FujiInstaller
         // A double click OPENS the program in Notepad; running is done from the
         // right-click menu. A .fj can touch files, so one that came by e-mail
         // must not run just because somebody clicked it.
-        static void LinkFjFiles(string exe)
+        static void LinkFjFiles(string launcher, string icon)
         {
             string classes = Key(@"Software\Classes\");
             using (RegistryKey t = Registry.CurrentUser.CreateSubKey(classes + FjType))
             {
                 t.SetValue("", "Fuji program");
-                using (RegistryKey i = t.CreateSubKey("DefaultIcon")) i.SetValue("", "\"" + exe + "\",0");
+                using (RegistryKey i = t.CreateSubKey("DefaultIcon")) i.SetValue("", "\"" + icon + "\"");
                 using (RegistryKey s = t.CreateSubKey("shell")) s.SetValue("", "open");
                 using (RegistryKey c = t.CreateSubKey(@"shell\open\command"))
                     c.SetValue("", "\"%SystemRoot%\\System32\\notepad.exe\" \"%1\"", RegistryValueKind.ExpandString);
                 using (RegistryKey r = t.CreateSubKey(@"shell\run")) r.SetValue("", "Run with Fuji");
                 using (RegistryKey c = t.CreateSubKey(@"shell\run\command"))
-                    c.SetValue("", "\"%SystemRoot%\\System32\\cmd.exe\" /k \"\"" + exe + "\" \"%1\"\"", RegistryValueKind.ExpandString);
+                    c.SetValue("", "\"%SystemRoot%\\System32\\cmd.exe\" /k \"\"" + launcher + "\" \"%1\"\"", RegistryValueKind.ExpandString);
             }
             using (RegistryKey e = Registry.CurrentUser.CreateSubKey(classes + ".fj"))
             {
@@ -355,7 +370,8 @@ namespace FujiInstaller
             object a = shell.GetType().InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
             Action<string, string> set = delegate(string field, string text)
             { a.GetType().InvokeMember(field, BindingFlags.SetProperty, null, a, new object[] { text }); };
-            set("TargetPath", Exe(o));
+            set("TargetPath", Launcher(o));
+            set("IconLocation", Icon(o));
             set("WorkingDirectory", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
             set("Description", "Fuji, the language that understands physics");
             a.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, a, null);
@@ -371,7 +387,7 @@ namespace FujiInstaller
                 k.SetValue("DisplayName", "Fuji");
                 k.SetValue("DisplayVersion", version);
                 k.SetValue("Publisher", "NovaDev27");
-                k.SetValue("DisplayIcon", Exe(o));
+                k.SetValue("DisplayIcon", Icon(o));
                 k.SetValue("InstallLocation", o.Dest);
                 k.SetValue("URLInfoAbout", "https://github.com/NovaDev27/fuji");
                 k.SetValue("UninstallString", "\"" + uninstaller + "\"");
@@ -402,9 +418,12 @@ namespace FujiInstaller
         /// </summary>
         static void CheckClosed(string folder)
         {
-            string exe = Path.Combine(folder, "fuji.exe");
-            if (File.Exists(exe))
-                using (File.Open(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            foreach (string name in new[] { @"python\python.exe", "fuji.exe" })
+            {
+                string exe = Path.Combine(folder, name);
+                if (File.Exists(exe))
+                    using (File.Open(exe, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+            }
         }
 
         static void Remove(string folder)
@@ -431,10 +450,7 @@ namespace FujiInstaller
         public static void OpenExamples(Options o)
         {
             string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "fuji-examples");
-            var i = new ProcessStartInfo(Exe(o), "examples \"" + folder + "\"");
-            i.UseShellExecute = false;
-            i.CreateNoWindow = true;
-            using (Process p = Process.Start(i)) p.WaitForExit();
+            using (Process p = Process.Start(Run(FujiFolder(o), "examples \"" + folder + "\""))) p.WaitForExit();
             Process.Start("explorer.exe", "\"" + folder + "\"");
         }
     }

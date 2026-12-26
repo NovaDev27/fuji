@@ -71,7 +71,7 @@ def run_checks(tmp: Path) -> None:
     log = tmp / "log.txt"
     destination = tmp / "Programs of Zoë" / "Fuji"
     folder = destination / "fuji"
-    exe = folder / "fuji.exe"
+    exe = folder / "fuji.cmd"
     menu = (Path(os.environ["APPDATA"]) / r"Microsoft\Windows\Start Menu\Programs" if REAL
             else Path(str(destination) + "-menu")) / "Fuji.lnk"
 

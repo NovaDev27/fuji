@@ -1,5 +1,6 @@
 """
-packaging/build.py — builds Fuji without Python (PyInstaller, folder mode).
+packaging/build.py — builds Fuji for people without Python: PyInstaller (folder
+mode) on Mac and Linux, the official signed Python on Windows.
 
     python -m pip install . pyinstaller==6.22.3
     python packaging/build.py                 # makes dist-release/fuji-<version>-<system>-<arch>.zip|.tar.gz
@@ -10,10 +11,15 @@ modules of Fuji's standard library (fuji.stdlib.*) before it looks at the
 source path, and without this the program comes out without fuji.math,
 fuji.robot and so on.
 
+Windows: PyInstaller makes a fuji.exe that nobody signed, and Windows 11 with Smart
+App Control refuses it. So the package carries the "embeddable" Python from
+python.org, signed by the Python Software Foundation, and fuji.cmd calls it.
+
 On Linux arm64 (the Raspberry Pi package) fuji.pins goes along with gpiozero
 and lgpio, which must be installed first:
     python -m pip install gpiozero==2.0.1.post3 lgpio==0.2.2.0 --only-binary lgpio
 """
+import hashlib
 import importlib
 import os
 import platform
@@ -22,11 +28,22 @@ import subprocess
 import sys
 import tarfile
 import tomllib
+import urllib.request
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WORK = ROOT / "build-release"
 OUTPUT = ROOT / "dist-release"
+
+# The SHA-256 is the one in the .spdx.json next to the file at python.org.
+PYTHON_VERSION = "3.12.10"
+PYTHON_URL = (f"https://www.python.org/ftp/python/{PYTHON_VERSION}/"
+              f"python-{PYTHON_VERSION}-embed-amd64.zip")
+PYTHON_SHA256 = "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
+# Exact versions: these two have files that are not signed, and these are the
+# ones that were tried on a Windows with Smart App Control on.
+WINDOWS_LIBRARIES = ["cryptography==51.0.1", "cffi==2.1.1", "pyserial>=3.5"]
 
 
 def version() -> str:
@@ -88,10 +105,47 @@ def check_tag(tag: str) -> None:
     print(f"Tag {tag} matches version {v}.")
 
 
-def build() -> Path:
+def build_windows(folder: Path) -> None:
+    """fuji\\ with fuji.cmd, python\\ (from python.org, untouched) and lib\\ (Fuji)."""
+    with urllib.request.urlopen(PYTHON_URL, timeout=120) as r:
+        data = r.read()
+    if hashlib.sha256(data).hexdigest() != PYTHON_SHA256:
+        sys.exit(f"The file from {PYTHON_URL} does not match the expected SHA-256.")
+    folder.mkdir(parents=True)
+    embedded = WORK / "python-embed.zip"
+    embedded.write_bytes(data)
+    python, lib = folder / "python", folder / "lib"
+    with zipfile.ZipFile(embedded) as z:
+        z.extractall(python)
+    # With a ._pth file Python looks only here: it ignores PYTHONPATH and any other
+    # Python on the computer.
+    short = "".join(PYTHON_VERSION.split(".")[:2])
+    (python / f"python{short}._pth").write_text(f"python{short}.zip\n.\n../lib\n", encoding="ascii")
+
+    subprocess.run([
+        sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+        "--no-compile", "--target", str(lib), "--only-binary", ":all:",
+        "--platform", "win_amd64", "--python-version", PYTHON_VERSION, *WINDOWS_LIBRARIES,
+    ], check=True)
+    shutil.rmtree(lib / "bin", ignore_errors=True)      # pyserial's own .exe commands
+    clean = shutil.ignore_patterns("__pycache__")
+    for name in ("fuji", "tracks", "examples"):
+        shutil.copytree(ROOT / name, lib / name, ignore=clean)
+    shutil.copy(ROOT / "packaging" / "fuji_entry.py", lib)
+    shutil.copy(ROOT / "packaging" / "fuji.ico", folder)
+    shutil.copy(ROOT / "LICENSE", folder)
+    # One line starting with @: nothing is echoed and the exit code is Fuji's.
+    (folder / "fuji.cmd").write_bytes(
+        b'@"%~dp0python\\python.exe" "%~dp0lib\\fuji_entry.py" %*\r\n')
+    # Compiled here so the first run is fast. unchecked-hash: a zip does not keep
+    # the exact time of the files, and Python would compile everything again.
+    subprocess.run([str(python / "python.exe"), "-m", "compileall", "-q",
+                    "--invalidation-mode", "unchecked-hash", str(lib / "fuji"),
+                    str(lib / "cryptography"), str(lib / "serial")], check=True)
+
+
+def build_pyinstaller() -> None:
     check_pins()
-    shutil.rmtree(WORK, ignore_errors=True)
-    shutil.rmtree(OUTPUT, ignore_errors=True)
     subprocess.run([
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--log-level", "WARN",
         "--onedir", "--console", "--name", "fuji",
@@ -111,14 +165,21 @@ def build() -> Path:
         "--add-data", f"{ROOT / 'examples'}{os.pathsep}examples",
         # fuji.pins: only on Linux arm64 (Raspberry Pi); nothing on the other systems
         *pin_extras(*target()),
-        *(["--icon", str(ROOT / "packaging" / "fuji.ico")] if sys.platform == "win32" else []),
         "--distpath", str(WORK / "dist"),
         "--workpath", str(WORK / "work"),
         "--specpath", str(WORK),
         str(ROOT / "packaging" / "fuji_entry.py"),
     ], check=True)
 
+
+def build() -> Path:
+    shutil.rmtree(WORK, ignore_errors=True)
+    shutil.rmtree(OUTPUT, ignore_errors=True)
     folder = WORK / "dist" / "fuji"
+    if sys.platform == "win32":
+        build_windows(folder)
+    else:
+        build_pyinstaller()
     OUTPUT.mkdir(parents=True)
     package = OUTPUT / package_name()
     if package.suffix == ".zip":

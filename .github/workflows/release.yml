@@ -1,12 +1,12 @@
-# Fuji without Python: builds the executable (PyInstaller, folder mode) on each
-# system, tests the PACKAGE (not the source code) and, on a v* tag, publishes
+# Fuji without Python: builds the package on each system (PyInstaller; on Windows,
+# the official signed Python), tests the PACKAGE (not the source code) and, on a v* tag, publishes
 # everything in a GitHub release with SHA256SUMS.txt.
 #
 # - A tag with a hyphen (v0.3.0-rc1) becomes a pre-release.
 # - "Run workflow" in the Actions tab only builds and tests (download the packages
 #   from the artifacts); it publishes nothing.
 # - SHA-256 makes sure the file arrived whole (integrity). It doesn't prove who
-#   built it (authenticity): the executables are not signed yet.
+#   built it (authenticity): Fuji's own files are not signed.
 name: Release
 
 on:
@@ -116,5 +116,5 @@ jobs:
           gh release create "$TAG" files/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Fuji $TAG" \
-            --notes "Fuji without Python. Download the file for your system, extract it and run fuji --version. Check the file with SHA256SUMS.txt (it proves the file arrived whole, not who built it). The programs are not signed yet: on Windows, SmartScreen may ask for 'More info' and 'Run anyway'. What changed: https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md" \
+            --notes "Fuji without Python. Download the file for your system, extract it and run fuji --version. Check the file with SHA256SUMS.txt (it proves the file arrived whole, not who built it). The Windows installer has no digital signature. If Windows blocks it, use the one-line command in the README. What changed: https://github.com/$GITHUB_REPOSITORY/blob/$TAG/CHANGELOG.md" \
             $EXTRA

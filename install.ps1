@@ -44,8 +44,15 @@ function Install-Fuji {
     $Uninstall = $env:FUJI_UNINSTALL -eq "1"
 
     if (-not $Dest) { $Dest = Join-Path $env:LOCALAPPDATA "Programs\Fuji" }
-    $Folder = Join-Path $Dest "fuji"              # the package brings the folder fuji\ with fuji.exe inside
-    $Exe = Join-Path $Folder "fuji.exe"
+    $Folder = Join-Path $Dest "fuji"              # the package brings the folder fuji\
+
+    # fuji.cmd since 2.1.1, fuji.exe before that ($env:FUJI_VERSION can ask for an old one).
+    function Get-Launcher([string]$In) {
+        foreach ($n in "fuji.cmd", "fuji.exe") {
+            $p = Join-Path $In $n
+            if (Test-Path -LiteralPath $p) { return $p }
+        }
+    }
 
     function Write-FujiError([string[]]$Lines) {
         Write-Host ""
@@ -82,7 +89,7 @@ function Install-Fuji {
     if ($Uninstall) {
         # Only deletes what Fuji created: $Dest may be a folder of the person's
         # (FUJI_DEST), with other files inside.
-        if (Test-Path -LiteralPath $Exe) {
+        if (Get-Launcher $Folder) {
             try {
                 Remove-Item -Recurse -Force -LiteralPath $Folder
             } catch {
@@ -236,8 +243,8 @@ function Install-Fuji {
 
         $New = Join-Path $Temp "extracted"
         Expand-Archive -LiteralPath $Package -DestinationPath $New
-        if (-not (Test-Path -LiteralPath (Join-Path $New "fuji\fuji.exe"))) {
-            Write-FujiError @("The package $Name came without fuji\fuji.exe.", "Report it at https://github.com/$Repo/issues")
+        if (-not (Get-Launcher (Join-Path $New "fuji"))) {
+            Write-FujiError @("The package $Name came without the fuji program.", "Report it at https://github.com/$Repo/issues")
             return $false
         }
         New-Item -ItemType Directory -Force -Path $Dest | Out-Null
@@ -251,6 +258,27 @@ function Install-Fuji {
             }
         }
         Move-Item -LiteralPath (Join-Path $New "fuji") -Destination $Folder
+        $Exe = Get-Launcher $Folder
+
+        # Fuji came from the two-click installer before: the right-click menu and the
+        # Start Menu still point to the fuji.exe that is gone.
+        $run = "HKCU:\Software\Classes\Fuji.Program\shell\run\command"
+        $old = Join-Path $Folder "fuji.exe"
+        if ($Exe -ne $old -and (Test-Path -LiteralPath $run)) {
+            $command = [string](Get-Item -LiteralPath $run).GetValue("", "", "DoNotExpandEnvironmentNames")
+            if ($command.Contains($old)) {
+                $icon = Join-Path $Folder "fuji.ico"
+                Set-ItemProperty -LiteralPath $run -Name "(default)" -Value $command.Replace($old, $Exe) -Type ExpandString
+                Set-ItemProperty -LiteralPath "HKCU:\Software\Classes\Fuji.Program\DefaultIcon" -Name "(default)" -Value "`"$icon`""
+                $lnk = Join-Path ([Environment]::GetFolderPath("Programs")) "Fuji.lnk"
+                if (Test-Path -LiteralPath $lnk) {
+                    $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+                    $s.TargetPath = $Exe
+                    $s.IconLocation = $icon
+                    $s.Save()
+                }
+            }
+        }
 
         # -- 5. PATH ---------------------------------------------------------------
 

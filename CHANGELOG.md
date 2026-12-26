@@ -6,6 +6,15 @@ version stop or show something else.
 The trial versions (`-rc`) are on the [releases page](https://github.com/NovaDev27/fuji/releases).
 0.1.0, 0.2.0 and 0.2.1 have no tag: the commit of each one is in parentheses.
 
+## 2.1.1 (2026-12-26)
+
+- Windows: Fuji now runs on the official Python that comes inside the package, signed by the Python
+  Software Foundation. The old `fuji.exe` had no signature, and Windows 11 with Smart App Control
+  blocked it. Encryption and key pairs work as before.
+- Windows: the program in the installation folder is now `fuji.cmd`. The command is still `fuji`.
+- The two-click installer still has no signature, and Windows may block it. If it does, use the
+  one-line command.
+
 ## 2.1.0 (2026-12-26)
 
 **New**
