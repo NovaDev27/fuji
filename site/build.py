@@ -228,7 +228,8 @@ def page(page_path: str, title: str, body: str, active: str = "", css_class: str
 <footer class="bottom">
   <p>Fuji {VERSION}. Open source, Apache 2.0 license. <a href="{GITHUB}">Code on GitHub</a>,
   <a href="{root}docs/changelog.html">what changed</a>,
-  <a href="{GITHUB}/issues">report a problem</a>.</p>
+  <a href="{GITHUB}/issues">report a problem</a>.
+  Fuji is for sale: <a href="{GITHUB}#for-sale">see the details</a>.</p>
 </footer>
 </body>
 </html>

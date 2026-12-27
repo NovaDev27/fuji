@@ -4,6 +4,8 @@
 
 [Website](https://novadev27.github.io/fuji/) · [Getting started](docs/getting-started.md) · [Fuji on one page](docs/reference.md)
 
+**Fuji is for sale:** the name, this repository, the website and my rights to the code. [See the details](#for-sale).
+
 ```fuji
 let name = "Ana"
 print("Hello, {name}!")
@@ -165,6 +167,35 @@ test "add works" {
     expect(add(2, 3)).to_be(5)
 }
 ```
+
+## For sale
+
+I made Fuji and I'm selling the whole project, not looking for a partnership.
+
+**What you get**
+
+- The Fuji name as I use it today, this repository and the [website](https://novadev27.github.io/fuji/) with its browser playground
+- My rights to the code: the language, the modules, the install scripts and the website builder
+- The docs, the examples and the four tracks
+- 1,283 automated tests, run on Windows, macOS and Linux at every change
+
+**What you should know first**
+
+- Fuji has no customers, no revenue and no known users.
+- The published versions are open source under Apache 2.0 and stay that way. The sale is for the
+  name, the repository, the website and my rights to the code, so the buyer decides what comes next.
+- I built it with a lot of help from an AI coding tool (Claude), and the commit history shows it.
+- The Fuji name is not a registered trademark.
+- The [limits above](#limits-up-front) still apply.
+
+**How to evaluate it in ten minutes**
+
+1. Run a program in the [browser playground](https://novadev27.github.io/fuji/try.html). Make a mistake on purpose and read the error.
+2. Read [what Fuji does and does not do](docs/goals.md).
+3. Look at the [test results](https://github.com/NovaDev27/fuji/actions/workflows/ci.yml) and the [CHANGELOG](CHANGELOG.md).
+
+**Contact:** write to José at [josehenriquenunesrufini10@gmail.com](mailto:josehenriquenunesrufini10@gmail.com)
+for the price and the full list. Please don't use the issues for this, because they are public.
 
 ## License
 
